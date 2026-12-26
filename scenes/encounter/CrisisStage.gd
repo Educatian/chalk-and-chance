@@ -31,6 +31,9 @@ var _over := false
 var _drop := 0.0                  # how far the view has moved down for the ending
 var _bubbles: Control
 var _bars: Control
+var _tick := 0.0                  # rain and paper are redrawn 30 times a second, not every frame
+var _drawn_edge := -1.0
+var _papers_live := true
 
 func build(_kind: String, pids: Array, rect: Rect2, _view: String = "") -> void:
 	name = "ClassRow"
@@ -196,8 +199,9 @@ func _process(delta: float) -> void:
 	_shown_tension = lerpf(_shown_tension, 0.0 if _over else _tension, minf(1.0, delta * 1.6))
 	_shown_edge = lerpf(_shown_edge, 0.0 if _over else 1.0 - _composure, minf(1.0, delta * 1.6))
 	var tilt := -0.030 * maxf(0.0, _shown_tension - 0.12) / 0.88
-	rotation = tilt
-	_apply_cam()
+	if absf(tilt - rotation) > 0.00005 or _over:
+		rotation = tilt
+		_apply_cam()
 	for i in spots.size():
 		var r: float = _rest[i]
 		(spots[i]["body"] as Node2D).position.x = 0.0 if _over else sin(_t * (9.0 + i) + i * 2.0) * r * r * 4.5
@@ -210,9 +214,17 @@ func _process(delta: float) -> void:
 			b["a"] += delta * 3.0
 			if b["p"].y > 318.0:
 				b["v"] = Vector2.ZERO
-	_rain.queue_redraw()
-	_papers.queue_redraw()
-	_edge.queue_redraw()
+	if absf(_shown_edge - _drawn_edge) > 0.002:
+		_drawn_edge = _shown_edge
+		_edge.queue_redraw()
+	_tick += delta
+	if _tick >= 0.03:
+		_tick = 0.0
+		_rain.queue_redraw()
+		var live := _bits.any(func(b): return b["v"] != Vector2.ZERO) or (not _over and _rest.any(func(r): return float(r) >= 0.45))
+		if live or _papers_live:                  # once more after the last one settles
+			_papers.queue_redraw()
+		_papers_live = live
 
 func _set_cam(v: Vector3) -> void:
 	_cam = v
@@ -386,21 +398,24 @@ func _draw_rain() -> void:
 	var count := int(lerpf(46.0, 190.0, amount))
 	var fall := lerpf(300.0, 620.0, amount)
 	var length := lerpf(9.0, 24.0, amount)
+	var shut: Array = []
+	for i in mini(_patches.size(), _done.size()):
+		if _done[i]:
+			shut.append(PANES[i])
+	var run := _t * fall
+	var tall := SKY.size.y - length
 	for i in count:
-		var x := -150.0 + fposmod(i * 97.31, 1260.0)
-		if _is_clear(x):
+		var x := -150.0 + fmod(i * 97.31, 1260.0)
+		var dry := false
+		for pane in shut:
+			dry = dry or (x > pane[0] and x < pane[1])
+		if dry:
 			continue
-		var y := SKY.position.y + fposmod(i * 53.7 + _t * fall * (0.8 + 0.4 * fposmod(i * 0.37, 1.0)), SKY.size.y - length)
+		var y := SKY.position.y + fmod(i * 53.7 + run * (0.8 + 0.4 * fmod(i * 0.37, 1.0)), tall)
 		pts.append(Vector2(x, y))
 		pts.append(Vector2(x - length * 0.28, y + length))
 	if pts.size() > 1:
 		_rain.draw_multiline(pts, Color(0.74, 0.80, 0.96, lerpf(0.34, 0.62, amount) * k), 2.0)
-
-func _is_clear(x: float) -> bool:
-	for i in mini(_patches.size(), _done.size()):
-		if _done[i] and x > PANES[i][0] and x < PANES[i][1]:
-			return true
-	return false
 
 func _draw_papers() -> void:
 	for b in _bits:

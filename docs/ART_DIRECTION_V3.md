@@ -33,10 +33,12 @@ stand, Wait dims the room to the clock and thinking dots, Repair wipes a figure 
 answer cards or hands. Direction, order and framing vary so a repeat is never the same twice.
 
 **Capstone.** Its own room in a storm. Rain, tilt and the dark edge follow composure and order; one part of
-the sky clears for each student who gets there; the closing scene follows the saved result.
+the sky clears for each student who gets there; the closing scene follows the saved result. Losing closes gently too:
+the rain eases, the screen straightens and the chair is stood up. A press skips the ending after 1.2 s.
 
 **Hands-on activities** (`scenes/encounter/hands/`, switch in Settings, on by default). Pieces on
 the desk while you talk (decimals and fractions lessons), drawing the figure yourself for Present,
+wiping a figure and redrawing it on a number line (or as a bar) for Repair,
 passing the talking piece for Redistribute. Optional and unscored; the buttons and number keys do
 the same moves. The wait clock stands still while pieces or the drawing board are out. They add no
 log events. With the switch off none of their nodes exist.
