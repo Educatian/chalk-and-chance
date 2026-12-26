@@ -67,9 +67,9 @@ def focus():
     n = 40
     c = C(n, n, clear=True)
     g = R['gold']
-    rounded(c, 0, 0, n, n, INK, 3); rounded(c, 1, 1, n - 2, n - 2, g[3], 2); rounded(c, 3, 3, n - 6, n - 6, INK, 2)
+    rounded(c, 0, 0, n, n, INK, 3); rounded(c, 1, 1, n - 2, n - 2, g[4], 2); rounded(c, 5, 5, n - 10, n - 10, INK, 1)
     c.r(4, 1, n - 8, 1, g[5])
-    c.al[4:n - 4, 4:n - 4] = 0
+    c.al[6:n - 6, 6:n - 6] = 0
     c.save('ui/button_focus.png')
 
 

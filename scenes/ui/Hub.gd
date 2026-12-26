@@ -108,7 +108,7 @@ func _build() -> void:
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		icon.modulate = Color.WHITE if got else Color(0.42, 0.52, 0.55, 0.45)
+		icon.modulate = Color.WHITE if got else Color(0.62, 0.72, 0.74, 0.62)
 		icon.tooltip_text = "%s badge: %s%s" % [_badge_name(bid), _badge_desc(bid), "" if got else "  (not earned yet)"]
 		icon.mouse_filter = Control.MOUSE_FILTER_PASS
 		add_child(icon)
@@ -153,8 +153,8 @@ func _build() -> void:
 
 	# Coach Vee walks with you: one line of advice, in the same place she speaks in a lesson.
 	var strip := UiKit.panel("plate")
-	strip.position = Vector2(vp.x * 0.5 - 350.0, 350)
-	strip.size = Vector2(700, 40)
+	strip.position = Vector2(vp.x * 0.5 - 380.0, 342)
+	strip.size = Vector2(760, 46)
 	add_child(strip)
 	var vee := TextureRect.new()
 	vee.texture = Art.tex("res://assets/portraits/coach_vee_neutral.png")
@@ -168,41 +168,39 @@ func _build() -> void:
 	var coach := Label.new()
 	coach.text = "Coach Vee:  " + Game.practice_recommendation()
 	coach.position = strip.position + Vector2(66, 1)
-	coach.custom_minimum_size = Vector2(624, 0)   # a wrapping label needs its width first
+	coach.custom_minimum_size = Vector2(686, 0)   # a wrapping label needs its width first
 	coach.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	coach.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	coach.add_theme_constant_override("line_spacing", -3)
-	coach.add_theme_font_size_override("font_size", UiText.fs(12))
+	coach.add_theme_font_size_override("font_size", UiText.fs(14))
 	coach.add_theme_color_override("font_color", Color("a8d8b0"))
 	coach.tooltip_text = Game.practice_recommendation()
 	coach.mouse_filter = Control.MOUSE_FILTER_PASS
 	add_child(coach)
-	coach.size = Vector2(624, 38)   # after the font resolves, or the label clamps wider
+	coach.size = Vector2(686, 44)   # after the font resolves, or the label clamps wider
 
 	_near_box = VBoxContainer.new()
-	_near_box.position = Vector2(vp.x * 0.5 - 400.0, 394)
+	# Larger text needs a taller card; it grows upward over the floor, with the advice above it.
+	var lift := 14.0 if GameState.ui_font_delta() > 0 else 0.0
+	for n in [strip, vee, coach]:
+		n.position.y -= lift
+	_near_box.position = Vector2(vp.x * 0.5 - 400.0, 394.0 - lift)
 	_near_box.custom_minimum_size = Vector2(800, 0)
 	add_child(_near_box)
 	_show_near(_hall.near)
 
 ## Doors in the order the badges open them, so the hall never rearranges as you progress.
 func _door_plan() -> Array:
-	var left := _scenario_ids()
-	var next_id := _next_mission_id(left)
-	var have := {}
+	var ids: Array = []                    # open lessons first, then locked ones, as the list always was
+	var shut: Array = []
+	for sid in _scenario_ids():
+		var req := str(_load(sid).get("requires", ""))
+		(shut if req != "" and not GameState.has_badge(req) else ids).append(sid)
+	ids.append_array(shut)
+	var next_id := _next_mission_id(ids)
 	var out: Array = []
-	while not left.is_empty():
-		var pick := ""
-		for id in left:
-			var req := str(_load(id).get("requires", ""))
-			if req == "" or have.has(req):
-				pick = id
-				break
-		if pick == "":
-			pick = left[0]
-		left.erase(pick)
+	for pick: String in ids:
 		var cfg := _load(pick)
-		have[str(cfg.get("badge", ""))] = true
 		var badge := str(cfg.get("badge", ""))
 		var requires := str(cfg.get("requires", ""))
 		var state := "open"
@@ -708,7 +706,7 @@ func _add_mission_card(parent: VBoxContainer, id: String, cfg: Dictionary, earne
 	title.clip_text = true
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	title.add_theme_font_override("font", load("res://ui/fonts/Galmuri11-Bold.ttf"))
-	title.add_theme_font_size_override("font_size", UiText.fs(18))
+	title.add_theme_font_size_override("font_size", UiText.fs(16 if compact else 18))
 	title.add_theme_color_override("font_color", Color(0.97, 0.95, 0.86))
 	top.add_child(title)
 
@@ -736,10 +734,7 @@ func _add_mission_card(parent: VBoxContainer, id: String, cfg: Dictionary, earne
 	focus.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	focus.add_theme_font_size_override("font_size", UiText.fs(12))
 	focus.add_theme_color_override("font_color", Color(0.66, 0.90, 0.78))
-	if compact:
-		focus.free()
-	else:
-		info.add_child(focus)
+	info.add_child(focus)
 
 	var side := VBoxContainer.new()
 	side.alignment = BoxContainer.ALIGNMENT_CENTER

@@ -74,7 +74,9 @@ static func build(parent: Node, data: Dictionary) -> Control:
 	brand.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(brand)
 	brand.position = Vector2(r.end.x - 24 - 32, y - 4)
-	_label(root, str(data.get("verdict", "")), Vector2(x0 + 80, y + 18), Vector2(490, 48), UiText.fs(18), INK, true)
+	var says := _label(root, str(data.get("verdict", "")), Vector2(x0 + 80, y + 16), Vector2(490, 46), UiText.fs(17), INK, true)
+	says.add_theme_constant_override("line_spacing", -5)   # two lines fit above the rule
+	says.size = Vector2(490, 46)
 
 	# Ruled like a school report: one line above each section.
 	for ry in [r.position.y + 94.0, r.position.y + 176.0]:
@@ -243,7 +245,7 @@ static func reveal(root: Control) -> void:
 
 ## Ink version of the grade colour, dark enough to read on paper.
 static func stamp_color(rank: String) -> Color:
-	return grade_color(rank).darkened(0.38)
+	return grade_color(rank).darkened(0.38 if rank in ["S", "A", "B"] else 0.55)   # ink has to read on cream
 
 static func grade_color(rank: String) -> Color:
 	match rank:

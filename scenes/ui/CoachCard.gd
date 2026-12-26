@@ -34,7 +34,7 @@ static func show_focus_banner(parent: Node, scenario_id: String) -> void:
 	parent.add_child(layer)
 	var box := Panel.new()
 	box.size = Vector2(520, 40)
-	box.position = Vector2((VP.x - 520) * 0.5, -48)
+	box.position = Vector2((parent.get_viewport().get_visible_rect().size.x - 520) * 0.5, -48)
 	box.add_theme_stylebox_override("panel", UiKit.board())
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(box)
@@ -64,10 +64,12 @@ func _build(moves: Array, scenario_id: String, on_rehearse: Callable, on_continu
 
 	_root = Control.new()
 	_root.size = VP
+	_root.position.x = maxf(0.0, (get_viewport().get_visible_rect().size.x - VP.x) * 0.5)   # centred on a wide phone
 	add_child(_root)
 	var dim := ColorRect.new()
 	dim.color = Color(0.09, 0.06, 0.12, 0.66)
-	dim.size = VP
+	dim.position = Vector2(-700, -500)   # past the page edge: a wide phone shows more than 960
+	dim.size = Vector2(2400, 1600)
 	_root.add_child(dim)
 
 	var panel := Panel.new()

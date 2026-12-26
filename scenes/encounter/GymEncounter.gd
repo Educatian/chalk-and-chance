@@ -293,13 +293,13 @@ func _build_ui() -> void:
 	UiText.keep_centered(_layer)
 
 func _build_item_row() -> void:
-	var x := 322.0
-	var y := 23.0
+	var x := 238.0
+	var y := 22.0
 	for id in GameState.equipped_item_ids():
 		var item_id := str(id)
 		var b := Button.new()
 		b.position = Vector2(x, y)
-		b.size = Vector2(20, 20)
+		b.size = Vector2(40, 22)
 		b.set_meta("item_id", item_id)
 		b.tooltip_text = tr("%s x%d\n%s") % [Items.name_for(item_id), GameState.item_count(item_id), Items.desc_for(item_id)]
 		b.disabled = not GameState.can_use_item(item_id, "gym")
@@ -313,7 +313,7 @@ func _build_item_row() -> void:
 			CompactButtonStyle.apply(b, UiText.S_MICRO)
 		_layer.add_child(b)
 		_item_buttons.append(b)
-		x += 22.0
+		x += 43.0
 
 func _refresh_item_buttons() -> void:
 	for b in _item_buttons:
@@ -604,16 +604,11 @@ func _on_move(tag: String) -> void:
 			students[j]["restless"] = 0.55
 
 	_refresh()
-	if _row != null:                 # their face follows the reply they just gave
-		if bool(s["resolved"]):
-			_row.react(sel, "excited", "exclaim")
-			Sfx.play("open_mind")
-		elif targets:
-			_row.react(sel, "engaged")
-		elif str(fit["fit"]) == "early":
-			_row.react(sel, "thinking", "dots")
-		else:
-			_row.react(sel, "neutral")
+	# The face changes only when the rules say this student got there; before that the capstone
+	# keeps its original cues (bars, chip, words) and the pictures add no judgment of their own.
+	if _row != null and bool(s["resolved"]):
+		_row.react(sel, "excited", "exclaim")
+		Sfx.play("open_mind")
 	_check_end()
 	if not _over:
 		_play_turn_beat(kind, _bar_deltas(before))

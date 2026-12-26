@@ -53,8 +53,9 @@ func build(kind: String, pids: Array, rect: Rect2, view: String = "window") -> v
 		var spr := Sprite2D.new()
 		spr.texture = portrait(str(pids[i]), "neutral")
 		spr.centered = false
-		spr.scale = Vector2(_zoom, _zoom)
-		spr.position = Vector2(-64, -136) * _zoom + Vector2(0, {"lecture": -14.0, "pod": 24.0, "table": 0.0}[kind])
+		var k := 1.5 if kind == "pod" else _zoom       # four abreast: head and shoulders over the desk
+		spr.scale = Vector2(k, k)
+		spr.position = Vector2(-64, -136) * k + Vector2(0, {"lecture": -14.0, "pod": -52.0, "table": 0.0}[kind])
 		Crisp.on(spr)
 		body.add_child(spr)
 		if kind == "lecture":

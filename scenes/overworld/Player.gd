@@ -286,7 +286,7 @@ var _foot := 0
 func _footfall() -> void:
 	_foot += 1
 	Sfx.play("step_a" if _foot % 2 == 0 else "step_b", -9.0)
-	if overworld == null or _foot % 2 == 0:
+	if overworld == null or _foot % 2 == 0 or not Juice.motion_ok():
 		return
 	var puff := ColorRect.new()
 	puff.size = Vector2(5, 3)

@@ -194,6 +194,9 @@ func open_up() -> void:
 		_rays.set_meta("grow", 1.0)
 		_rays.queue_redraw()
 		return
+	if _desk != null:                 # only the desk top shows; its front would hang under the words
+		_desk.region_enabled = true
+		_desk.region_rect = Rect2(0, 0, _desk.texture.get_width(), 55)
 	_push(1.10, 0.9)
 	var tw := create_tween()
 	tw.tween_interval(0.10)
@@ -203,8 +206,17 @@ func open_up() -> void:
 	for i in 12:
 		_doodle(i)
 
+## A C or D card: the student still got there, but the light comes down to match the grade.
+func settle() -> void:
+	if Juice.motion_ok():
+		create_tween().tween_property(_rays, "modulate:a", 0.30, 0.6)
+	else:
+		_rays.modulate.a = 0.30
+
 ## The report card takes the right of the screen; the student stays, on the left.
 func step_aside() -> void:
+	if _desk != null:
+		_desk.region_enabled = false
 	_fade_dim(0.5, 0.3)
 	var to := -326.0
 	if not Juice.motion_ok():

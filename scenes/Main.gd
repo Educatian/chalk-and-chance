@@ -8,6 +8,7 @@ var _rotate_layer: CanvasLayer = null
 var _probe_cb = null        # debug web only: JS -> Godot "press this button"
 var _probe_press := ""
 var _probe_t := 0.0
+var _probe_buttons: Array = []
 
 func _ready() -> void:
 	GameState.load_game()
@@ -182,10 +183,11 @@ func _probe_tick() -> void:
 		return
 	_probe_t = 0.4
 	var texts: Array = []
+	_probe_buttons = []
 	_collect_text(get_tree().root, texts)
 	var cur = SceneRouter._current
 	var st := {"scene": str(cur.scene_file_path) if cur != null else "", "rotate": _rotate_layer.visible,
-		"text": "\n".join(texts).left(60000)}
+		"text": "\n".join(texts).left(60000), "buttons": _probe_buttons}
 	var fo := get_viewport().gui_get_focus_owner()
 	st["focus"] = str(fo.get_path()) if fo != null else ""
 	if cur != null and "input_locked" in cur:
@@ -203,6 +205,9 @@ func _collect_text(n: Node, out: Array) -> void:
 		var t := str(n.text)
 		if t != "":
 			out.append(t + " || " + _shown(n, t))
+		if n is Button and not n.disabled:   # where it is on the page, so QA can tap it for real
+			var at: Vector2 = get_viewport().get_screen_transform() * n.get_global_transform_with_canvas() * (n.size * 0.5)
+			_probe_buttons.append([t, _shown(n, t), at.x, at.y])
 	elif n is RichTextLabel:
 		out.append((n as RichTextLabel).get_parsed_text())
 	for ch in n.get_children():

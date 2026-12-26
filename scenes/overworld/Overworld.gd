@@ -800,10 +800,10 @@ func _spawn_npc(tile: Vector2i, persona_id: String, display_name: String) -> voi
 	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tag.z_index = 8
 	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tag.add_theme_font_size_override("font_size", UiText.fs(12))
+	tag.add_theme_font_size_override("font_size", UiText.fs(13))
 	tag.add_theme_color_override("font_color", Color.WHITE)
 	tag.add_theme_color_override("font_outline_color", Color(0, 0, 0))
-	tag.add_theme_constant_override("outline_size", 5)
+	tag.add_theme_constant_override("outline_size", 4)
 	node.add_child(tag)
 
 	# Off-task bar above the head (green = attentive, red = drifting).
@@ -830,7 +830,7 @@ func _spawn_npc(tile: Vector2i, persona_id: String, display_name: String) -> voi
 ## A bobbing "!" bubble just above an NPC's head to invite interaction.
 func _add_talk_emote(node: Node2D, head_y: float) -> void:
 	if RoomStage.available():
-		var b := RoomStage.sprite("props/bubble.png", Vector2(TILE - 4.0, head_y - 6.0))
+		var b := RoomStage.sprite("props/bubble.png", Vector2(TILE + 1.0, head_y - 8.0))
 		b.hframes = 2
 		b.z_index = 5
 		node.add_child(b)
@@ -1231,7 +1231,8 @@ func _show_ladder_card(ev: Dictionary) -> void:
 	_overlay.z_index = 100
 	add_child(_overlay)
 	var dim := ColorRect.new()
-	dim.size = DESIGN
+	dim.size = get_viewport_rect().size.max(DESIGN)      # a wide phone shows more than the page
+	dim.position = (DESIGN - dim.size) * 0.5
 	dim.color = Color(0, 0, 0, 0.45)
 	_overlay.add_child(dim)
 	var who: Array = _ladder_pair() if bool(ev.get("pair", false)) else []
@@ -1735,13 +1736,14 @@ func _show_overlay(text: String, options: Array) -> void:
 	input_locked = true
 	_set_objectives_open(false, false)   # a modal never sits under the open objectives panel
 	_overlay = Control.new()
-	_overlay.position = -ROOM_ORIGIN
+	_overlay.position = -ROOM_ORIGIN - _cam
 	_overlay.size = DESIGN
 	_overlay.z_index = 100
 	add_child(_overlay)
 
 	var dim := ColorRect.new()
-	dim.size = _overlay.size
+	dim.size = get_viewport_rect().size.max(DESIGN)      # a wide phone shows more than the page
+	dim.position = (DESIGN - dim.size) * 0.5
 	dim.color = Color(0, 0, 0, 0.6)
 	_overlay.add_child(dim)
 
@@ -1845,9 +1847,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	var tile := Vector2i(floori(local.x / TILE), floori(local.y / TILE))
 	if tile.x < 0 or tile.y < 0 or tile.x >= COLS or tile.y >= ROWS:
 		return
-	# A seated student's face is drawn above their tile: tapping the face means the student.
-	if npc_at(tile).is_empty() and local.y - tile.y * TILE > 6.0 and not npc_at(tile + Vector2i(0, 1)).is_empty():
-		tile += Vector2i(0, 1)
 	var from: Vector2i = _player.current_tile()
 	if not npc_at(tile).is_empty():
 		# Walk to the nearest free side of the student, then face them and talk.

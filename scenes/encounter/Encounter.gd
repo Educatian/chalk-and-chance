@@ -20,12 +20,13 @@ const Crisp = preload("res://scripts/Crisp.gd")
 const ThinkRing = preload("res://scripts/ThinkRing.gd")
 const ResultsCard = preload("res://scripts/ResultsCard.gd")
 const EncounterStage = preload("res://scenes/encounter/EncounterStage.gd")
-const METER_W := 60.0            # authored width of a meter bar
+const METER_W := 84.0            # authored width of a meter bar
 ## v2 layout (480x270 authored = 1 unit per texel): portrait panel left, meters and the
 ## student's line in chalkboard panels right, verdict + coach line, move buttons below.
 const PORTRAIT_PANEL := Rect2(170, 0, 140, 140)   # where the student stands on the stage
-const NAME_PANEL := Rect2(6, 6, 134, 64)
-const METER_PANEL := Rect2(338, 6, 136, 64)
+const NAME_PANEL := Rect2(6, 6, 134, 54)
+const METER_PANEL := Rect2(320, 6, 154, 64)
+const NEED_TAB := Rect2(28, 107, 232, 13)   # sits on top of the words it is about, as before
 const LINE_PANEL := Rect2(24, 121, 432, 48)
 const COACH_PANEL := Rect2(4, 170, 472, 22)
 ## UI is authored in a 480x270 space and scaled up to fill the 960x540 viewport,
@@ -317,7 +318,7 @@ func _support_level() -> int:
 func _apply_scaffold() -> void:
 	var lvl := _support_level()
 	if _scaffold_badge == null:
-		_scaffold_badge = _make_label("", Vector2(14, 42), UiText.S_MICRO, Color.WHITE)
+		_scaffold_badge = _make_label("", Vector2(14, 28), UiText.S_MICRO, Color.WHITE)
 		_scaffold_badge.clip_text = true
 		_scaffold_badge.add_theme_color_override("font_outline_color", Color("221a2c"))
 		_scaffold_badge.add_theme_constant_override("outline_size", 6)
@@ -391,7 +392,7 @@ func _build_ui() -> void:
 	add_child(_layer)
 
 	# HUD plates float over the set; the student and the room stay the main thing on screen.
-	for r in [[NAME_PANEL, "plate"], [METER_PANEL, "plate"], [LINE_PANEL, "speech"], [COACH_PANEL, "plate"]]:
+	for r in [[NAME_PANEL, "plate"], [METER_PANEL, "plate"], [LINE_PANEL, "speech"], [COACH_PANEL, "plate"], [NEED_TAB, "plate"]]:
 		var pnl := UiKit.panel(r[1])
 		pnl.position = r[0].position
 		pnl.size = r[0].size
@@ -402,10 +403,10 @@ func _build_ui() -> void:
 	_name_label.size = Vector2(380, 12)
 	_name_label.clip_text = true
 	_name_label.visible = false
-	_need_label = _make_label("Need: find out how they're thinking", NAME_PANEL.position + Vector2(8, 19), UiText.S_CAPTION, Color("ffd34e"))
+	_need_label = _make_label("Need: find out how they're thinking", NEED_TAB.position + Vector2(8, 1.5), UiText.S_CAPTION, Color("ffd34e"))
 	_need_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_need_label.add_theme_constant_override("line_spacing", -2)
-	_need_label.size = Vector2(120, 22)
+	_need_label.size = Vector2(NEED_TAB.size.x - 16, 10)
 	_need_label.clip_text = true
 
 	# Meters block, top-left.
@@ -443,16 +444,16 @@ func _build_ui() -> void:
 
 	# Persistent relationship (warm demander). Carries across periods, unlike the class meters.
 	# Drawn as ColorRects (like the gym bars) so the height is exactly controlled.
-	_bond_label = _make_label("Bond", Vector2(14, 53), UiText.S_CAPTION, Color("d46a9a"))
+	_bond_label = _make_label("Bond", Vector2(14, 42), UiText.S_CAPTION, Color("d46a9a"))
 	var bondbg := Panel.new()
 	bondbg.add_theme_stylebox_override("panel", UiKit.trough())
-	bondbg.position = Vector2(65, 56)
+	bondbg.position = Vector2(65, 45)
 	bondbg.size = Vector2(72, 8)
 	_plates.append(bondbg)
 	bondbg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_layer.add_child(bondbg)
 	_bond_fill = ColorRect.new()
-	_bond_fill.position = Vector2(66, 57)
+	_bond_fill.position = Vector2(66, 46)
 	_bond_fill.size = Vector2(0, 6)
 	_bond_fill.color = Color(0.95, 0.55, 0.70)
 	_bond_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -460,7 +461,7 @@ func _build_ui() -> void:
 
 	# Overhead emote bubble reflecting the student's reaction.
 	_emote = TextureRect.new()
-	_emote.position = Vector2(300, 12)
+	_emote.position = Vector2(294, 12)
 	_emote.size = Vector2(22, 22)
 	_emote.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_emote.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -736,15 +737,15 @@ func _make_label(txt: String, pos: Vector2, font_size: int, color: Color) -> Lab
 ## Drawn as ColorRects (like the gym/lecture bars) so the 12px height is exactly
 ## controlled; ProgressBar inflates to its theme minimum and buried the Need line.
 func _make_meter(name_txt: String, y: float, fill: Color) -> ColorRect:
-	_make_label(name_txt, Vector2(346, y - 3), UiText.S_CAPTION, Color("f2eedd"))
+	_make_label(name_txt, Vector2(327, y - 3), UiText.S_CAPTION, Color("f2eedd"))
 	var bg := Panel.new()
 	bg.add_theme_stylebox_override("panel", UiKit.trough())
-	bg.position = Vector2(407, y - 1)
+	bg.position = Vector2(383, y - 1)
 	bg.size = Vector2(METER_W + 2, 10)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_layer.add_child(bg)
 	var fr := ColorRect.new()
-	fr.position = Vector2(408, y)
+	fr.position = Vector2(384, y)
 	fr.size = Vector2(METER_W, 8)
 	fr.color = fill
 	fr.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1268,7 +1269,7 @@ func _enter_stage() -> void:
 
 func _present_win(route: String, warm: bool, reward: Dictionary, run_record: Dictionary) -> void:
 	_update_portrait("excited")
-	Sfx.play("open_mind" if Juice.motion_ok() else "win")
+	Sfx.play("open_mind")
 	Music.duck(true)
 	_stage.open_up()
 	if route == "connect":
@@ -1321,6 +1322,8 @@ func _show_session_complete_panel(badge_id: String, reward: Dictionary, run_reco
 			_dialogue.visible = false
 			(_plates[2] as CanvasItem).visible = false
 			_stage.step_aside()
+			if rank in ["C", "D"]:
+				_stage.settle()
 			Music.duck(false),
 		"buttons": [{"label": "Return to room", "primary": true,
 			"cb": func(): SceneRouter.change_scene("res://scenes/overworld/Overworld.tscn")}],
