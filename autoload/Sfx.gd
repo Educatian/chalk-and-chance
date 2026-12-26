@@ -111,12 +111,8 @@ func _build_library() -> void:
 	])
 	_streams["bump"] = _render([_sweep(150.0, 85.0, 0.08, 0.38, "sine"), _noise(0.045, 0.10, 0.0, 900.0)])
 	# The one big cue: a student's idea opens up. A held breath, then a rising warm chord.
-	_streams["open_mind"] = _render([
-		_noise(0.35, 0.07, 0.0, 4200.0, true),
-		_tone(C4, 0.9, 0.16, "triangle", 0.12), _tone(G4, 0.9, 0.14, "triangle", 0.20), _tone(C5, 0.9, 0.15, "triangle", 0.30),
-		_tone(E5, 1.0, 0.15, "triangle", 0.40), _tone(G5, 1.1, 0.14, "triangle", 0.50), _tone(C6, 1.4, 0.15, "triangle", 0.62),
-		_tone(E6, 1.3, 0.06, "sine", 0.70), _tone(C6 * 2.0, 0.9, 0.03, "sine", 0.84), _tone(G5 * 2.0, 0.8, 0.03, "sine", 0.94),
-	])
+	# Baked: too long to synthesise at boot on a phone.
+	_streams["open_mind"] = load("res://assets/audio/sfx/open_mind.wav")
 	_streams["stamp"] = _render([_noise(0.07, 0.30, 0.0, 700.0, true), _tone(C4 * 0.5, 0.12, 0.30, "sine")])
 	_streams["step_a"] = _render([_noise(0.05, 0.16, 0.0, 700.0), _sweep(120.0, 80.0, 0.045, 0.16, "sine")])
 	_streams["step_b"] = _render([_noise(0.05, 0.14, 0.0, 950.0), _sweep(138.0, 92.0, 0.045, 0.14, "sine")])
