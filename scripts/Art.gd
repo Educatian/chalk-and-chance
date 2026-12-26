@@ -37,7 +37,7 @@ static func scenario_backdrop_path(cfg: Dictionary, scenario_id: String = "", _t
 				var p := "res://assets/%s/%s/%s%s.png" % [gen, folder, id, suf]
 				if id != "" and ResourceLoader.exists(p):
 					return p
-	return "res://assets/v2/%s/discussion_fractions.png" % folder
+	return "res://assets/v3/%s/discussion_fractions.png" % folder
 
 ## Bounding box (region-local) of the non-transparent pixels inside `region` of a texture.
 ## Used to normalize character size by the DRAWN figure, not the cell (figures fill cells

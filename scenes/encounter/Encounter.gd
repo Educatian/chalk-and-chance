@@ -27,7 +27,7 @@ const PORTRAIT_PANEL := Rect2(170, 0, 140, 140)   # where the student stands on 
 const NAME_PANEL := Rect2(6, 6, 134, 64)
 const METER_PANEL := Rect2(338, 6, 136, 64)
 const LINE_PANEL := Rect2(24, 121, 432, 48)
-const COACH_PANEL := Rect2(24, 170, 432, 22)
+const COACH_PANEL := Rect2(4, 170, 472, 22)
 ## UI is authored in a 480x270 space and scaled up to fill the 960x540 viewport,
 ## so a single constant drives the resolution (GAME_CONCEPT.md section 8).
 const UI_SCALE := 2.0
@@ -473,19 +473,19 @@ func _build_ui() -> void:
 	_build_dialogue_box()
 
 	# Result chip + coach tip box.
-	_outcome_chip = Juice.make_outcome_chip(_layer, Vector2(52, 171), Vector2(58, 11), UiText.S_CAPTION)
+	_outcome_chip = Juice.make_outcome_chip(_layer, Vector2(35, 170.5), Vector2(58, 10), UiText.S_CAPTION)
 	_outcome_chip.clip_text = true
-	_outcome_chip.size = Vector2(58, 11)
-	_result = _make_label("", Vector2(52, 171), UiText.S_CAPTION, Color("ffd34e"))
-	_result.size = Vector2(396, 10)
+	_outcome_chip.size = Vector2(58, 10)
+	_result = _make_label("", Vector2(35, 171), UiText.S_CAPTION, Color("ffd34e"))
+	_result.size = Vector2(437, 10)
 	_result.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_result.clip_text = true
 	_result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_coach = _make_label("", Vector2(52, 180.5), UiText.S_CAPTION, Color("a8d8b0"))
-	_coach.size = Vector2(396, 10)
+	_coach = _make_label("", Vector2(35, 180.5), UiText.S_CAPTION, Color("a8d8b0"))
+	_coach.size = Vector2(437, 10)
 	_coach.clip_text = true
 	_coach.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_outcome_chip.set_meta("shift_labels", [_result, _coach])
+	_outcome_chip.set_meta("shift_labels", [_result])
 
 	# Move buttons: two compact rows with a reserved mode column.
 	var n := MOVES.size()
@@ -564,7 +564,7 @@ func _build_ui() -> void:
 	vee.texture = Art.tex("res://assets/portraits/coach_vee_neutral.png")
 	vee.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	vee.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	vee.position = Vector2(52, 326)
+	vee.position = Vector2(12, 326)
 	vee.size = Vector2(56, 60)
 	vee.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	Crisp.on(vee)

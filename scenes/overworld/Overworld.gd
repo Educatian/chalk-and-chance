@@ -980,13 +980,13 @@ func _build_hud() -> void:
 		Crisp.on(vee)
 		vee.z_index = 60
 		_hud_node().add_child(vee)
-	_interact_label = _hud_text("", Vector2(80, bot + 4), UiText.HUD, Color("ffd34e"))
+	_interact_label = _hud_text("", Vector2(80, bot + 3), UiText.HUD, Color("ffd34e"))
 	_interact_label.size = Vector2(580, 18)
 	_interact_label.clip_text = true
 	var keys := _hud_text("Arrows walk | Z talk | O goals | Esc leave", Vector2(DESIGN.x - 290, bot + 3), UiText.HUD, Color("b9b7a8"))
 	keys.size = Vector2(276, 18)
 	keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_coach_hint = _hud_text("", Vector2(80, bot + 21), UiText.BODY_SMALL_ON_BOARD, Color("a8d8b0"))
+	_coach_hint = _hud_text("", Vector2(80, bot + 19), UiText.BODY_SMALL_ON_BOARD, Color("a8d8b0"))
 	_coach_hint.size = Vector2(DESIGN.x - 98, 18)
 	_coach_hint.clip_text = true
 

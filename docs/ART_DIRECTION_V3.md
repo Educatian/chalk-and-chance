@@ -1,0 +1,58 @@
+# Art direction v3: "chalk light"
+
+A lived-in elementary school in warm window light. The baseline screens were a white grid of
+tiles, flat navy panels and web-style forms; this pass gives the same game one place, one pixel
+density per distance, and one set of materials.
+
+## Rules
+
+| Thing | Rule |
+|---|---|
+| Pixel size | Classroom from above: 1 texel = 1 design px. Close-ups, hallway, title yard: 1 texel = 2 design px. Never mix inside one picture. |
+| Light | Warm light falls from the windows on the left. Shade is violet, not black. |
+| Chalkboard (`board`, `plate`) | Dark slate with a wood frame. Holds state: meters, titles, Coach Vee. |
+| Paper (`paper`, `speech`) | Cream with ink text. Holds anything to read or decide: briefing, reflection, debrief, menus. |
+| Coral | The one primary action on a screen. |
+| Gold | Focus ring, chosen item, badge light. Never used to mark a "right" teaching move. |
+| Type | Galmuri pixel face for titles and names. Pretendard for everything that has to be read, in both languages. |
+| Emotion | Student faces keep their original twelve expressions; the stage never covers a face. |
+
+## Feedback rule
+
+Effects follow the judgment the game already made. Nothing highlights, orders or animates a move
+before the learner picks it, and a move that did not land gets no celebration. Every new motion
+is off under **Motion, shake & flashes: Reduced**, and every new sound obeys the sound setting.
+The hallway and room walkers use their own random stream so scenery cannot change a lesson.
+
+## Where things are
+
+| Screen | Code | Art script |
+|---|---|---|
+| Classroom from above | `scenes/overworld/` | `tools/art/v3/paint.py`, `props.py`, `cast.py`, `seated.py` |
+| One-to-one conversation | `scenes/encounter/Encounter*.gd` | `closeup.py`, `stage.py` |
+| Lecture, group table, capstone | `scenes/encounter/ClassRow.gd` | `classrow.py` |
+| Hallway hub, badge ceremony | `scenes/ui/Hallway.gd`, `BadgeMoment.gd` | `hall.py` |
+| Title | `scenes/ui/Login.gd` | `yard.py` |
+| Story frames, briefing thumbnails | `scenes/cinematic/` | `cinema.py` |
+| Panels, buttons, paper pages | `scripts/UiKit.gd`, `scenes/ui/HubUi.gd` | `ui.py` |
+
+Each script writes straight into `assets/v3/`. Rerun one with `python tools/art/v3/<name>.py`
+(Pillow and NumPy).
+
+## Asset sources and licenses
+
+| Asset | Source | License |
+|---|---|---|
+| `assets/v3/hall`, `stage`, `props`, `title`, `ui`, room backdrops | Drawn by the scripts in `tools/art/v3/`, written for this project | Same terms as this repository |
+| `assets/v3/cast`, `assets/v3/portraits` | Cut and recoloured from the sprites, portraits and walk-sheet sources already in this repository | Same terms as this repository |
+| `assets/v3/cinematic`, `assets/v3/thumbs` | Composed by script from the assets above | Same terms as this repository |
+| Fonts, music | Already in this repository; no files added or replaced | Unchanged |
+| New sound cues (`stamp`, `open_mind`, footsteps) | Synthesised in code in `autoload/Sfx.gd` | Same terms as this repository |
+
+No outside images, packs, fonts, or audio were added, and no generation service was used.
+
+## Checking that the learning design did not move
+
+`scenes/dev/EventStream.tscn` plays one fixed session through a lecture, a discussion room, two
+conversations, a group table and the capstone. `tools/qa/compare_events.py` compares the event
+logs and final saved state of two builds.
