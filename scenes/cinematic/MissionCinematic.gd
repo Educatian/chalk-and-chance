@@ -393,7 +393,8 @@ func _frame_rect() -> TextureRect:
 	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	r.size = _vp
-	r.position.y = 26.0          # the top of the board clears the letterbox
+	# The top of the board clears the letterbox, also where a wide phone crops the frame.
+	r.position.y = 26.0 + maxf(0.0, _vp.x * 9.0 / 16.0 - _vp.y) * 0.5
 	r.pivot_offset = _vp * 0.5
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return r

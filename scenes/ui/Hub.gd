@@ -189,7 +189,7 @@ func _build() -> void:
 	add_child(_near_box)
 	_show_near(_hall.near)
 
-## Doors in the order the badges open them, so the hall never rearranges as you progress.
+## One door per mission: open lessons first, then locked ones. A new badge moves its door forward.
 func _door_plan() -> Array:
 	var ids: Array = []                    # open lessons first, then locked ones, as the list always was
 	var shut: Array = []

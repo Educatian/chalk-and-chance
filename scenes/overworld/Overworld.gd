@@ -643,7 +643,10 @@ func _add_rect(pos: Vector2, size: Vector2, color: Color, z: int) -> void:
 ## Shows earned badges as icons in the top-right (GAME_CONCEPT.md gym-badge progression).
 func _add_badge_strip() -> void:
 	var order := ["routine", "echo", "balance", "mirror", "insight"]
-	var x := DESIGN.x - 36.0
+	var got := order.filter(func(b): return GameState.has_badge(b)).size()
+	if got > 0:
+		_hud_plate(Vector2(DESIGN.x - 14.0 - got * 23.0, 3), Vector2(got * 23.0 + 10.0, 34), Color.WHITE, "plate")
+	var x := DESIGN.x - 32.0
 	for id in order:
 		if not GameState.has_badge(id):
 			continue
@@ -656,11 +659,11 @@ func _add_badge_strip() -> void:
 		r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		r.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		r.position = Vector2(x, 9)
-		r.size = Vector2(28, 28)
+		r.size = Vector2(22, 22)
 		r.z_index = 60
 		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_hud_node().add_child(r)
-		x -= 30.0
+		x -= 23.0
 
 # --- actors ------------------------------------------------------------------
 
