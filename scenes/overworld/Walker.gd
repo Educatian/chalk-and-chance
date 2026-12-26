@@ -16,7 +16,7 @@ signal done
 func setup(sheet: String, route: Array, spd := 46.0) -> Node2D:
 	speed = spd
 	_route = route.duplicate()
-	add_child(RoomStage.contact_shadow(28, 11))
+	add_child(RoomStage.contact_shadow(28, 14))
 	_spr = Sprite2D.new()
 	_spr.texture = Art.tex("res://assets/v3/cast/%s_walk.png" % sheet)
 	_spr.region_enabled = true

@@ -11,6 +11,7 @@ var _probe_t := 0.0
 
 func _ready() -> void:
 	GameState.load_game()
+	load("res://scenes/ui/BadgeMoment.gd").take_news()   # what the save already holds is not news
 	GameState.apply_language()
 	UiText.apply_text_scale()
 	# Stretch aspect "expand" can show margins around fixed 960x540 screens; keep them dark.

@@ -33,9 +33,10 @@ static func scenario_backdrop_path(cfg: Dictionary, scenario_id: String = "", _t
 	var base := str(FORMAT_BASE.get(str(cfg.get("format", "discussion")), "discussion_fractions"))
 	for id in [str(cfg.get("id", scenario_id)), str(cfg.get("art_from", "")), base]:
 		for suf in [suffix, ""]:
-			var p := "res://assets/v2/%s/%s%s.png" % [folder, id, suf]
-			if id != "" and ResourceLoader.exists(p):
-				return p
+			for gen in ["v3", "v2"]:
+				var p := "res://assets/%s/%s/%s%s.png" % [gen, folder, id, suf]
+				if id != "" and ResourceLoader.exists(p):
+					return p
 	return "res://assets/v2/%s/discussion_fractions.png" % folder
 
 ## Bounding box (region-local) of the non-transparent pixels inside `region` of a texture.

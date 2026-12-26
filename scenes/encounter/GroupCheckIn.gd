@@ -263,7 +263,7 @@ func _refresh() -> void:
 	if _status_lbl != null:
 		_status_lbl.text = ("Status: %s  (%s)  |  Next: Press or Redistribute" % [collective_status, shared_concept]) if revealed else "Status: can't tell yet  |  Next: Observe or Probe"
 	if _layer != null:
-		_reaction_cue = ReactionCue.show_group_cue(_layer, _reaction_cue, Vector2(536, 212), understanding, participation, revealed)
+		_reaction_cue = ReactionCue.show_group_cue(_layer, _reaction_cue, GroupCheckInUi.CUE_POS, understanding, participation, revealed)
 
 func _set_dialogue(t: String) -> void:
 	if _dialogue != null:

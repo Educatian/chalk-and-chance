@@ -94,6 +94,7 @@ static func style_board_button(b: Button, font_size: int = -1, pad: int = 8) -> 
 	for st in ["normal", "hover", "pressed", "disabled"]:
 		b.add_theme_stylebox_override(st, board_button(st, pad))
 	b.add_theme_stylebox_override("focus", button("focus"))
+	b.add_theme_color_override("font_disabled_color", Color("8fa39c"))
 	if font_size > 0:
 		b.add_theme_font_size_override("font_size", font_size)
 
@@ -119,7 +120,7 @@ static func apply_to_theme() -> void:
 	theme.set_color(&"font_hover_color", &"Button", Color("ffffff"))
 	theme.set_color(&"font_pressed_color", &"Button", Color("b9b7a8"))
 	theme.set_color(&"font_focus_color", &"Button", Color("f2eedd"))
-	theme.set_color(&"font_disabled_color", &"Button", Color("4a5a72"))
+	theme.set_color(&"font_disabled_color", &"Button", Color("8fa39c"))
 
 ## Teaching-move button: paper face, icon left, full label, one-line hint underneath.
 ## Authored in 480x270 space (sizes are scaled x2 by PixelUi.scale_tree afterwards).

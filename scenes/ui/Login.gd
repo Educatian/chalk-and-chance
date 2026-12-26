@@ -2,6 +2,9 @@ extends Control
 const UiText = preload("res://scripts/UiText.gd")
 const UiKit = preload("res://scripts/UiKit.gd")
 const BrandLogo = preload("res://scripts/BrandLogo.gd")
+const Art = preload("res://scripts/Art.gd")
+const Crisp = preload("res://scripts/Crisp.gd")
+const Walker = preload("res://scenes/overworld/Walker.gd")
 ## Landing and learner sign-in. The demo path stays one click, while class sign-in remains
 ## available for saved course progress.
 
@@ -13,6 +16,10 @@ var _btn: Button
 var _class_box: VBoxContainer
 var _class_label: Label
 var _logo: Control
+var _board: Panel
+var _yard: Node2D
+var _next_walk := 0.4
+var _rng := RandomNumberGenerator.new()
 var _tagline: Label
 var _menu: VBoxContainer
 
@@ -29,25 +36,36 @@ func _ready() -> void:
 	_add_landing_background(vp)
 	_add_language_switch(vp)
 
-	# Left column over the key art's dark side: logo, tagline, then the menu.
-	var col_x := 48.0 if vp.x >= 760.0 else 24.0
-	var col_w := minf(400.0, vp.x - col_x * 2.0)
+	# The school's own notice board stands on the lawn: logo, tagline, then the menu.
+	var col_x := 52.0 if vp.x >= 760.0 else 28.0
+	var col_w := minf(380.0, vp.x - col_x * 2.0)
+	_board = UiKit.panel("board")
+	_board.position = Vector2(col_x - 24.0, 18.0)
+	_board.size = Vector2(col_w + 60.0, 290.0)
+	for px in [70.0, col_w - 34.0]:
+		var post := Polygon2D.new()
+		post.polygon = PackedVector2Array([Vector2(-7, 0), Vector2(7, 0), Vector2(7, 700), Vector2(-7, 700)])
+		post.color = Color("5b3524")
+		post.position = Vector2(col_x - 24.0 + px, 60.0)
+		add_child(post)
+	add_child(_board)
 	_logo = BrandLogo.new(3 if vp.x >= 760.0 else 2)
-	_logo.position = Vector2(col_x - 6.0, 34.0)
+	_logo.position = Vector2(col_x - 2.0, 40.0)
 	add_child(_logo)
 
 	_tagline = Label.new()
 	_tagline.text = tr("Practice the moments you can't plan.")
-	_tagline.position = Vector2(col_x, 34.0 + 96.0 + 10.0)
+	_tagline.position = Vector2(col_x, 142.0)
 	_tagline.add_theme_font_size_override("font_size", UiText.fs(18))
 	_tagline.add_theme_color_override("font_color", Color("f2eedd"))
 	add_child(_tagline)
 
 	_menu = VBoxContainer.new()
-	_menu.position = Vector2(col_x, 196.0)
+	_menu.position = Vector2(col_x, 184.0)
 	_menu.custom_minimum_size = Vector2(col_w, 0)
 	_menu.add_theme_constant_override("separation", 10)
 	add_child(_menu)
+	_menu.resized.connect(func(): _board.size.y = minf(_menu.position.y + _menu.size.y + 22.0, vp.y - 10.0) - _board.position.y)
 
 	var demo := Button.new()
 	demo.text = "Play"
@@ -158,20 +176,52 @@ func _input(event: InputEvent) -> void:
 		_logo.skip()
 		get_viewport().set_input_as_handled()
 
+## The school front on a bright morning, with everyone on their way in. Scenery only.
 func _add_landing_background(vp: Vector2) -> void:
-	var art := TextureRect.new()
-	art.texture = load("res://assets/brand/keyart/key_art_960x540.png")
-	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	art.size = vp   # the root has no size of its own under the scene stack
-	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	add_child(art)
-	# Wider-than-16:9 screens: fill the left with the art's own navy so the column stays clean.
-	var bg := ColorRect.new()
-	bg.color = Color("24304f")
-	bg.size = vp
-	add_child(bg)
-	move_child(bg, 0)
+	_yard = Node2D.new()
+	_yard.scale = Vector2(2, 2)
+	_yard.position = Vector2(floorf((vp.x - 960.0) * 0.5), 0)
+	add_child(_yard)
+	var grass := Polygon2D.new()      # taller windows: the lawn goes on
+	grass.polygon = PackedVector2Array([Vector2(-600, 250), Vector2(1200, 250), Vector2(1200, 1200), Vector2(-600, 1200)])
+	grass.color = Color("74b35f")
+	_yard.add_child(grass)
+	var pic := Sprite2D.new()
+	pic.texture = Art.tex("res://assets/v3/title/yard.png")
+	pic.centered = false
+	pic.position = Vector2(-80, 0)
+	Crisp.on(pic)
+	_yard.add_child(pic)
+	_people = Node2D.new()
+	_people.y_sort_enabled = true
+	_yard.add_child(_people)
+	_people.add_child(Walker.new().setup("principal_reyes", [Vector2(306, 206)]))
+	for p in [["talia_dominator", Vector2(430, 226)], ["jordan_skeptic", Vector2(452, 230)]]:
+		_people.add_child(Walker.new().setup(p[0], [p[1]]))
+
+const COMING := ["noah_g5_fractions", "meilin_anxious", "diego_ell", "priya_quiet", "deshawn_offtask", "sam_withdrawn", "riley_avoidant", "marcus_volatile", "extra_a", "extra_b", "extra_c", "extra_d", "mr_hollis"]
+var _people: Node2D
+var _walk_i := 0
+
+func _process(delta: float) -> void:
+	if _people == null or not Juice.motion_ok():
+		return
+	_next_walk -= delta
+	if _next_walk > 0.0:
+		return
+	_next_walk = _rng.randf_range(1.6, 3.4)
+	var w: Node2D = Walker.new()
+	var side := 1.0 if _rng.randf() < 0.45 else -1.0
+	var y := _rng.randf_range(222.0, 262.0)
+	var from := Vector2(590.0 if side > 0.0 else 215.0, y) if side > 0.0 else Vector2(300.0 + (y - 222.0) * -0.6, 330.0)
+	var turn := Vector2(346.0 + _rng.randf_range(-16, 16), y)
+	w.setup(COMING[_walk_i % COMING.size()], [from, turn, Vector2(346, 196)], _rng.randf_range(30.0, 44.0))
+	_walk_i += 1
+	w.done.connect(func():
+		var tw := w.create_tween()
+		tw.tween_property(w, "modulate:a", 0.0, 0.2)
+		tw.tween_callback(w.queue_free))
+	_people.add_child(w)
 
 func _panel_style(fill: Color, border: Color, border_width: int) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
@@ -198,7 +248,7 @@ func _button_style(fill: Color, border: Color) -> StyleBoxFlat:
 func _apply_button_style(btn: Button, primary: bool) -> void:
 	# v2 kit: the primary action is a paper button, the rest chalkboard buttons.
 	if primary:
-		UiKit.style_button(btn, btn.get_theme_font_size("font_size"))
+		UiKit.style_primary(btn, btn.get_theme_font_size("font_size"))
 	else:
 		UiKit.style_board_button(btn)
 

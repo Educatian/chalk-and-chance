@@ -1,4 +1,6 @@
 extends Control
+const HubUi = preload("res://scenes/ui/HubUi.gd")
+const UiKit = preload("res://scripts/UiKit.gd")
 const UiText = preload("res://scripts/UiText.gd")
 ## Review & adjust a generated scenario before playing (lesson-plan import preview).
 ## Receives {"scenario": <dict>} via setup(); lets the teacher tweak period / drop a student,
@@ -26,10 +28,11 @@ func setup(data: Dictionary) -> void:
 func _build_shell() -> void:
 	var vp := get_viewport_rect().size
 
-	var bg := ColorRect.new()
-	bg.size = vp
-	bg.color = Color(0.07, 0.09, 0.16)
-	add_child(bg)
+	HubUi.desk_backdrop(self)
+	var sheet := Panel.new()
+	sheet.position = Vector2(16, 12)
+	sheet.size = Vector2(vp.x - 32, vp.y - 24)
+	add_child(sheet)
 
 	var title := Label.new()
 	title.text = "REVIEW & ADJUST"
@@ -40,11 +43,6 @@ func _build_shell() -> void:
 	add_child(title)
 
 	_draw_equipped_items(Vector2(470, 26))
-
-	var panel := Panel.new()   # themed rounded panel
-	panel.position = Vector2(42, 78)
-	panel.size = Vector2(vp.x - 84, vp.y - 186)
-	add_child(panel)
 
 	_summary_scroll = ScrollContainer.new()
 	_summary_scroll.position = Vector2(58, 94)
@@ -78,7 +76,7 @@ func _build_shell() -> void:
 	add_child(_story)
 
 	_validation = Label.new()
-	_validation.position = Vector2(62, vp.y - 126)
+	_validation.position = Vector2(58, vp.y - 116)
 	_validation.size = Vector2(vp.x - 124, 34)
 	_validation.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_validation.add_theme_font_size_override("font_size", UiText.fs(13))
@@ -94,7 +92,8 @@ func _build_shell() -> void:
 	var play := _make_btn("Play this lesson", x, by, 190, _on_play); x += 190 + gap
 	_play_button = play
 	_make_btn("Back", x, by, 110, _on_back)
-	play.add_theme_color_override("font_color", Color(0.2, 0.95, 0.4))
+	UiKit.style_primary(play, UiText.fs(14))
+	HubUi.paper_page(self, false)
 	play.grab_focus()
 
 func _make_btn(label: String, x: float, y: float, w: float, cb: Callable) -> Button:
@@ -158,10 +157,10 @@ func _refresh() -> void:
 	if _validation != null:
 		if errors.is_empty():
 			_validation.text = "Looks good. Ready to play."
-			_validation.add_theme_color_override("font_color", Color(0.68, 0.92, 0.72))
+			_validation.add_theme_color_override("font_color", Color("2f6a3c"))
 		else:
 			_validation.text = "Fix before playing: " + "; ".join(errors)
-			_validation.add_theme_color_override("font_color", Color(0.95, 0.56, 0.48))
+			_validation.add_theme_color_override("font_color", Color("a03a34"))
 	if _play_button != null:
 		_play_button.disabled = not errors.is_empty()
 	if _backdrop != null:

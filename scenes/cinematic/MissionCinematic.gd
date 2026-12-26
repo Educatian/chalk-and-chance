@@ -10,6 +10,8 @@ const UiText = preload("res://scripts/UiText.gd")
 const Art = preload("res://scripts/Art.gd")
 const Narrative = preload("res://scripts/Narrative.gd")
 const HubUi = preload("res://scenes/ui/HubUi.gd")
+const UiKit = preload("res://scripts/UiKit.gd")
+const Crisp = preload("res://scripts/Crisp.gd")
 const PIXEL_FONT := "res://ui/fonts/Galmuri11-Bold.ttf"
 const BAR_H := 58.0
 const CHARS_PER_SEC := 48.0
@@ -36,7 +38,8 @@ var _bottom_bar: ColorRect
 var _card: Control
 var _box: Control
 var _portrait: TextureRect
-var _portrait_frame: Panel
+var _plate: Panel
+var _speaker := ""
 var _name: Label
 var _text: RichTextLabel
 var _caption: RichTextLabel
@@ -92,6 +95,15 @@ func _build() -> void:
 
 	_card = _build_card()
 	add_child(_card)
+	# Whoever is speaking stands in the shot, behind the text band.
+	_portrait = TextureRect.new()
+	_portrait.size = Vector2(256, 272)
+	_portrait.position = Vector2(_vp.x - 316.0, _vp.y - 120.0 - 272.0)
+	_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_portrait.modulate.a = 0.0
+	Crisp.on(_portrait)
+	add_child(_portrait)
 	_box = _build_dialogue_box()
 	add_child(_box)
 
@@ -139,9 +151,7 @@ func _build_card() -> Control:
 	var band := Panel.new()
 	band.position = Vector2(24, band_y)
 	band.size = Vector2(_vp.x - 48, 138)
-	var bsb := HubUi.plate_style(Color(0.05, 0.06, 0.12, 0.94), Color(0.98, 0.82, 0.30, 0.85))
-	bsb.set_border_width_all(2)
-	band.add_theme_stylebox_override("panel", bsb)
+	band.add_theme_stylebox_override("panel", UiKit.board())
 	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(band)
 	var kicker := _label("CHAPTER %d  ·  %s" % [int(_chapter.get("chapter", 0)), str(_chapter.get("month", ""))],
@@ -174,26 +184,12 @@ func _build_dialogue_box() -> Control:
 	box.modulate.a = 0.0
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	var plate := Panel.new()
-	plate.position = Vector2(24, 18)
-	plate.size = Vector2(_vp.x - 48, 98)
-	var sb := HubUi.plate_style(Color(0.05, 0.06, 0.12, 0.93), Color(0.98, 0.82, 0.30, 0.85))
-	sb.set_border_width_all(2)
-	plate.add_theme_stylebox_override("panel", sb)
-	box.add_child(plate)
-
-	_portrait_frame = Panel.new()
-	_portrait_frame.position = Vector2(40, -14)
-	_portrait_frame.size = Vector2(120, 120)
-	_portrait_frame.add_theme_stylebox_override("panel", HubUi.plate_style(Color(0.08, 0.10, 0.20), Color(0.98, 0.82, 0.30)))
-	box.add_child(_portrait_frame)
-	_portrait = TextureRect.new()
-	_portrait.position = Vector2(4, 4)
-	_portrait.size = Vector2(112, 112)
-	_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_portrait_frame.add_child(_portrait)
+	_plate = Panel.new()
+	_plate.position = Vector2(24, 18)
+	_plate.size = Vector2(_vp.x - 48, 98)
+	_plate.add_theme_stylebox_override("panel", UiKit.speech())
+	_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(_plate)
 
 	_name = _label("", Vector2(178, 28), Vector2(400, 20), 13, Color.WHITE)
 	_name.add_theme_font_override("font", load(PIXEL_FONT))
@@ -206,7 +202,7 @@ func _build_dialogue_box() -> Control:
 	_text.size = Vector2(_vp.x - 230, 70)
 	_text.add_theme_font_size_override("normal_font_size", UiText.fs(15))
 	_text.add_theme_font_size_override("italics_font_size", UiText.fs(15))
-	_text.add_theme_color_override("default_color", Color(0.94, 0.95, 0.92))
+	_text.add_theme_color_override("default_color", Color("221a2c"))
 	_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(_text)
 	return box
@@ -273,24 +269,45 @@ func _next_beat() -> void:
 		var bt := create_tween()
 		bt.tween_property(_box, "modulate:a", 1.0, 0.25)
 	_name.text = str(info["name"])
-	_name.add_theme_color_override("font_color", info["color"])
+	_name.add_theme_color_override("font_color", HubUi.ink_for(info["color"]))
+	_name.position.x = 48.0
+	_text.position.x = 48.0
+	_text.size.x = _vp.x - 100.0
+	# A student who is already large in the frame at their own desk is not drawn twice.
 	var tex: Texture2D = info["texture"]
-	_portrait_frame.visible = tex != null
-	var text_x := 178.0 if tex != null else 48.0
-	_name.position.x = text_x
-	_text.position.x = text_x
-	_text.size.x = _vp.x - text_x - 52.0
-	if tex != null:
-		var changed := _portrait.texture != tex
-		_portrait.texture = tex
-		if changed and not _reduced:
-			_portrait_frame.position.x = 16
-			_portrait_frame.modulate.a = 0.0
-			var pt := create_tween().set_parallel(true)
-			pt.tween_property(_portrait_frame, "position:x", 40.0, 0.2).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-			pt.tween_property(_portrait_frame, "modulate:a", 1.0, 0.16)
+	if _in_frame(who):
+		tex = null
+	_show_speaker(tex, who)
 	var body := ("[i]%s[/i]" % line) if who == "you" or who == "narrator" else line
 	_type_into(_text, body, who)
+
+func _in_frame(who: String) -> bool:
+	return who.contains("_") and ResourceLoader.exists("res://assets/v3/cinematic/%s/title.png" % str(_cfg.get("id", "")))
+
+func _show_speaker(tex: Texture2D, who: String) -> void:
+	var home := _vp.x - 316.0
+	if tex == null:
+		_speaker = ""
+		if _portrait.modulate.a > 0.0:
+			create_tween().tween_property(_portrait, "modulate:a", 0.0, 0.01 if _reduced else 0.16)
+		return
+	var fresh := who != _speaker
+	_speaker = who
+	_portrait.texture = tex
+	if _reduced:
+		_portrait.position.x = home
+		_portrait.modulate.a = 1.0
+	elif fresh:
+		_portrait.position.x = home + 60.0
+		_portrait.modulate.a = 0.0
+		var pt := create_tween().set_parallel(true)
+		pt.tween_property(_portrait, "position:x", home, 0.34).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		pt.tween_property(_portrait, "modulate:a", 1.0, 0.18)
+	else:                                    # same speaker, new thought: a small nod
+		var y0 := _vp.y - 120.0 - 272.0
+		var nt := create_tween()
+		nt.tween_property(_portrait, "position:y", y0 + 6.0, 0.09)
+		nt.tween_property(_portrait, "position:y", y0, 0.14)
 
 func _show_caption(line: String) -> void:
 	if _box.modulate.a > 0.0:
@@ -386,9 +403,10 @@ func _frame_tex(name: String) -> Texture2D:
 	var sid := str(_cfg.get("id", ""))
 	var kr := bool(GameState.get_setting("korean_classroom", false))
 	for suf in (["_kr", ""] if kr else [""]):
-		var t: Texture2D = Art.tex("res://assets/v2/cinematic/%s/%s%s.png" % [sid, name, suf])
-		if t != null:
-			return t
+		for gen in ["v3", "v2"]:
+			var t: Texture2D = Art.tex("res://assets/%s/cinematic/%s/%s%s.png" % [gen, sid, name, suf])
+			if t != null:
+				return t
 	return Art.tex(Art.scenario_backdrop_path(_cfg))
 
 func _show_frame(tex: Texture2D) -> void:
@@ -421,6 +439,11 @@ func _show_end_card() -> void:
 	card.modulate.a = 0.0
 	add_child(card)
 	move_child(card, _hint.get_index())
+	var board := UiKit.panel("board")
+	board.position = Vector2(_vp.x * 0.5 - 340.0, 140)
+	board.size = Vector2(680, 206)
+	card.add_child(board)
+	create_tween().tween_property(_portrait, "modulate:a", 0.0, 0.2)
 	var n := int(_chapter.get("chapter", 0))
 	var head := ("CHAPTER %d COMPLETE" % n) if _won else ("CHAPTER %d  ·  NOT YET" % n)
 	var title := _label(head, Vector2(40, 170), Vector2(_vp.x - 80, 40), 22, Color(0.98, 0.84, 0.32) if _won else Color(0.95, 0.62, 0.50))

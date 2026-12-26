@@ -1,4 +1,5 @@
 extends RefCounted
+const HubUi = preload("res://scenes/ui/HubUi.gd")
 const UiText = preload("res://scripts/UiText.gd")
 
 const CompletionFx = preload("res://scenes/encounter/CompletionFx.gd")
@@ -32,6 +33,8 @@ static func show(parent: Node, run_record: Dictionary, reward: Dictionary, conte
 	cont.add_theme_font_size_override("font_size", UiText.fs(16))
 	cont.pressed.connect(on_continue)
 	overlay.add_child(cont)
+	HubUi.apply_button_style(cont, true)
+	HubUi.paper_page(overlay, false)
 	cont.grab_focus()
 	return overlay
 
@@ -70,4 +73,5 @@ static func _label(parent: Node, text: String, pos: Vector2, fs: int, color: Col
 	label.add_theme_color_override("font_color", color)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(label)
+	label.size = size
 	return label

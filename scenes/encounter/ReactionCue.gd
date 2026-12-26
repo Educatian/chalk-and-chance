@@ -1,4 +1,5 @@
 extends RefCounted
+const UiKit = preload("res://scripts/UiKit.gd")
 const UiText = preload("res://scripts/UiText.gd")
 
 const WIDTH := 392.0
@@ -32,6 +33,7 @@ static func show_group_cue(parent: Node, previous: Control, pos: Vector2, unders
 static func _new_cue(parent: Node) -> Control:
 	var cue := Panel.new()
 	cue.name = "ReactionCue"
+	cue.add_theme_stylebox_override("panel", UiKit.trough())
 	cue.size = Vector2(WIDTH, HEIGHT)
 	cue.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(cue)

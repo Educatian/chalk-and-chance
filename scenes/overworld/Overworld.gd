@@ -1768,6 +1768,18 @@ func _show_overlay(text: String, options: Array) -> void:
 	panel.size = Vector2(pw, ph)
 	_overlay.add_child(panel)
 	_overlay.move_child(lbl, -1)
+	if btns[0].has("_reflect"):      # Coach Vee leans over the page and asks
+		panel.add_theme_stylebox_override("panel", UiKit.paper())
+		lbl.add_theme_color_override("font_color", Color("2a2030"))
+		var vee := TextureRect.new()
+		vee.texture = Art.tex("res://assets/portraits/coach_vee_thinking.png")
+		vee.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		vee.position = Vector2(px + pw - 172, py - 134)
+		vee.size = Vector2(128, 136)
+		vee.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		Crisp.on(vee)
+		_overlay.add_child(vee)
+		_overlay.move_child(vee, panel.get_index())
 	var by := py + ph - buttons_h - 8.0
 	lbl.position = Vector2(px + 22, py + 18)
 	lbl.size = Vector2(pw - 44, by - py - 30)

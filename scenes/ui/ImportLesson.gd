@@ -1,5 +1,7 @@
 extends Control
 const NetGuard = preload("res://scripts/NetGuard.gd")
+const HubUi = preload("res://scenes/ui/HubUi.gd")
+const UiKit = preload("res://scripts/UiKit.gd")
 const UiText = preload("res://scripts/UiText.gd")
 ## Import-a-lesson screen. Paste/load a plan, then generate a scenario either OFFLINE
 ## (LessonImport heuristic, no backend) or WITH AI (POST to the FastAPI /lesson_to_scenario
@@ -26,10 +28,11 @@ func setup(_data: Dictionary) -> void:
 func _build() -> void:
 	var vp := get_viewport_rect().size
 
-	var bg := ColorRect.new()
-	bg.size = vp
-	bg.color = Color(0.07, 0.09, 0.16)
-	add_child(bg)
+	HubUi.desk_backdrop(self)
+	var sheet := Panel.new()
+	sheet.position = Vector2(16, 12)
+	sheet.size = Vector2(vp.x - 32, vp.y - 24)
+	add_child(sheet)
 
 	var title := Label.new()
 	title.text = "IMPORT A LESSON PLAN"
@@ -53,6 +56,16 @@ func _build() -> void:
 	_text.size = Vector2(vp.x - 84, vp.y - 234)
 	_text.placeholder_text = "e.g.\nGrade: 5\nSubject: Comparing Decimals\nDuration: 45 minutes\nFormat: whole-class discussion / number talk\nObjectives: compare decimals by place value..."
 	_text.add_theme_font_size_override("font_size", UiText.fs(15))
+	var page := StyleBoxFlat.new()
+	page.bg_color = Color("ffffff")
+	page.border_color = Color("cdbd98")
+	page.set_border_width_all(2)
+	page.set_content_margin_all(12)
+	for st in ["normal", "focus"]:
+		_text.add_theme_stylebox_override(st, page)
+	_text.add_theme_color_override("font_color", Color("2a2030"))
+	_text.add_theme_color_override("caret_color", Color("a03a34"))
+	_text.add_theme_color_override("font_placeholder_color", Color("7a6f66"))
 	add_child(_text)
 
 	_status = Label.new()
@@ -71,8 +84,8 @@ func _build() -> void:
 	_gen_btn = _make_btn("Generate (offline)", x, by, bw, _on_generate_offline); x += bw + gap
 	_genai_btn = _make_btn("Generate with AI", x, by, bw, _on_generate_ai); x += bw + gap
 	_make_btn("Back", x, by, bw, _on_back)
-	_gen_btn.add_theme_color_override("font_color", Color(0.2, 0.95, 0.4))
-	_genai_btn.add_theme_color_override("font_color", Color(0.5, 0.8, 1.0))
+	UiKit.style_primary(_gen_btn, UiText.fs(13))
+	HubUi.paper_page(self, false)
 	_gen_btn.grab_focus()
 
 	_dialog = FileDialog.new()
