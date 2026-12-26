@@ -123,6 +123,23 @@ def board(c, x, y, w, h, style):
         c.r(x + 60 + i * 13, y + h - 9, 9, 3, INK); c.r(x + 61 + i * 13, y + h - 9, 7, 2, R[q][3])
 
 
+def lesson_board(c, x, y, w, h, style):
+    """an empty board; the lecture writes on it as the lesson goes (scenes/encounter/LessonBoard.gd)"""
+    c.sh(x + 2, y + h, w, 3, .55); c.sh(x + w, y + 2, 3, h, .55)
+    fr = R['oak'] if style == 'kr' else R['metal']
+    c.r(x, y, w, h, INK); c.r(x + 1, y + 1, w - 2, h - 2, fr[3]); c.r(x + 1, y + 1, w - 2, 1, fr[5])
+    c.r(x + 3, y + 3, w - 6, h - 8, hx('#2f6b55') if style == 'kr' else R['paper'][5])
+    c.r(x + 1, y + h - 4, w - 2, 2, fr[4])
+    for i, q in enumerate(('coral', 'navy', 'leaf')):
+        c.r(x + 8 + i * 9, y + h - 5, 6, 2, R[q][3])
+
+
+def clock(c, x, y):
+    c.disc(x + 1, y + 2, 11, 11, INK); c.disc(x, y, 11, 11, INK); c.disc(x, y, 10, 10, R['coral'][3]); c.disc(x, y, 8, 8, R['paper'][5])
+    for dx, dy in ((0, -7), (6, 0), (0, 6), (-7, 0)):
+        c.r(x + dx, y + dy, 1, 1, INK)
+
+
 def shelf(c, x, y, w):
     q = R['oak']
     c.r(x, y, w, FLOOR + 12 - y, INK); c.r(x + 1, y + 1, w - 2, FLOOR + 10 - y, q[1])
@@ -185,7 +202,7 @@ def desk_front(style):
 def scene(style, view):
     c = C(W, H, OX, OY)
     wall(c, style); floor(c, style)
-    if view == 'window':
+    if view in ('window', 'lesson'):
         for x in (22, 330):
             window(c, x, 6, 112, 66)
         window(c, -74, 6, 70, 66)
@@ -193,7 +210,10 @@ def scene(style, view):
             curtain(c, x, -2, 16, 78, 'teal' if style == 'us' else 'paper', x in (140, 448))
         c.r(-OX, -4, W, 3, INK); c.r(-OX, -3, W, 1, R['gold'][3])
         plant(c, 44, 68, 0); plant(c, 432, 68, 2); plant(c, 360, 70, 1)
-        poster(c, 168, 16, 34, 46, 0); poster(c, 272, 18, 34, 44, 3)
+        if view == 'window':                              # 'lesson' keeps this wall free for its board
+            poster(c, 168, 16, 34, 46, 0); poster(c, 272, 18, 34, 44, 3)
+        else:
+            lesson_board(c, 158, 27, 124, 36, style); clock(c, 296, 42)
         shelf(c, 480, 40, 74)
     else:
         board(c, 150, -4, 190, 72, style)
@@ -209,5 +229,5 @@ def scene(style, view):
 if __name__ == '__main__':
     for s in ('us', 'kr'):
         desk_front(s)
-        for v in ('window', 'board'):
+        for v in ('window', 'board', 'lesson'):
             scene(s, v)

@@ -2,7 +2,7 @@ extends Control
 const NetGuard = preload("res://scripts/NetGuard.gd")
 const Content = preload("res://scripts/Content.gd")
 const UiKit = preload("res://scripts/UiKit.gd")
-const ClassRow = preload("res://scenes/encounter/ClassRow.gd")
+const ClassRow = preload("res://scenes/encounter/LessonRow.gd")
 const HubUi = preload("res://scenes/ui/HubUi.gd")
 const UiText = preload("res://scripts/UiText.gd")
 ## Lecture (direct-instruction) mode: the rhythm of PRESENT vs CHECK-FOR-UNDERSTANDING.
@@ -17,8 +17,11 @@ const CoachCard = preload("res://scenes/ui/CoachCard.gd")
 const Scaffold = preload("res://scripts/Scaffold.gd")
 const CompactButtonStyle = preload("res://scenes/encounter/CompactButtonStyle.gd")
 const InputFeel = preload("res://scripts/InputFeel.gd")
+const Hands = preload("res://scripts/Hands.gd")
+const ChalkBar = preload("res://scenes/encounter/hands/ChalkBar.gd")
 const TurnBeat = preload("res://scripts/TurnBeat.gd")
 const UI_SCALE := 2.0
+const ITEM_W := 33.0
 const MOVES := [
 	["Present", "present"], ["Question", "ask"], ["Wait", "wait"],
 	["Repair", "reexplain"], ["Check", "poll"],
@@ -45,6 +48,7 @@ var _last_turn_payload: Dictionary = {}
 var _http: HTTPRequest
 var _layer: Control
 var _row: Node2D            # the class itself (ClassRow)
+var _follow: Control
 var _title: Label
 var _bars := {}            # key -> ColorRect fill
 var _dialogue: Label
@@ -72,6 +76,11 @@ var _type_toggle: Button = null
 var _type_mode := false
 var _item_buttons: Array = []
 var _wait_item_ready := false
+var _chalk_btn: Button = null      # hands on: draw the next part yourself (see scripts/Hands.gd)
+var _wipe_btn: Button = null
+var _chalk: Control = null
+var _chalk_ms := 0
+var _chalk_hidden: Array = []
 var _practice_goal_active := false
 var _target_comprehension := 60.0
 
@@ -231,9 +240,15 @@ func _build_ui() -> void:
 	_row = ClassRow.new()
 	add_child(_row)
 	move_child(_row, _layer.get_index())
-	_row.build("lecture", students.map(func(s): return s["pid"]), Rect2(20, 92, 920, 232), "window")
+	_row.build("lecture", students.map(func(s): return s["pid"]), Rect2(20, 92, 920, 232), "lesson")
 	UiText.keep_centered(_row)
 	_row.enter()
+	_follow = Control.new()              # names and tap areas move with the class when the view does
+	_follow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_layer.add_child(_follow)
+	_layer.move_child(_follow, 0)
+	_row.follow = _follow
+	_build_chalk_button()
 	for i in range(n):
 		var foot := float(_row.spots[i]["foot"]) / UI_SCALE
 		var btn := Button.new()
@@ -241,12 +256,13 @@ func _build_ui() -> void:
 		btn.position = Vector2(10.0 + i * slot, foot - 74)
 		btn.size = Vector2(slot - 2, 74)
 		btn.pressed.connect(_select.bind(i))
-		_layer.add_child(btn)
+		_follow.add_child(btn)
 		var nm := _label(students[i]["name"], Vector2(10.0 + i * slot, foot - 13), UiText.S_BODY, Color("2a2030"))
 		nm.size = Vector2(slot, 10)
 		nm.clip_text = true
 		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		nm.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		nm.reparent(_follow, false)
 
 	var dialogue_box := Rect2(Vector2(8, 165), Vector2(464, 41))
 	var dialogue_text := Rect2(Vector2(16, 169), Vector2(448, 26))
@@ -275,26 +291,30 @@ func _build_ui() -> void:
 	_coach.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_coach.visible = false
 
-	var button_x := [6.0, 88.0, 170.0, 252.0, 334.0]
+	# Every target is at least 31 units (44 px on an 844x390 phone). Equipped items sit on the
+	# teacher's side of the same row, and the moves share what is left.
+	var bags := mini(GameState.equipped_item_ids().size(), Items.MAX_EQUIPPED)
+	var room := 468.0 - bags * (ITEM_W + 2.0)
+	var move_w := floorf((room - 8.0) / 5.0)
 	for i in range(MOVES.size()):
 		var b := Button.new()
 		b.text = MOVES[i][0]
-		b.position = Vector2(button_x[i], 230)
-		b.size = Vector2(80, 30)
+		b.position = Vector2(6.0 + i * (move_w + 2.0), 229)
+		b.size = Vector2(move_w, 32)
 		b.clip_text = true
 		CompactButtonStyle.apply(b, UiText.S_CAPTION)
 		InputFeel.add_hotkey_badge(b, i, UiText.S_TINY)
 		b.set_meta("sfx_press", "commit")
 		b.pressed.connect(_on_move.bind(str(MOVES[i][1])))
 		_layer.add_child(b)
-		b.size = Vector2(80, 30)   # re-apply once themed fonts resolve in the tree
+		b.size = Vector2(move_w, 32)   # re-apply once themed fonts resolve in the tree
 		_buttons.append(b)
 	if not _buttons.is_empty():
 		_buttons[0].grab_focus.call_deferred()
 
 	_text_input = LineEdit.new()
-	_text_input.position = Vector2(10, 230)
-	_text_input.size = Vector2(286, 30)
+	_text_input.position = Vector2(6, 229)
+	_text_input.size = Vector2(room - 98.0, 32)
 	_text_input.placeholder_text = "Type what you'd say to the class."
 	_text_input.add_theme_font_size_override("font_size", 8)
 	_text_input.visible = false
@@ -303,8 +323,8 @@ func _build_ui() -> void:
 
 	_mic_btn = Button.new()
 	_mic_btn.text = "Mic"
-	_mic_btn.position = Vector2(300, 230)
-	_mic_btn.size = Vector2(42, 30)
+	_mic_btn.position = Vector2(room - 90.0, 229)
+	_mic_btn.size = Vector2(46, 32)
 	CompactButtonStyle.apply(_mic_btn, UiText.S_CAPTION)
 	_mic_btn.visible = false
 	_mic_btn.disabled = not VoiceInput.is_supported()
@@ -314,34 +334,108 @@ func _build_ui() -> void:
 
 	_send_btn = Button.new()
 	_send_btn.text = "Say"
-	_send_btn.position = Vector2(346, 230)
-	_send_btn.size = Vector2(46, 30)
-	CompactButtonStyle.apply(_send_btn, UiText.S_BODY)
+	_send_btn.position = Vector2(room - 42.0, 229)
+	_send_btn.size = Vector2(46, 32)
+	_send_btn.clip_text = true
+	CompactButtonStyle.apply(_send_btn, UiText.S_CAPTION)
 	_send_btn.visible = false
 	_send_btn.pressed.connect(_on_type_submit)
 	_layer.add_child(_send_btn)
+	_send_btn.size = Vector2(46, 32)
 
 	_type_toggle = Button.new()
 	_type_toggle.text = "Type"
-	_type_toggle.position = Vector2(418, 230)
-	_type_toggle.size = Vector2(56, 30)
+	_type_toggle.position = Vector2(414, 21)
+	_type_toggle.size = Vector2(60, 32)
 	CompactButtonStyle.apply(_type_toggle, UiText.S_CAPTION, true)
 	_type_toggle.pressed.connect(_toggle_input_mode)
 	_layer.add_child(_type_toggle)
-	_type_toggle.size = Vector2(56, 30)
+	_type_toggle.size = Vector2(60, 32)
 
 	_build_item_row()
 	PixelUi.scale_tree(_layer, UI_SCALE)
 	UiText.keep_centered(_layer)
 
+# --- hands on: draw it yourself (optional, unscored) ---------------------------------------------
+
+## A stick of chalk (a marker in the US room) on one side of the board and the eraser on the other.
+## Chalk makes the ordinary Present move, the eraser the ordinary Repair move. Both sit there from
+## the start; until something is on the board there is nothing for the eraser to do.
+func _build_chalk_button() -> void:
+	if not Hands.on() or not _row.board.fractions:
+		return
+	_chalk_btn = _board_tool("Chalk", 125.0, "chalk" if _row.style() == "kr" else "marker", 8)
+	_chalk_btn.pressed.connect(_open_chalk.bind(false))
+	_wipe_btn = _board_tool("Eraser", 356.0, "eraser", 7)
+	_wipe_btn.pressed.connect(_open_chalk.bind(true))
+	_wipe_btn.disabled = true
+
+func _board_tool(what: String, x: float, icon: String, key: int) -> Button:
+	var b := Hands.unlogged(Button.new())
+	b.name = what
+	b.position = Vector2(x, 47)
+	b.size = Vector2(32, 32)
+	CompactButtonStyle.apply(b, UiText.S_CAPTION)
+	PixelUi.add_centered_icon(b, Art.tex("res://assets/v3/ui/%s.png" % icon), 3.0)
+	InputFeel.add_hotkey_badge(b, key, UiText.S_TINY)
+	_follow.add_child(b)
+	return b
+
+func _open_chalk(again: bool) -> void:
+	if _over or _chalk != null or _type_mode or _chalk_btn == null or (again and _row.board.parts == 0):
+		return
+	Juice.skip_beats(self)
+	_chalk = ChalkBar.new()
+	if again:
+		_chalk.setup(_row.board.current(), _row.style() == "kr", _row.board.bar_ink(), _row.board.snapshot(), _row.board.other_way())
+	else:
+		_chalk.setup(_row.board.upcoming(), _row.style() == "kr", _row.board.bar_ink())
+	_chalk.closed.connect(_close_chalk)
+	_chalk.cell_done.connect(func(): _row.watch())
+	_chalk.drawn.connect(func(cells: Array):
+		_row.board.by_hand = cells
+		_on_move("reexplain" if again else "present"))
+	_layer.add_child(_chalk)
+	_chalk.position = Vector2(16, 326)
+	_chalk_ms = Time.get_ticks_msec()
+	_chalk_hidden = []
+	for b in _buttons + _item_buttons + [_type_toggle, _chalk_btn, _wipe_btn]:
+		if (b as Control).visible:
+			(b as Control).visible = false
+			_chalk_hidden.append(b)
+	Sfx.play("lift")
+	_chalk.grab_focus()
+	if Juice.motion_ok():
+		_chalk.position.y = 548.0
+		_chalk.create_tween().tween_property(_chalk, "position:y", 326.0, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+func _close_chalk() -> void:
+	if _chalk == null:
+		return
+	_hold_wait_clock()
+	_chalk.queue_free()
+	_chalk = null
+	for b in _chalk_hidden:
+		(b as Control).visible = true
+	_chalk_hidden = []
+	_buttons[0].grab_focus()
+
+## The wait clock stands still while you draw, so drawing neither earns wait time nor costs it.
+func _hold_wait_clock() -> void:
+	if _chalk == null:
+		return
+	var now := Time.get_ticks_msec()
+	_ready_ms += now - _chalk_ms
+	_chalk_ms = now
+
 func _build_item_row() -> void:
-	var x := 391.0
-	var y := 23.0
+	var x := 474.0 - mini(GameState.equipped_item_ids().size(), Items.MAX_EQUIPPED) * (ITEM_W + 2.0) + 2.0
+	var y := 229.0
 	for id in GameState.equipped_item_ids():
 		var item_id := str(id)
 		var b := Button.new()
 		b.position = Vector2(x, y)
-		b.size = Vector2(20, 20)
+		b.size = Vector2(ITEM_W, 32)
 		b.set_meta("item_id", item_id)
 		b.tooltip_text = tr("%s x%d\n%s") % [Items.name_for(item_id), GameState.item_count(item_id), Items.desc_for(item_id)]
 		b.disabled = not GameState.can_use_item(item_id, "lecture")
@@ -349,13 +443,13 @@ func _build_item_row() -> void:
 		b.pressed.connect(_use_item.bind(item_id))
 		var tex := Art.tex(Items.icon_for(item_id))
 		if tex != null:
-			PixelUi.add_centered_icon(b, tex, 2.0)
+			PixelUi.add_centered_icon(b, tex, 7.0)
 		else:
 			b.text = Items.short_name_for(item_id)
 			b.add_theme_font_size_override("font_size", 6)
 		_layer.add_child(b)
 		_item_buttons.append(b)
-		x += 21.0
+		x += ITEM_W + 2.0
 
 func _refresh_item_buttons() -> void:
 	for b in _item_buttons:
@@ -464,6 +558,7 @@ func _arm_turn() -> void:
 func _process(_delta: float) -> void:
 	if _over:
 		return
+	_hold_wait_clock()
 	var elapsed := float(Time.get_ticks_msec() - _ready_ms)
 	var frac := clampf(elapsed / float(GameState.wait_threshold_ms()), 0.0, 1.0)
 	if _wait_fill != null:
@@ -484,7 +579,7 @@ func _toggle_input_mode() -> void:
 	_type_mode = not _type_mode
 	if _type_toggle != null:
 		_type_toggle.text = "Menu" if _type_mode else "Type"
-	for b in _buttons:
+	for b in _buttons + ([_chalk_btn, _wipe_btn] if _chalk_btn != null else []):
 		b.visible = not _type_mode
 	if _text_input != null:
 		_text_input.visible = _type_mode
@@ -533,6 +628,7 @@ func _on_move(tag: String) -> void:
 	Juice.skip_beats(self)   # a new move lands the previous beat first
 	if _over:
 		return
+	_close_chalk()
 	var before := [progress, comprehension, attention, composure]
 	var input_mode := _next_input_mode
 	var free_text := _next_free_text
@@ -548,6 +644,7 @@ func _on_move(tag: String) -> void:
 	var gap := progress - comprehension
 	var state_before := _lecture_state()
 	var opportunity := _lecture_opportunity(gap)
+	_row.call({"present": "present", "wait": "hush", "reexplain": "repair"}.get(tag, "_begin"))
 	match tag:
 		"present":
 			var old_attention := attention
@@ -624,6 +721,10 @@ func _on_move(tag: String) -> void:
 			_result.text = "Whole-class check  |  Comprehension %s  |  everyone answers" % _signed(int(round(comprehension - old_comp3)))
 			_coach.text = "Coach Vee: everybody answered. Now you know where the room is."
 			_react_many("thinking", "exclaim", students.size())
+	if tag == "ask":
+		_row.ask(sel)
+	elif tag == "poll":
+		_row.show_answers(comprehension)
 	_observe_lecture_competency(tag, wait_ok, gap)
 	var productive := _lecture_move_productive(tag, wait_ok, gap)
 	_move_history.append({"turn": _move_history.size() + 1, "tag": tag, "targets": productive,
@@ -964,16 +1065,16 @@ func _show_complete_panel(won: bool, reward: Dictionary, run_record: Dictionary)
 	_overlay_label(overlay, "Next: " + Game.evidence_practice_target(false), Vector2(48, 192), UiText.S_CAPTION, Color(0.72, 0.92, 0.78), Vector2(404, 22))
 	var cont := Button.new()
 	cont.text = "Return to hub"
-	cont.position = Vector2(326, 226)
-	cont.size = Vector2(126, 24)
+	cont.position = Vector2(326, 222)
+	cont.size = Vector2(126, 32)
 	cont.add_theme_font_size_override("font_size", 7)
 	cont.pressed.connect(func(): Narrative.go_hub_with_outro(scenario, won))
 	overlay.add_child(cont)
 	# Coached rehearsal loop: talk it through with Coach Vee, then re-run immediately.
 	var coach := Button.new()
 	coach.text = "Coach Vee  >"
-	coach.position = Vector2(190, 226)
-	coach.size = Vector2(126, 24)
+	coach.position = Vector2(190, 222)
+	coach.size = Vector2(126, 32)
 	coach.add_theme_font_size_override("font_size", 7)
 	coach.pressed.connect(func():
 		CoachCard.open(self, _move_history, str(scenario.get("id", Game.current_scenario_id)),
@@ -983,7 +1084,7 @@ func _show_complete_panel(won: bool, reward: Dictionary, run_record: Dictionary)
 	HubUi.paper_page(overlay, false)
 	for b in [cont, coach]:
 		UiKit.style_board_button(b, 7, 4)
-		b.size.y = 24
+		b.size.y = 32
 	UiKit.style_primary(coach, 7, 4)
 	PixelUi.scale_tree(overlay, UI_SCALE)
 	coach.grab_focus()
@@ -1009,6 +1110,9 @@ func _refresh() -> void:
 	_set_fill("comp", comprehension / 100.0)
 	_set_fill("attn", attention / 100.0)
 	_set_fill("composure", composure / GameState.max_composure())
+	_row.posture(attention)
+	if _wipe_btn != null:
+		_wipe_btn.disabled = _row.board.parts == 0 or _over
 	if sel >= 0 and sel < students.size():
 		var s: Dictionary = students[sel]
 		_row.select(sel)
@@ -1037,7 +1141,7 @@ func _bar_deltas(before: Array) -> Array:
 		var col := Color(0.55, 0.95, 0.60) if d > 0 else Color(1.0, 0.62, 0.52)
 		var maxv := GameState.max_composure() if keys[i] == "composure" else 100.0
 		var frac := clampf(float(now[i]) / maxf(1.0, maxv), 0.0, 1.0)
-		out.append([_signed(d), Vector2(fill.position.x + BAR_W * UI_SCALE * frac + 4.0, fill.position.y + 8.0 * UI_SCALE), col])
+		out.append([_signed(d), Vector2(fill.position.x + BAR_W * UI_SCALE * frac + 4.0, fill.position.y + 8.0 * UI_SCALE), col, keys[i]])
 	return out
 
 # --- turn-resolution beat ------------------------------------------------------
@@ -1045,9 +1149,12 @@ func _bar_deltas(before: Array) -> Array:
 ## Outcome cue + chip + bars easing + floating deltas, then control comes back.
 ## Judgment and logging already happened; any press skips to the end.
 func _play_turn_beat(kind: String, deltas: Array) -> void:
+	var helped := deltas.any(func(d): return d[3] == "comp" and str(d[0]).begins_with("+"))
 	var beat := TurnBeat.new()
 	beat.at(0.10, func():
 		Sfx.play(TurnBeat.cue(kind))
+		# "Not yet", but understanding still went up: a tap, not a miss, so the room does not contradict itself.
+		_row.hit("neutral" if kind == TurnBeat.WRONG and helped else kind, -1)
 		Juice.show_outcome(_outcome_chip, kind)
 		for d in deltas:
 			Juice.float_text(_layer, d[0], d[1], d[2], int(7 * UI_SCALE)))
@@ -1065,5 +1172,19 @@ func _signed(n: int) -> String:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if _over or (_text_input != null and _text_input.visible):
 		return
+	if event is InputEventKey and event.pressed and not event.echo and _chalk_btn != null:
+		if event.keycode in [KEY_9, KEY_KP_9, KEY_8, KEY_KP_8]:
+			if _chalk != null:
+				_close_chalk()
+			else:
+				_open_chalk(event.keycode in [KEY_8, KEY_KP_8])
+			get_viewport().set_input_as_handled()
+			return
+		var i := InputFeel.hotkey_index(event)
+		if _chalk != null and i >= 0 and i < _buttons.size():      # a move by number still works
+			_close_chalk()
+			_buttons[i].pressed.emit()
+			get_viewport().set_input_as_handled()
+			return
 	if InputFeel.press_hotkey(_buttons, event):
 		get_viewport().set_input_as_handled()

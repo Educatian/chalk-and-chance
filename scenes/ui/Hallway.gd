@@ -67,6 +67,10 @@ func build(doors: Array) -> void:
 	under.polygon = PackedVector2Array([Vector2(-400, 280), Vector2(9000, 280), Vector2(9000, 900), Vector2(-400, 900)])
 	under.color = Color("d9cab0") if style() == "us" else Color("d4a870")
 	_world.add_child(under)
+	var over := Polygon2D.new()
+	over.polygon = PackedVector2Array([Vector2(-400, -20), Vector2(9000, -20), Vector2(9000, 1), Vector2(-400, 1)])
+	over.color = Color("d9c8a4")
+	_world.add_child(over)
 	_pic("end_left_%s" % style(), Vector2(-260, 0))
 	var x := END
 	var plan: Array = [{"s": "import"}]
@@ -292,7 +296,7 @@ func _cam_goal() -> float:
 	return clampf(_player.position.x + ahead, lo, hi)
 
 func _place_world() -> void:
-	_world.position = Vector2(roundf(_view.x * 0.5 - _cam * Z), 0)
+	_world.position = Vector2(roundf(_view.x * 0.5 - _cam * Z), 14)       # clear of the menu tags
 	for s: Control in _signs:         # a sign half off the screen says nothing: show it whole or not
 		var left := _world.position.x + s.position.x * Z
 		s.visible = left >= 0.0 and left + s.size.x * s.scale.x * Z <= _view.x

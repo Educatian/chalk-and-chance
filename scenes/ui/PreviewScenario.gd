@@ -46,7 +46,7 @@ func _build_shell() -> void:
 
 	_summary_scroll = ScrollContainer.new()
 	_summary_scroll.position = Vector2(58, 94)
-	_summary_scroll.size = Vector2(vp.x - 426, vp.y - 222)
+	_summary_scroll.size = Vector2(vp.x - 426, vp.y - 238)
 	_summary_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	add_child(_summary_scroll)
 
@@ -76,13 +76,13 @@ func _build_shell() -> void:
 	add_child(_story)
 
 	_validation = Label.new()
-	_validation.position = Vector2(58, vp.y - 116)
+	_validation.position = Vector2(58, vp.y - 132)
 	_validation.size = Vector2(vp.x - 124, 34)
 	_validation.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_validation.add_theme_font_size_override("font_size", UiText.fs(13))
 	add_child(_validation)
 
-	var by := vp.y - 70
+	var by := vp.y - 90
 	var bw := 150.0
 	var gap := 12.0
 	var x := 42.0
@@ -100,7 +100,7 @@ func _make_btn(label: String, x: float, y: float, w: float, cb: Callable) -> But
 	var b := Button.new()
 	b.text = label
 	b.position = Vector2(x, y)
-	b.size = Vector2(w, 40)
+	b.size = Vector2(w, HubUi.TAP)
 	b.add_theme_font_size_override("font_size", UiText.fs(14))
 	b.pressed.connect(cb)
 	add_child(b)

@@ -24,13 +24,33 @@ before the learner picks it, and a move that did not land gets no celebration. E
 is off under **Motion, shake & flashes: Reduced**, and every new sound obeys the sound setting.
 The hallway and room walkers use their own random stream so scenery cannot change a lesson.
 
+**Impact.** A result the game has already judged is also felt: a landed move knocks the desks, holds
+for less than a tenth of a second and puffs chalk; a near miss taps; a miss sways and sounds dull;
+an idea opening up adds scraps of paper. Only the view moves. Input, clocks and logs never wait.
+
+**Lecture.** Each move has its own picture: Present writes on the board, Question has the student
+stand, Wait dims the room to the clock and thinking dots, Repair wipes a figure and redraws it another way, Check raises
+answer cards or hands. Direction, order and framing vary so a repeat is never the same twice.
+
+**Capstone.** Its own room in a storm. Rain, tilt and the dark edge follow composure and order; one part of
+the sky clears for each student who gets there; the closing scene follows the saved result.
+
+**Hands-on activities** (`scenes/encounter/hands/`, switch in Settings, on by default). Pieces on
+the desk while you talk (decimals and fractions lessons), drawing the figure yourself for Present,
+passing the talking piece for Redistribute. Optional and unscored; the buttons and number keys do
+the same moves. The wait clock stands still while pieces or the drawing board are out. They add no
+log events. With the switch off none of their nodes exist.
+
 ## Where things are
 
 | Screen | Code | Art script |
 |---|---|---|
 | Classroom from above | `scenes/overworld/` | `tools/art/v3/paint.py`, `props.py`, `cast.py`, `seated.py` |
 | One-to-one conversation | `scenes/encounter/Encounter*.gd` | `closeup.py`, `stage.py` |
-| Lecture, group table, capstone | `scenes/encounter/ClassRow.gd` | `classrow.py` |
+| Lecture, group table | `scenes/encounter/ClassRow.gd`, `LessonRow.gd`, `LessonBoard.gd` | `classrow.py`, `closeup.py` |
+| Capstone | `scenes/encounter/CrisisStage.gd` | `capstone.py` |
+| Hands-on activities | `scenes/encounter/hands/`, `scripts/Hands.gd` | `hands.py` |
+| Hub menus as school objects | `scenes/ui/Hub.gd`, `HubUi.gd` | `school.py` |
 | Hallway hub, badge ceremony | `scenes/ui/Hallway.gd`, `BadgeMoment.gd` | `hall.py` |
 | Title | `scenes/ui/Login.gd` | `yard.py` |
 | Story frames, briefing thumbnails | `scenes/cinematic/` | `cinema.py` |
@@ -47,6 +67,7 @@ Each script writes straight into `assets/v3/`. Rerun one with `python tools/art/
 | `assets/v3/cast`, `assets/v3/portraits` | Cut and recoloured from the sprites, portraits and walk-sheet sources already in this repository | Same terms as this repository |
 | `assets/v3/cinematic`, `assets/v3/thumbs` | Composed by script from the assets above | Same terms as this repository |
 | Fonts, music | Already in this repository; no files added or replaced | Unchanged |
+| Lesson, capstone and activity sounds (`chalk_a`, `wipe`, `rain`, `knock`, `snip` and the rest) | Synthesised by `tools/bake_sfx.py` | Same terms as this repository |
 | New sound cues (`stamp`, `open_mind`, footsteps) | Synthesised in code in `autoload/Sfx.gd`; `open_mind` is baked from that code to `assets/audio/sfx/open_mind.wav` | Same terms as this repository |
 
 No outside images, packs, fonts, or audio were added, and no generation service was used.
@@ -55,4 +76,5 @@ No outside images, packs, fonts, or audio were added, and no generation service 
 
 `scenes/dev/EventStream.tscn` plays one fixed session through a lecture, a discussion room, two
 conversations, a group table and the capstone. `tools/qa/compare_events.py` compares the event
-logs and final saved state of two builds.
+logs and final saved state of two builds. Set `HANDS=off` or `HANDS=use` to run it with the hands-on activities switched off, or
+with every move that has one played by hand.

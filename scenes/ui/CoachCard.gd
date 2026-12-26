@@ -168,7 +168,7 @@ func _build(moves: Array, scenario_id: String, on_rehearse: Callable, on_continu
 	var rehearse := Button.new()
 	rehearse.text = "Try again with this focus"
 	rehearse.position = Vector2(56, y + 58)
-	rehearse.size = Vector2(420, 40)
+	rehearse.size = Vector2(420, HubUi.TAP)
 	rehearse.add_theme_font_size_override("font_size", UiText.fs(14))
 	HubUi.apply_button_style(rehearse, true)
 	rehearse.pressed.connect(func():
@@ -182,7 +182,7 @@ func _build(moves: Array, scenario_id: String, on_rehearse: Callable, on_continu
 	var cont := Button.new()
 	cont.text = "Continue"
 	cont.position = Vector2(488, y + 58)
-	cont.size = Vector2(416, 40)
+	cont.size = Vector2(416, HubUi.TAP)
 	cont.add_theme_font_size_override("font_size", UiText.fs(14))
 	HubUi.apply_button_style(cont, false)
 	cont.pressed.connect(func():
@@ -190,8 +190,11 @@ func _build(moves: Array, scenario_id: String, on_rehearse: Callable, on_continu
 		queue_free()
 		on_continue.call())
 	_root.add_child(cont)
-	panel.size.y = y + 58 + 40 + 18 - panel.position.y
+	panel.size.y = y + 58 + HubUi.TAP + 18 - panel.position.y
 	var dy := floorf((VP.y - panel.size.y) * 0.5) - panel.position.y
+	if panel.size.y > VP.y - 12.0:      # every section at once: ease the whole card down to fit
+		_root.pivot_offset = VP * 0.5
+		_root.scale = Vector2.ONE * ((VP.y - 12.0) / panel.size.y)
 	for c in _root.get_children():
 		if c != dim:
 			c.position.y += dy

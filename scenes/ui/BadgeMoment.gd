@@ -67,8 +67,8 @@ func build(badge: String, title: String, line: String, level: int) -> void:
 		_line("Lv %d   ·   %s" % [level, pts % GameState.upgrade_points], 14, Color("9fe3b0"), 408, vp.x)
 	var ok := Button.new()
 	ok.text = "Continue"
-	ok.position = Vector2(vp.x * 0.5 - 90.0, 472)
-	ok.size = Vector2(180, 40)
+	ok.position = Vector2(vp.x * 0.5 - 90.0, 464)
+	ok.size = Vector2(180, 62)
 	UiKit.style_primary(ok, UiText.fs(14))
 	ok.pressed.connect(queue_free)
 	add_child(ok)

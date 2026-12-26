@@ -11,6 +11,10 @@ const MID := Vector2(480, 128)          # the student's head, in design pixels
 
 var student: Control                     # the portrait node handed over by the scene
 var _cam: Node2D
+var _world: Node2D
+var _laid: Node2D                       # the pieces left on the desk
+var _kick := Vector3.ZERO                # x, y, zoom: the view nudged by a move landing
+var _hold := 0.0
 var _set_layer: Node2D
 var _bg: Sprite2D
 var _dim: Polygon2D
@@ -44,6 +48,7 @@ func build(view: String, portrait: Control, front := true) -> void:
 	# The set is scenery, not interface: plain 2D nodes, free to run past the screen edge.
 	_cam = _node(self, MID)
 	var world := _node(_cam, -MID)
+	_world = world
 	_set_layer = _node(world)
 	# Anything past the painted set (very tall windows) continues its wall and floor.
 	_flat(_set_layer, Rect2(-600, -600, 2200, 620), Color("b9a583"))
@@ -161,6 +166,72 @@ func set_mood(engagement: float, composure: float) -> void:
 		else:
 			_mood.color.a = a
 
+var _look_tw: Tween
+
+func _still() -> void:
+	if _look_tw != null and _look_tw.is_valid():
+		_look_tw.kill()
+		_actor.position = Vector2.ZERO
+
+## Something moves on the desk: whoever is sitting there looks. The same for everyone, whatever
+## they are feeling; their face does not change.
+func glance(x01: float) -> void:
+	if not Juice.motion_ok() or _holder == null:
+		return
+	_still()
+	var tw := _actor.create_tween()
+	_look_tw = tw
+	var to := Vector2((x01 - 0.5) * 16.0, 5.0)
+	tw.tween_property(_actor, "position", to, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(0.35)
+	tw.tween_property(_actor, "position", Vector2.ZERO, 0.3).set_trans(Tween.TRANS_SINE)
+
+## Both tracks came out the same length: they lean in over the desk to look. It is the same for everyone.
+func lean_in() -> void:
+	if not Juice.motion_ok() or _holder == null:
+		return
+	_still()
+	var tw := _actor.create_tween()
+	_look_tw = tw
+	tw.tween_property(_actor, "position", Vector2(0, 16), 0.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(_actor, "scale", Vector2(1.04, 1.04), 0.22)
+	tw.tween_interval(0.7)
+	tw.tween_property(_actor, "position", Vector2.ZERO, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(_actor, "scale", Vector2.ONE, 0.3)
+
+## What was laid out on the mat stays on the desk, small, where both of you can see it.
+func lay_out(mat: Control) -> void:
+	if _laid == null:
+		_laid = Node2D.new()
+		_laid.position = Vector2(536, 211)
+		_laid.draw.connect(_draw_laid)
+		_chalk.get_parent().add_child(_laid)
+	_laid.set_meta("rows", mat.pieces.map(func(p): return [int(p["lane"]), int(p["u"]), int(p["n"])]))
+	_laid.set_meta("unit", 192.0 / float(mat.SETS[mat.kind]["units"]))
+	_laid.set_meta("sizes", mat.SETS[mat.kind]["sizes"])
+	_laid.queue_redraw()
+
+func _draw_laid() -> void:
+	var rows: Array = _laid.get_meta("rows", [])
+	if rows.is_empty():
+		return
+	var u := float(_laid.get_meta("unit"))
+	var wide := 0.0
+	for r in rows:
+		wide = maxf(wide, (r[1] + r[2]) * u)
+	_laid.draw_rect(Rect2(-8, -4, wide + 14, 34), Color("221a2c"))
+	_laid.draw_rect(Rect2(-6, -2, wide + 10, 30), Color("2f6157"))
+	for r in rows:
+		var c: Color = [Color("ee7f68"), Color("f0bd4a"), Color("5bb8ae")][(_laid.get_meta("sizes") as Array).find(r[2])]
+		var hop := 0.0                         # they jump with the desk, and get turned over while thinking
+		if Juice.motion_ok():
+			hop = -absf(_kick.z) * (180.0 + 60.0 * float(int(r[1]) % 3))
+			if _thinking:
+				hop -= maxf(0.0, sin(_t * 4.0 - float(r[1]) * 0.9 - r[0] * 1.6)) * 5.0
+		var box := Rect2(r[1] * u, r[0] * 14.0 + roundf(hop), r[2] * u - 2.0, 12)
+		_laid.draw_rect(box, c)
+		_laid.draw_rect(Rect2(box.position + Vector2(0, 9), Vector2(box.size.x, 3)), c.darkened(0.25))
+
 ## Think time: the room steps back and leaves the student in the light.
 func focus(on: bool) -> void:
 	if on == _thinking:
@@ -179,15 +250,35 @@ func _fade_dim(a: float, dur: float) -> void:
 	_dim_tw = create_tween()
 	_dim_tw.tween_property(_dim, "color:a", a, dur)
 
-## A move that the rules scored as fitting: chalk dust lifts off the desk. Small on purpose.
-func landed() -> void:
+const Dust = preload("res://scripts/Dust.gd")
+const HITS := preload("res://scenes/encounter/ClassRow.gd").HITS
+
+## The verdict the rules already gave, felt: a fitting move knocks the desk, lifts the chalk dust
+## and a scrap or two, and holds for a breath; too early only taps; a miss sways and stays quiet.
+func hit(kind: String) -> void:
+	var how: Array = HITS.get(kind, HITS["neutral"])
+	Sfx.play(how[0], how[1])
 	if not Juice.motion_ok():
 		return
-	for i in 9:
-		_mote(Vector2(_rng.randf_range(330, 640), _rng.randf_range(196, 224)), 46.0, 0.7)
+	_kick = how[2]
+	_hold = how[3]
+	if int(how[4]) > 0:
+		Dust.burst(_chalk, Vector2(480, 214), int(how[4]) * 2, int(how[5]), 170.0, 170.0)
+
+func _move_world(delta: float) -> void:
+	if _kick == Vector3.ZERO:
+		return
+	_hold -= delta
+	if _hold <= 0.0:
+		_kick = _kick.lerp(Vector3.ZERO, minf(1.0, delta * 11.0))
+		if absf(_kick.x) + absf(_kick.y) < 0.1 and absf(_kick.z) < 0.0005:
+			_kick = Vector3.ZERO
+	_world.scale = Vector2.ONE * (1.0 + _kick.z)
+	_world.position = -MID * (1.0 + _kick.z) + Vector2(_kick.x, _kick.y)
 
 ## The payoff, only on a real win: the light opens behind the student.
 func open_up() -> void:
+	_still()
 	_fade_dim(0.5, 0.18)
 	_mood.color.a = 0.0
 	if not Juice.motion_ok():
@@ -197,6 +288,10 @@ func open_up() -> void:
 	if _desk != null:                 # only the desk top shows; its front would hang under the words
 		_desk.region_enabled = true
 		_desk.region_rect = Rect2(0, 0, _desk.texture.get_width(), 55)
+	_kick = Vector3(0, 8, 0.05)
+	_hold = 0.12
+	Sfx.play("knock", 2.0)
+	Dust.burst(_chalk, Vector2(480, 210), 40, 22, 190.0, 300.0)
 	_push(1.10, 0.9)
 	var tw := create_tween()
 	tw.tween_interval(0.10)
@@ -252,6 +347,9 @@ func _process(delta: float) -> void:
 	if not Juice.motion_ok() or student == null:
 		return
 	_t += delta
+	_move_world(delta)
+	if _laid != null and (_thinking or _kick != Vector3.ZERO):
+		_laid.queue_redraw()
 	# breathing: slower when calm, quicker when wound up
 	var rate := 2.0
 	match _emotion:

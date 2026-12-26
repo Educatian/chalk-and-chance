@@ -2,7 +2,7 @@ extends Control
 const NetGuard = preload("res://scripts/NetGuard.gd")
 const Content = preload("res://scripts/Content.gd")
 const UiKit = preload("res://scripts/UiKit.gd")
-const ClassRow = preload("res://scenes/encounter/ClassRow.gd")
+const CrisisStage = preload("res://scenes/encounter/CrisisStage.gd")
 const HubUi = preload("res://scenes/ui/HubUi.gd")
 const UiText = preload("res://scripts/UiText.gd")
 ## Gym (boss) encounter: several students at once. Pick a TARGET student, then a move.
@@ -49,7 +49,10 @@ var _last_student: Dictionary = {}
 
 var _http: HTTPRequest
 var _layer: Control
-var _row: Node2D            # the class itself (ClassRow)
+var _row: Node2D            # the room and the four of them (CrisisStage)
+var _follow: Control
+var _ending_ms := 0
+var _ending := false         # the closing scene is on; the debrief waits behind it
 var _title: Label
 var _comp_fill: ColorRect
 var _order_fill: ColorRect
@@ -165,51 +168,58 @@ func _read_json(path: String) -> Dictionary:
 
 func _build_ui() -> void:
 	_plate("plate", Rect2(4, 2, 472, 17))
-	_plate("plate", Rect2(4, 21, 472, 24))
-	_plate("speech", Rect2(6, 162, 468, 42))
-	_plate("plate", Rect2(6, 205, 468, 24))
+	_plate("plate", Rect2(4, 19, 472, 34))
+	_plate("speech", Rect2(6, 164, 468, 40))
+	_plate("plate", Rect2(6, 204, 468, 24))
 	_title = _label("GYM: %s" % str(scenario.get("title", "Capstone")), Vector2(10, 4), UiText.S_TITLE, Color(0.97, 0.93, 0.85))
 	_title.size = Vector2(388, 12)
 	_title.clip_text = true
 	_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_title.add_theme_font_override("font", UiKit.pixel_font())
 
-	_label("Composure", Vector2(10, 23), UiText.S_CAPTION, Color("e6e2d2"))
-	_comp_fill = _bar(Vector2(11, 35), Color("ec7c86"))
-	_label("Class Order", Vector2(126, 23), UiText.S_CAPTION, Color("e6e2d2"))
-	_order_fill = _bar(Vector2(127, 35), Color("5b9be0"))
+	_label("Composure", Vector2(10, 25), UiText.S_CAPTION, Color("e6e2d2"))
+	_comp_fill = _bar(Vector2(11, 38), Color("ec7c86"))
+	_label("Class Order", Vector2(126, 25), UiText.S_CAPTION, Color("e6e2d2"))
+	_order_fill = _bar(Vector2(127, 38), Color("5b9be0"))
 
 	# Student panels with select buttons + understanding/restless bars + portrait.
 	var n := students.size()
-	var pw := 460.0 / float(max(1, n))
-	_row = ClassRow.new()
+	var pw := 101.0 if n == 4 else 460.0 / float(max(1, n))
+	_row = CrisisStage.new()
 	add_child(_row)
 	move_child(_row, _layer.get_index())
-	_row.build("pod", students.map(func(s): return s["pid"]), Rect2(20, 92, 920, 232), "board")
+	_row.build("crisis", students.map(func(s): return s["pid"]), Rect2(20, 104, 920, 222))
 	UiText.keep_centered(_row)
 	_row.enter()
+	_follow = Control.new()              # names, bars and tap areas stay on the tables when the view moves
+	_follow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_layer.add_child(_follow)
+	_layer.move_child(_follow, 0)
+	_row.follow = _follow
 	for i in range(n):
-		var px := 10.0 + i * pw
+		var px := CrisisStage.seat_x(i, n) / UI_SCALE - pw * 0.5
 		var btn := Button.new()
 		btn.flat = true
-		btn.position = Vector2(px, 48)
-		btn.size = Vector2(pw - 2, 113)
+		btn.position = Vector2(px, 53)
+		btn.size = Vector2(pw - 1, 110)
 		btn.pressed.connect(_select.bind(i))
-		_layer.add_child(btn)
+		_follow.add_child(btn)
 		# Name and both readings are on the front of their desk.
 		var dx := px + pw * 0.5 - 46.0
-		var nm := _label(students[i]["name"], Vector2(dx, 137), UiText.S_BODY, Color("2a2030"))
+		var up := 5.0 if CrisisStage._inner(i, n) else 0.0
+		var nm := _label(students[i]["name"], Vector2(dx, 138 - up), UiText.S_BODY, Color("2a2030"))
 		nm.size = Vector2(92, 10)
 		nm.clip_text = true
 		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		nm.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		students[i]["ufill"] = _bar_at(Vector2(dx, 149), 92.0, Color("4fae5c"), 4.0)
-		students[i]["rfill"] = _bar_at(Vector2(dx, 155), 92.0, Color("e0564a"), 4.0)
+		nm.reparent(_follow, false)
+		students[i]["ufill"] = _bar_at(Vector2(dx, 150 - up), 92.0, Color("4fae5c"), 4.0, _follow)
+		students[i]["rfill"] = _bar_at(Vector2(dx, 156 - up), 92.0, Color("e0564a"), 4.0, _follow)
 
 	# Dialogue + coach
 	var dbg := ColorRect.new()
-	var dialogue_box := Rect2(Vector2(8, 163), Vector2(464, 41))
-	var dialogue_text := Rect2(Vector2(16, 167), Vector2(448, 26))
+	var dialogue_box := Rect2(Vector2(8, 165), Vector2(464, 41))
+	var dialogue_text := Rect2(Vector2(16, 169), Vector2(448, 26))
 	dbg.name = "DialogueBubble"
 	dbg.position = dialogue_box.position; dbg.size = dialogue_box.size
 	dbg.color = Color(0, 0, 0, 0)   # the chalkboard panel behind provides the box; dbg.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -221,11 +231,11 @@ func _build_ui() -> void:
 	_dialogue.set_meta("qa_container_rect", dialogue_box)
 	_dialogue.set_meta("qa_text_rect", dialogue_text)
 	_dialogue.set_meta("qa_min_padding", 4.0)
-	_outcome_chip = Juice.make_outcome_chip(_layer, Vector2(12, 207), Vector2(52, 9), 5)
-	_result = _label("Pick the student who needs you most, then use the move on their Need line. Tell only if stuck.", Vector2(12, 207), UiText.S_CAPTION, Color(0.96, 0.86, 0.50))
+	_outcome_chip = Juice.make_outcome_chip(_layer, Vector2(12, 206), Vector2(52, 9), 5)
+	_result = _label("Pick the student who needs you most, then use the move on their Need line. Tell only if stuck.", Vector2(12, 206), UiText.S_CAPTION, Color(0.96, 0.86, 0.50))
 	_result.size = Vector2(448, 9)
 	_result.clip_text = true
-	_coach = _label("Coach Vee: the Need line tells you which button. Not sure? Use a Profile or Noticing item.", Vector2(12, 216), UiText.S_CAPTION, Color(0.72, 0.92, 0.78))
+	_coach = _label("Coach Vee: the Need line tells you which button. Not sure? Use a Profile or Noticing item.", Vector2(12, 215), UiText.S_CAPTION, Color(0.72, 0.92, 0.78))
 	_coach.size = Vector2(448, 12)
 	_coach.clip_text = true
 	_coach.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -237,22 +247,22 @@ func _build_ui() -> void:
 	for i in range(MOVES.size()):
 		var b := Button.new()
 		b.text = MOVES[i][0]
-		b.position = Vector2(button_x[i], 230)
-		b.size = Vector2(button_widths[i], 30)
+		b.position = Vector2(button_x[i], 229)
+		b.size = Vector2(button_widths[i], 32)
 		b.clip_text = true
 		CompactButtonStyle.apply(b, UiText.S_CAPTION)
 		InputFeel.add_hotkey_badge(b, i, UiText.S_TINY)
 		b.set_meta("sfx_press", "commit")
 		b.pressed.connect(_on_move.bind(str(MOVES[i][1])))
 		_layer.add_child(b)
-		b.size = Vector2(button_widths[i], 30)   # re-apply once themed fonts resolve in the tree
+		b.size = Vector2(button_widths[i], 32)   # re-apply once themed fonts resolve in the tree
 		_buttons.append(b)
 	if not _buttons.is_empty():
 		_buttons[0].grab_focus.call_deferred()
 
 	_text_input = LineEdit.new()
-	_text_input.position = Vector2(10, 230)
-	_text_input.size = Vector2(286, 30)
+	_text_input.position = Vector2(6, 229)
+	_text_input.size = Vector2(366, 32)
 	_text_input.placeholder_text = "Type what you'd say to this student."
 	_text_input.add_theme_font_size_override("font_size", 8)
 	_text_input.visible = false
@@ -261,8 +271,8 @@ func _build_ui() -> void:
 
 	_mic_btn = Button.new()
 	_mic_btn.text = "Mic"
-	_mic_btn.position = Vector2(300, 230)
-	_mic_btn.size = Vector2(42, 30)
+	_mic_btn.position = Vector2(374, 229)
+	_mic_btn.size = Vector2(48, 32)
 	CompactButtonStyle.apply(_mic_btn, UiText.S_CAPTION)
 	_mic_btn.visible = false
 	_mic_btn.disabled = not VoiceInput.is_supported()
@@ -272,34 +282,36 @@ func _build_ui() -> void:
 
 	_send_btn = Button.new()
 	_send_btn.text = "Say"
-	_send_btn.position = Vector2(346, 230)
-	_send_btn.size = Vector2(46, 30)
-	CompactButtonStyle.apply(_send_btn, UiText.S_BODY)
+	_send_btn.position = Vector2(424, 229)
+	_send_btn.size = Vector2(50, 32)
+	_send_btn.clip_text = true
+	CompactButtonStyle.apply(_send_btn, UiText.S_CAPTION)
 	_send_btn.visible = false
 	_send_btn.pressed.connect(_on_type_submit)
 	_layer.add_child(_send_btn)
+	_send_btn.size = Vector2(50, 32)
 
 	_type_toggle = Button.new()
 	_type_toggle.text = "Type"
-	_type_toggle.position = Vector2(414, 23)
-	_type_toggle.size = Vector2(58, 20)
+	_type_toggle.position = Vector2(414, 20)
+	_type_toggle.size = Vector2(60, 32)
 	CompactButtonStyle.apply(_type_toggle, UiText.S_CAPTION, true)
 	_type_toggle.pressed.connect(_toggle_input_mode)
 	_layer.add_child(_type_toggle)
-	_type_toggle.size = Vector2(58, 20)
+	_type_toggle.size = Vector2(60, 32)
 
 	_build_item_row()
 	PixelUi.scale_tree(_layer, UI_SCALE)
 	UiText.keep_centered(_layer)
 
 func _build_item_row() -> void:
-	var x := 238.0
-	var y := 22.0
+	var x := 240.0
+	var y := 20.0
 	for id in GameState.equipped_item_ids():
 		var item_id := str(id)
 		var b := Button.new()
 		b.position = Vector2(x, y)
-		b.size = Vector2(40, 22)
+		b.size = Vector2(41, 32)
 		b.set_meta("item_id", item_id)
 		b.tooltip_text = tr("%s x%d\n%s") % [Items.name_for(item_id), GameState.item_count(item_id), Items.desc_for(item_id)]
 		b.disabled = not GameState.can_use_item(item_id, "gym")
@@ -307,7 +319,7 @@ func _build_item_row() -> void:
 		b.pressed.connect(_use_item.bind(item_id))
 		var tex := Art.tex(Items.icon_for(item_id))
 		if tex != null:
-			PixelUi.add_centered_icon(b, tex, 2.0)
+			PixelUi.add_centered_icon(b, tex, 7.0)
 		else:
 			b.text = Items.short_name_for(item_id)
 			CompactButtonStyle.apply(b, UiText.S_MICRO)
@@ -410,17 +422,18 @@ func _label(t: String, pos: Vector2, fs: int, c: Color) -> Label:
 func _bar(pos: Vector2, c: Color) -> ColorRect:
 	return _bar_at(pos, 104.0, c)
 
-func _bar_at(pos: Vector2, w: float, c: Color, h: float = 6.0) -> ColorRect:
+func _bar_at(pos: Vector2, w: float, c: Color, h: float = 6.0, on: Control = null) -> ColorRect:
+	var host := on if on != null else _layer
 	var trough := Panel.new()
 	trough.add_theme_stylebox_override("panel", UiKit.trough())
 	trough.position = pos - Vector2(1, 1); trough.size = Vector2(w + 2, h + 2)
 	trough.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_layer.add_child(trough)
+	host.add_child(trough)
 	var fill := ColorRect.new()
 	fill.position = pos; fill.size = Vector2(w, h)
 	fill.color = c; fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	fill.set_meta("w", w)
-	_layer.add_child(fill)
+	host.add_child(fill)
 	return fill
 
 # --- turn logic --------------------------------------------------------------
@@ -602,7 +615,9 @@ func _on_move(tag: String) -> void:
 			order = clampf(order - 8.0, 0.0, 100.0)
 			composure = clampf(composure - 3.0, 0.0, GameState.max_composure())
 			students[j]["restless"] = 0.55
+			_row.boil(j)
 
+	_row.attend(sel, _turns)
 	_refresh()
 	# The face changes only when the rules say this student got there; before that the capstone
 	# keeps its original cues (bars, chip, words) and the pictures add no judgment of their own.
@@ -876,16 +891,16 @@ func _show_complete_panel(won: bool, resolved: int, reward: Dictionary, run_reco
 	_overlay_label(overlay, "Next: " + Game.evidence_practice_target(false), Vector2(48, 192), UiText.S_CAPTION, Color(0.72, 0.92, 0.78), Vector2(404, 22))
 	var cont := Button.new()
 	cont.text = "Return to hub"
-	cont.position = Vector2(326, 226)
-	cont.size = Vector2(126, 24)
+	cont.position = Vector2(326, 222)
+	cont.size = Vector2(126, 32)
 	cont.add_theme_font_size_override("font_size", 7)
 	cont.pressed.connect(func(): Narrative.go_hub_with_outro(scenario, won))
 	overlay.add_child(cont)
 	# Coached rehearsal loop: talk it through with Coach Vee, then re-run immediately.
 	var coach := Button.new()
 	coach.text = "Coach Vee  >"
-	coach.position = Vector2(190, 226)
-	coach.size = Vector2(126, 24)
+	coach.position = Vector2(190, 222)
+	coach.size = Vector2(126, 32)
 	coach.add_theme_font_size_override("font_size", 7)
 	coach.pressed.connect(func():
 		CoachCard.open(self, _move_history, str(scenario.get("id", Game.current_scenario_id)),
@@ -895,10 +910,27 @@ func _show_complete_panel(won: bool, resolved: int, reward: Dictionary, run_reco
 	HubUi.paper_page(overlay, false)
 	for b in [cont, coach]:
 		UiKit.style_board_button(b, 7, 4)
-		b.size.y = 24
+		b.size.y = 32
 	UiKit.style_primary(coach, 7, 4)
 	PixelUi.scale_tree(overlay, UI_SCALE)
 	coach.grab_focus()
+	_play_ending(won, overlay)
+
+## The capstone closes on its own scene before the debrief. The result is already decided, saved
+## and logged; any key or tap goes straight to the debrief.
+func _play_ending(won: bool, overlay: Control) -> void:
+	_ending = true
+	_ending_ms = Time.get_ticks_msec()
+	overlay.process_mode = Node.PROCESS_MODE_DISABLED     # its stamp and count-up start when it is seen
+	_layer.modulate.a = 0.0
+	_row.ended.connect(func():
+		_ending = false
+		overlay.process_mode = Node.PROCESS_MODE_INHERIT
+		if Juice.motion_ok():
+			_layer.create_tween().tween_property(_layer, "modulate:a", 1.0, 0.25)
+		else:
+			_layer.modulate.a = 1.0, CONNECT_ONE_SHOT)
+	_row.play_finale(won, students.map(func(s): return str(s["win_line"])))
 
 func _overlay_label(parent: Node, text: String, pos: Vector2, fs: int, color: Color, size: Vector2) -> Label:
 	var l := Label.new()
@@ -919,6 +951,7 @@ func _overlay_label(parent: Node, text: String, pos: Vector2, fs: int, color: Co
 func _refresh() -> void:
 	_set_fill(_comp_fill, composure / GameState.max_composure())
 	_set_fill(_order_fill, order / 100.0)
+	_row.set_state(order / 100.0, composure / GameState.max_composure(), students.map(func(s): return s["restless"]), students.map(func(s): return s["resolved"]))
 	for s in students:
 		_set_fill(s["ufill"], float(s["u"]))
 		_set_fill(s["rfill"], float(s["restless"]))
@@ -960,6 +993,7 @@ func _play_turn_beat(kind: String, deltas: Array) -> void:
 	var beat := TurnBeat.new()
 	beat.at(0.10, func():
 		Sfx.play(TurnBeat.cue(kind))
+		_row.hit(kind, sel)
 		Juice.show_outcome(_outcome_chip, kind)
 		for d in deltas:
 			Juice.float_text(_layer, d[0], d[1], d[2], int(7 * UI_SCALE)))
@@ -967,6 +1001,11 @@ func _play_turn_beat(kind: String, deltas: Array) -> void:
 
 ## Any press finishes a running beat first (and is not also used as a click).
 func _input(event: InputEvent) -> void:
+	if _ending:
+		if InputFeel.is_skip_press(event) and Time.get_ticks_msec() - _ending_ms > 1200:   # not the press meant for the last move
+			_row.skip_finale()
+		get_viewport().set_input_as_handled()
+		return
 	if InputFeel.is_skip_press(event) and Juice.skip_beats(self):
 		get_viewport().set_input_as_handled()
 

@@ -50,8 +50,41 @@ func _moves(scene: Node, tags: Array, gap: float) -> void:
 	for t in tags:
 		if not is_instance_valid(scene) or scene.get("_over") == true or scene.get("_resolved") == true:
 			return
-		scene._on_move(t)
+		if not await _by_hand(scene, t):
+			scene._on_move(t)
 		await _wait(gap)
+
+## HANDS=use plays the moves that have a hands-on version that way (HANDS=off flips the switch).
+func _by_hand(scene: Node, tag: String) -> bool:
+	if OS.get_environment("HANDS") != "use":
+		return false
+	if tag in ["present", "reexplain"] and scene.get("_chalk_btn") != null and (tag == "present" or scene._row.board.parts > 0):
+		scene._open_chalk(tag == "reexplain")
+		await _wait(0.5)
+		var bar = scene._chalk
+		if bar.stage == "wipe":
+			bar._act(0)
+			await _wait(0.6)
+		if bar.stage == "line":
+			bar._set_mark(bar.a)
+		else:
+			for c in bar.a:
+				bar._toggle(bar.b - 1 - c)
+				await _wait(0.4)
+		await _wait(0.1)
+		bar.put_up()
+		for i in 20:
+			if scene._chalk == null:
+				break
+			await _wait(0.05)
+		print("STEP drew it by hand: ", scene._chalk == null)
+		return true
+	if tag == "redistribute" and scene.get("_piece") != null:
+		scene._piece._throw(scene.members.size() - 1)
+		await _wait(0.2)
+		print("STEP passed the talking piece")
+		return true
+	return false
 
 func _mission(id: String, n: int) -> void:
 	seed(n)
@@ -62,6 +95,8 @@ func _mission(id: String, n: int) -> void:
 func _run() -> void:
 	LLMClient.use_stub = true
 	TTSClient.enabled = false
+	if OS.get_environment("HANDS") == "off":
+		GameState.settings["hands_on"] = false
 	add_child(load("res://scenes/Main.tscn").instantiate())
 	await _wait(0.5)
 	await _press("Play")
@@ -75,9 +110,9 @@ func _run() -> void:
 	await _until("LectureScene")
 	await _wait(1.0)
 	var s := _cur()
-	await _moves(s, ["present", "present", "question"], 0.5)
+	await _moves(s, ["present", "present", "ask"], 0.5)
 	s._select(3)
-	await _moves(s, ["question", "present", "wait", "question", "check", "repair", "present", "check", "present", "check", "present", "wait", "check", "present", "check", "present", "check", "present", "check", "present", "check", "present", "check"], 1.3)
+	await _moves(s, ["ask", "present", "wait", "ask", "poll", "reexplain", "present", "ask", "present", "poll", "present", "wait", "poll", "present", "reexplain", "present", "poll", "present", "poll", "present", "ask", "present", "poll"], 1.3)
 	await _wait(5.0)
 	await _press("Coach Vee")
 	await _wait(1.0)
@@ -129,6 +164,14 @@ func _run() -> void:
 			if e._notice_panel != null and e._notice_panel.visible:
 				e._on_notice("confused")
 				await _wait(0.3)
+			if OS.get_environment("HANDS") == "use" and e._pieces_btn != null:
+				e._open_mat()                    # pieces out, laid, cut and put away before the move
+				await _wait(0.5)
+				e._mat._add(int(e._mat._set["sizes"][0]))
+				e._mat.cut()
+				await _wait(0.5)
+				e._close_mat()
+				print("STEP pieces laid out")
 			e._on_move(m)
 			for i in 80:
 				await _wait(0.1)

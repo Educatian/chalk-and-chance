@@ -6,12 +6,32 @@ extends Node
 ## Built from Tweens on Controls only (no shaders), so it is cheap on the web build.
 
 const TurnBeat = preload("res://scripts/TurnBeat.gd")
+const Dust = preload("res://scripts/Dust.gd")
 
 var _beats: Array = []   # [{owner: Node, beat: TurnBeat}]
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	preload("res://scripts/UiKit.gd").apply_to_theme()   # v2 frames for every themed Panel/Button
+	get_tree().node_added.connect(_on_node_added)
+
+## Every button gives under the finger; a teaching move is pressed down like a stamp and lets go
+## of a little chalk. Only the button moves, so nothing about the press itself changes.
+func _on_node_added(n: Node) -> void:
+	if not n is Button:
+		return
+	var b := n as Button
+	b.button_down.connect(_give.bind(b, 0.965, 0.10))
+	b.pressed.connect(func():
+		if str(b.get_meta("sfx_press", "")) == "commit":
+			_give(b, 0.90, 0.26)
+			if b.is_visible_in_tree():
+				Dust.burst(b.get_parent(), b.position + Vector2(b.size.x * 0.5, 2.0), 9, 0, b.size.x * 0.42, 90.0))
+
+func _give(b: Button, to: float, dur: float) -> void:
+	if not b.is_inside_tree():
+		return
+	punch(b, to - 1.0, dur)
 
 func motion_ok() -> bool:
 	return not bool(GameState.get_setting("reduced_motion", false))

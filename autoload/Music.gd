@@ -45,9 +45,12 @@ func play(track: String) -> void:
 	if stream is AudioStreamOggVorbis:
 		(stream as AudioStreamOggVorbis).loop = true
 	_current = track
+	_lean = 0.0
 	var incoming := _b if _a.playing and _a.volume_db > -60.0 else _a
 	var outgoing := _a if incoming == _b else _b
 	incoming.stream = stream
+	incoming.pitch_scale = 1.0
+	_live = incoming
 	incoming.volume_db = -60.0
 	incoming.play()
 	var t := create_tween().set_parallel(true)
@@ -75,6 +78,21 @@ func track_for_scene(path: String) -> String:
 	if path.contains("/dev/"):
 		return ""
 	return "hub"
+
+var _live: AudioStreamPlayer = null
+var _lean := 0.0
+var _lean_tw: Tween = null
+
+## The capstone's music leans in with the room (0 calm, 1 at the edge). The next track starts level.
+func intensity(t: float) -> void:
+	if _live == null or absf(t - _lean) < 0.02:
+		return
+	_lean = t
+	if _lean_tw != null and _lean_tw.is_valid():
+		_lean_tw.kill()
+	_lean_tw = create_tween().set_parallel(true)
+	_lean_tw.tween_property(_live, "volume_db", BASE_DB + lerpf(-3.0, 3.0, t), 0.8)
+	_lean_tw.tween_property(_live, "pitch_scale", 1.0 + 0.05 * t, 0.8)
 
 const DUCK_DB := -8.0
 var _duck_tw: Tween = null

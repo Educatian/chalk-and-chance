@@ -939,8 +939,8 @@ func _build_hud() -> void:
 	_equity_label = _hud_text("0/0", Vector2(572, top + 17), UiText.HUD_VALUE, Color("6fa8e8"))
 
 	_objective_toggle = Button.new()
-	_objective_toggle.position = Vector2(648, top + 6)
-	_objective_toggle.size = Vector2(164, 30)
+	_objective_toggle.position = Vector2(648, top + 1)
+	_objective_toggle.size = Vector2(164, 62)
 	_objective_toggle.focus_mode = Control.FOCUS_NONE
 	UiKit.style_button(_objective_toggle, 14 + GameState.ui_font_delta())
 	_objective_toggle.z_index = 60
@@ -1252,7 +1252,7 @@ func _show_ladder_card(ev: Dictionary) -> void:
 		opts.append(oo)
 	opts.shuffle()
 	var pw := 640.0
-	var ph := 96.0 + (64.0 if not who.is_empty() else 0.0) + opts.size() * 46.0 + 16.0
+	var ph := 96.0 + (64.0 if not who.is_empty() else 0.0) + opts.size() * 66.0 + 12.0
 	var card := UiKit.panel("paper")
 	card.position = Vector2((DESIGN.x - pw) / 2.0, (DESIGN.y - ph) / 2.0)
 	card.size = Vector2(pw, ph)
@@ -1303,7 +1303,7 @@ func _show_ladder_card(ev: Dictionary) -> void:
 		b.pressed.connect(_on_ladder_choice.bind(opt))
 		card.add_child(b)
 		b.position = Vector2(24, y)
-		b.size = Vector2(pw - 48, 40)
+		b.size = Vector2(pw - 48, 62)
 		var chip := Label.new()
 		chip.text = tr(str(Tuning.LADDER_STEPS[tier - 1]))
 		chip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1316,11 +1316,11 @@ func _show_ladder_card(ev: Dictionary) -> void:
 		chip.add_theme_color_override("font_color", Color.WHITE)
 		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(chip)
-		chip.position = Vector2(8, 8)
+		chip.position = Vector2(8, 19)
 		chip.size = Vector2(132, 24)
 		if first == null:
 			first = b
-		y += 46.0
+		y += 66.0
 	Juice.pop_in(card)
 	if first != null:
 		first.grab_focus()
@@ -1763,7 +1763,7 @@ func _show_overlay(text: String, options: Array) -> void:
 	lbl.size = Vector2(pw - 44, 10)
 	_overlay.add_child(lbl)
 	var text_h := float(lbl.get_line_count()) * float(lbl.get_line_height()) + 4.0
-	var buttons_h := float(btns.size()) * 40.0
+	var buttons_h := float(btns.size()) * 66.0
 	var max_h := DESIGN.y - 40.0
 	var ph := clampf(18.0 + text_h + 24.0 + buttons_h + 8.0, 180.0, max_h)
 	var px := (_overlay.size.x - pw) / 2.0
@@ -1795,8 +1795,8 @@ func _show_overlay(text: String, options: Array) -> void:
 		var opt: Dictionary = btns[i]
 		var b := Button.new()
 		b.text = str(opt.get("label", "OK"))
-		b.position = Vector2(px + 22, by + i * 40.0)
-		b.size = Vector2(pw - 44, 34)
+		b.position = Vector2(px + 22, by + i * 66.0)
+		b.size = Vector2(pw - 44, 62)
 		b.add_theme_font_size_override("font_size", UiText.fs(14))
 		if opt.has("_reflect"):
 			b.pressed.connect(_on_reflect.bind(opt))
@@ -1922,7 +1922,7 @@ func examine(tile: Vector2i) -> void:
 	Examine.show(self, tile, tr(line))
 
 func start_encounter(npc: Dictionary) -> void:
-	if npc.is_empty():
+	if npc.is_empty() or _lesson_over:       # a walk cut short by the bell must not open a talk after it
 		return
 	_save_lesson_state()   # so the period/composure/off-task continue after the encounter
 	# Group work is monitored at the POD level (a distinct mechanic), not 1:1.

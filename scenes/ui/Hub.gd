@@ -9,6 +9,7 @@ const Art = preload("res://scripts/Art.gd")
 const PixelUi = preload("res://scripts/PixelUi.gd")
 const HubReports = preload("res://scenes/ui/HubReports.gd")
 const HubTraceText = preload("res://scenes/ui/HubTraceText.gd")
+const Hands = preload("res://scripts/Hands.gd")
 const HubUi = preload("res://scenes/ui/HubUi.gd")
 const Narrative = preload("res://scripts/Narrative.gd")
 
@@ -19,6 +20,8 @@ const Crisp = preload("res://scripts/Crisp.gd")
 var _hall: Control = null
 var _near_box: VBoxContainer = null
 var _near_action := Callable()
+
+const TAG_STEP := 87.0
 
 func _ready() -> void:
 	_build()
@@ -124,32 +127,39 @@ func _build() -> void:
 		["Board", _open_leaderboard, "Past runs and reports."],
 		["Settings", _open_settings, "Audio, text size, motion, classroom look."],
 	]
-	var cx := vp.x - 6.0 - commands.size() * 87.0
+	var cx := vp.x - 4.0 - commands.size() * TAG_STEP
 	for c in commands:
 		var b := Button.new()
-		b.position = Vector2(cx, 5)
-		b.size = Vector2(84, 30)
+		b.position = Vector2(cx, 4)
+		b.size = Vector2(TAG_STEP - 2.0, HubUi.TAP)
 		b.clip_text = true
 		b.add_theme_font_size_override("font_size", UiText.fs(12))
 		HubUi.apply_button_style(b)
+		b.icon = load("res://assets/v3/ui/tag_%s.png" % str(c[0]).to_lower())
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		b.add_theme_constant_override("v_separation", 0)
+		b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		if str(c[0]) == "Profile":
 			_refresh_profile_button(b)
+			b.add_theme_font_size_override("font_size", UiText.fs(11))
 			b.tooltip_text = "%s\n%s" % [GameState.teacher_profile_label(), GameState.teacher_profile_mechanic_text()]
 			b.pressed.connect(func():
 				GameState.cycle_teacher_profile()
 				for child in get_children():
 					child.queue_free()
 				_build()
+				_show_id_card()
 			)
 		else:
 			b.text = str(c[0])
 			b.tooltip_text = str(c[2])
 			b.pressed.connect(c[1])
 		add_child(b)
-		b.size = Vector2(84, 30)
-		cx += 87.0
+		b.size = Vector2(TAG_STEP - 2.0, HubUi.TAP)
+		cx += TAG_STEP
 	if not GameState.equipped_item_ids().is_empty():
-		_draw_equipped_items(Vector2(vp.x - 250.0, 42))
+		_draw_equipped_items(Vector2(vp.x - 250.0, 74))
 
 	# Coach Vee walks with you: one line of advice, in the same place she speaks in a lesson.
 	var strip := UiKit.panel("plate")
@@ -286,7 +296,7 @@ func _station_card(title: String, line: String, action: String, cb: Callable) ->
 	col.add_child(l)
 	var b := Button.new()
 	b.text = action
-	b.custom_minimum_size = Vector2(190, 38)
+	b.custom_minimum_size = Vector2(190, HubUi.TAP)
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	b.add_theme_font_size_override("font_size", UiText.fs(14))
 	HubUi.apply_button_style(b, true)
@@ -347,22 +357,22 @@ func _open_schedule() -> void:
 	overlay.add_child(panel)
 	var head := Label.new()
 	head.text = "Schedule"
-	head.position = Vector2(56, 32)
+	head.position = Vector2(56, 44)
 	head.add_theme_font_override("font", load("res://ui/fonts/Galmuri11-Bold.ttf"))
 	head.add_theme_font_size_override("font_size", UiText.fs(18))
 	head.add_theme_color_override("font_color", Color("ffd34e"))
 	overlay.add_child(head)
 	var close := Button.new()
 	close.text = "Close"
-	close.position = Vector2(vp.x - 176, 28)
-	close.size = Vector2(120, 32)
+	close.position = Vector2(vp.x - 176, 26)
+	close.size = Vector2(120, HubUi.TAP)
 	HubUi.apply_button_style(close)
 	close.pressed.connect(func(): overlay.queue_free())
 	overlay.add_child(close)
 	var scroll := ScrollContainer.new()
 	scroll.follow_focus = true
-	scroll.position = Vector2(50, 68)
-	scroll.size = Vector2(vp.x - 100, vp.y - 100)
+	scroll.position = Vector2(50, 94)
+	scroll.size = Vector2(vp.x - 100, vp.y - 126)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	overlay.add_child(scroll)
 	var list := VBoxContainer.new()
@@ -377,7 +387,7 @@ func _open_schedule() -> void:
 			first = b
 	var imp := Button.new()
 	imp.text = "+  Import a lesson plan..."
-	imp.custom_minimum_size = Vector2(0, 42)
+	imp.custom_minimum_size = Vector2(0, HubUi.TAP)
 	imp.add_theme_font_size_override("font_size", UiText.fs(14))
 	HubUi.apply_button_style(imp)
 	imp.pressed.connect(_go_import)
@@ -501,13 +511,13 @@ func _open_mission_briefing(id: String) -> void:
 	# A snapshot of the room itself, taped to the page.
 	var frame := ColorRect.new()
 	frame.position = Vector2(ox + 76, 90)
-	frame.size = Vector2(388, 218)
+	frame.size = Vector2(388, 194)
 	frame.color = Color("fffaf0")
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	overlay.add_child(frame)
 	var image := TextureRect.new()
 	image.position = Vector2(ox + 82, 96)
-	image.size = Vector2(376, 206)
+	image.size = Vector2(376, 182)
 	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	image.texture = Art.tex(Art.scenario_backdrop_path(cfg, id, false))   # the mission's own room, current look
@@ -517,7 +527,7 @@ func _open_mission_briefing(id: String) -> void:
 
 	var reward := Label.new()
 	reward.text = _mission_reward_text(str(cfg.get("badge", "")), false)
-	reward.position = Vector2(ox + 80, 310)
+	reward.position = Vector2(ox + 80, 286)
 	reward.size = Vector2(384, 22)
 	reward.clip_text = true
 	reward.add_theme_font_size_override("font_size", UiText.fs(12))
@@ -525,32 +535,32 @@ func _open_mission_briefing(id: String) -> void:
 	overlay.add_child(reward)
 
 	_add_brief_label(overlay, "CASE", str(cfg.get("story_hook", "")), Vector2(ox + 488, 90), Vector2(392, 96), Color(0.92, 0.92, 0.92))
-	_add_brief_label(overlay, "SUCCESS", _brief_objectives_text(cfg), Vector2(ox + 488, 192), Vector2(392, 100), Color(0.92, 0.92, 0.92))
-	_add_brief_label(overlay, "SCORED ON", Game.scenario_edge_label(cfg), Vector2(ox + 488, 298), Vector2(392, 84), Color(0.92, 0.92, 0.92))
-	_add_brief_label(overlay, "DIFFICULTY", _scenario_adaptive_text(cfg), Vector2(ox + 80, 334), Vector2(384, 68), Color(0.92, 0.92, 0.92))
+	_add_brief_label(overlay, "SUCCESS", _brief_objectives_text(cfg), Vector2(ox + 488, 188), Vector2(392, 98), Color(0.92, 0.92, 0.92))
+	_add_brief_label(overlay, "SCORED ON", Game.scenario_edge_label(cfg), Vector2(ox + 488, 288), Vector2(392, 84), Color(0.92, 0.92, 0.92))
+	_add_brief_label(overlay, "DIFFICULTY", _scenario_adaptive_text(cfg), Vector2(ox + 80, 309), Vector2(384, 68), Color(0.92, 0.92, 0.92))
 
 	# Coach Vee's first word before you go in.
 	var note := UiKit.panel("speech")
 	note.name = "CoachNote"
 	note.set_meta("no_tape", true)
-	note.position = Vector2(ox + 140, 402)
-	note.size = Vector2(740, 62)
+	note.position = Vector2(ox + 140, 380)
+	note.size = Vector2(740, 64)
 	overlay.add_child(note)
 	var vee := TextureRect.new()
 	vee.texture = Art.tex("res://assets/portraits/coach_vee_warm.png")
 	vee.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	vee.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	vee.position = Vector2(ox + 72, 398)
+	vee.position = Vector2(ox + 72, 378)
 	vee.size = Vector2(66, 66)
 	vee.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	Crisp.on(vee)
 	overlay.add_child(vee)
-	_add_brief_label(overlay, "FIRST MOVE", _mission_first_move(cfg), Vector2(ox + 156, 408), Vector2(710, 52), Color(0.92, 0.92, 0.92))
+	_add_brief_label(overlay, "FIRST MOVE", _mission_first_move(cfg), Vector2(ox + 156, 387), Vector2(710, 52), Color(0.92, 0.92, 0.92))
 
 	var back := Button.new()
 	back.text = "Back"
-	back.position = Vector2(ox + 80, 472)
-	back.size = Vector2(160, 38)
+	back.position = Vector2(ox + 80, 450)
+	back.size = Vector2(160, HubUi.TAP)
 	back.add_theme_font_size_override("font_size", UiText.fs(14))
 	HubUi.apply_button_style(back)
 	back.pressed.connect(func(): overlay.queue_free())
@@ -558,8 +568,8 @@ func _open_mission_briefing(id: String) -> void:
 
 	var start := Button.new()
 	start.text = "Start rehearsal"
-	start.position = Vector2(ox + 620, 472)
-	start.size = Vector2(260, 38)
+	start.position = Vector2(ox + 620, 450)
+	start.size = Vector2(260, HubUi.TAP)
 	start.add_theme_font_size_override("font_size", UiText.fs(14))
 	HubUi.apply_button_style(start, true)
 	start.pressed.connect(func():
@@ -742,7 +752,8 @@ func _add_mission_card(parent: VBoxContainer, id: String, cfg: Dictionary, earne
 	side.add_theme_constant_override("separation", 4)
 	row.add_child(side)
 	var action := Button.new()
-	action.custom_minimum_size = Vector2(124, 36)
+	action.set_meta("mission", id)
+	action.custom_minimum_size = Vector2(124, HubUi.TAP)
 	action.add_theme_font_size_override("font_size", UiText.fs(14))
 	HubUi.apply_button_style(action, is_next and not locked)
 	if locked:
@@ -864,7 +875,7 @@ func _open_notice(title_text: String, body_text: String, next_text: String) -> v
 
 	var body := Label.new()
 	body.text = _wrap_words(body_text, 70)
-	body.position = Vector2(242, 202)
+	body.position = Vector2(242, 192)
 	body.size = Vector2(476, 78)
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_theme_font_size_override("font_size", UiText.fs(13))
@@ -873,7 +884,7 @@ func _open_notice(title_text: String, body_text: String, next_text: String) -> v
 
 	var next := Label.new()
 	next.text = _wrap_words(next_text, 70)
-	next.position = Vector2(242, 292)
+	next.position = Vector2(242, 276)
 	next.size = Vector2(476, 44)
 	next.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	next.add_theme_font_size_override("font_size", UiText.fs(12))
@@ -882,8 +893,8 @@ func _open_notice(title_text: String, body_text: String, next_text: String) -> v
 
 	var close := Button.new()
 	close.text = "Got it"
-	close.position = Vector2(242, 348)
-	close.size = Vector2(476, 34)
+	close.position = Vector2(242, 326)
+	close.size = Vector2(476, HubUi.TAP)
 	close.add_theme_font_size_override("font_size", UiText.fs(13))
 	HubUi.apply_button_style(close, true)
 	close.pressed.connect(func(): overlay.queue_free())
@@ -904,13 +915,13 @@ func _open_settings() -> void:
 	overlay.add_child(dim)
 
 	var panel := Panel.new()
-	panel.position = Vector2(190, 52)
-	panel.size = Vector2(580, 484)
+	panel.position = Vector2(108, 30)
+	panel.size = Vector2(744, 480)
 	overlay.add_child(panel)
 
 	var title := Label.new()
 	title.text = "SETTINGS"
-	title.position = Vector2(222, 82)
+	title.position = Vector2(148, 56)
 	title.add_theme_font_override("font", load("res://ui/fonts/Galmuri11-Bold.ttf"))
 	title.add_theme_font_size_override("font_size", UiText.fs(18))
 	title.add_theme_color_override("font_color", Color(0.97, 0.95, 0.86))
@@ -918,12 +929,14 @@ func _open_settings() -> void:
 
 	var notice := Label.new()
 	notice.text = "No voices? Click Voice status."
-	notice.position = Vector2(222, 122)
-	notice.size = Vector2(516, 44)
+	notice.position = Vector2(330, 50)
+	notice.custom_minimum_size = Vector2(370, 0)
+	notice.size = Vector2(370, 56)
 	notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	notice.add_theme_font_size_override("font_size", UiText.fs(12))
 	notice.add_theme_color_override("font_color", Color(0.72, 0.82, 0.93))
 	overlay.add_child(notice)
+	notice.size = Vector2(370, 56)
 
 	var options := [
 		{"label": "Music", "key": "music_enabled", "on": "On", "off": "Off"},
@@ -932,16 +945,20 @@ func _open_settings() -> void:
 		{"label": "Motion, shake & flashes", "key": "reduced_motion", "on": "Reduced", "off": "Normal"},
 		{"label": "Story cinematics", "key": "cinematics", "on": "On", "off": "Off"},
 		{"label": "Classroom look", "key": "korean_classroom", "on": "Korea", "off": "US"},
+		{"label": "Hands-on activities", "key": "hands_on", "on": "On", "off": "Off"},
 	]
-	var y := 170.0
+	var slot := 0
 	for opt in options:
 		var b := Button.new()
-		b.position = Vector2(222, y)
-		b.size = Vector2(516, 30)
+		b.position = _switch_at(slot)
+		b.size = SWITCH
+		if opt["key"] == Hands.KEY:
+			Hands.unlogged(b)
 		b.add_theme_font_size_override("font_size", UiText.fs(14))
 		HubUi.apply_button_style(b)
 		overlay.add_child(b)
 		_refresh_setting_button(b, opt)
+		b.size = SWITCH
 		b.pressed.connect(func():
 			var key := str(opt["key"])
 			GameState.set_setting(key, not bool(GameState.get_setting(key, false)))
@@ -953,11 +970,11 @@ func _open_settings() -> void:
 			if key == "audio_enabled":
 				notice.text = TTSClient.voice_status_detail()
 		)
-		y += 32.0
+		slot += 1
 
 	var lang := Button.new()
-	lang.position = Vector2(222, y)
-	lang.size = Vector2(516, 30)
+	lang.position = _switch_at(slot)
+	lang.size = SWITCH
 	lang.add_theme_font_size_override("font_size", UiText.fs(14))
 	lang.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	HubUi.apply_button_style(lang)
@@ -968,28 +985,33 @@ func _open_settings() -> void:
 			child.queue_free()
 		_build()
 		_open_settings())
+	_switch_face(lang, "dial")
 	overlay.add_child(lang)
-	y += 32.0
+	lang.size = SWITCH
+	slot += 1
 
 	var voice := Button.new()
-	voice.position = Vector2(222, y)
-	voice.size = Vector2(516, 30)
+	voice.position = _switch_at(slot)
+	voice.size = SWITCH
 	voice.add_theme_font_size_override("font_size", UiText.fs(14))
 	HubUi.apply_button_style(voice)
 	voice.text = TTSClient.voice_status_label()
 	voice.pressed.connect(func():
 		notice.text = TTSClient.voice_status_detail()
 	)
+	_switch_face(voice, "dial")
 	overlay.add_child(voice)
-	y += 32.0
+	voice.size = SWITCH
+	slot += 1
 
 	var reveal := Button.new()
-	reveal.position = Vector2(222, y)
-	reveal.size = Vector2(516, 30)
+	reveal.position = _switch_at(slot)
+	reveal.size = SWITCH
 	reveal.add_theme_font_size_override("font_size", UiText.fs(14))
 	HubUi.apply_button_style(reveal)
 	overlay.add_child(reveal)
 	_refresh_reveal_button(reveal)
+	reveal.size = SWITCH
 	reveal.pressed.connect(func():
 		var next := "instant" if str(GameState.get_setting("text_reveal", "typewriter")) == "typewriter" else "typewriter"
 		GameState.set_setting("text_reveal", next)
@@ -998,8 +1020,8 @@ func _open_settings() -> void:
 
 	var close := Button.new()
 	close.text = "Close"
-	close.position = Vector2(222, 478)
-	close.size = Vector2(516, 38)
+	close.position = _switch_at(slot + 1)
+	close.size = Vector2(SWITCH.x + 340.0, SWITCH.y)
 	close.add_theme_font_size_override("font_size", UiText.fs(14))
 	HubUi.apply_button_style(close, true)
 	close.pressed.connect(func():
@@ -1009,8 +1031,33 @@ func _open_settings() -> void:
 		_build()
 	)
 	overlay.add_child(close)
-	HubUi.paper_page(overlay)
+	HubUi.object_page(overlay, "panel")
 	close.grab_focus()
+
+const SWITCH := Vector2(328, 62)
+
+## Two columns of switches on the wall panel.
+func _switch_at(slot: int) -> Vector2:
+	return Vector2(142 + (slot % 2) * 340, 112 + int(slot / 2.0) * 64)
+
+## The lever or dial beside a setting. Words carry the state; the lever only repeats it.
+func _switch_face(b: Button, face: String) -> void:
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.clip_text = true
+	var s: Sprite2D = b.get_node_or_null("Lever")
+	if s == null:
+		s = Sprite2D.new()
+		s.name = "Lever"
+		s.scale = Vector2(2, 2)
+		s.position = Vector2(SWITCH.x - 40.0, SWITCH.y * 0.5 - 2.0)
+		Crisp.on(s)
+		b.add_child(s)
+		for st in ["normal", "hover", "pressed"]:
+			var box: StyleBoxTexture = b.get_theme_stylebox(st).duplicate()
+			box.content_margin_left = 14
+			box.content_margin_right = 72
+			b.add_theme_stylebox_override(st, box)
+	s.texture = load("res://assets/v3/ui/switch_%s.png" % face)
 
 func _open_upgrades() -> void:
 	var overlay := Control.new()
@@ -1025,13 +1072,13 @@ func _open_upgrades() -> void:
 	overlay.add_child(dim)
 
 	var panel := Panel.new()
-	panel.position = Vector2(186, 62)
-	panel.size = Vector2(588, 416)
+	panel.position = Vector2(150, 18)
+	panel.size = Vector2(660, 500)
 	overlay.add_child(panel)
 
 	var title := Label.new()
 	title.text = "LEVEL UP REWARDS"
-	title.position = Vector2(218, 92)
+	title.position = Vector2(196, 82)
 	title.add_theme_font_override("font", load("res://ui/fonts/Galmuri11-Bold.ttf"))
 	title.add_theme_font_size_override("font_size", UiText.fs(17))
 	title.add_theme_color_override("font_color", Color(0.97, 0.95, 0.86))
@@ -1039,32 +1086,32 @@ func _open_upgrades() -> void:
 
 	var points := Label.new()
 	points.text = "Upgrade Points: %d" % GameState.upgrade_points
-	points.position = Vector2(220, 126)
-	points.size = Vector2(520, 20)
+	points.position = Vector2(196, 114)
+	points.size = Vector2(440, 22)
 	points.add_theme_font_size_override("font_size", UiText.fs(14))
 	points.add_theme_color_override("font_color", Color(0.96, 0.86, 0.50))
 	overlay.add_child(points)
 
-	var y := 162.0
+	var y := 146.0
 	for id in ["steady_presence", "wait_mastery", "relationship_sense"]:
 		var def: Dictionary = GameState.UPGRADE_DEFS[id]
 		var rank := GameState.upgrade_rank(id)
 		var max_rank := int(def.get("max", 1))
 		var b := Button.new()
-		b.position = Vector2(220, y)
-		b.size = Vector2(520, 58)
+		b.position = Vector2(196, y)
+		b.size = Vector2(568, 68)
 		b.add_theme_font_size_override("font_size", UiText.fs(13))
 		HubUi.apply_button_style(b, rank < max_rank)
 		b.text = tr("%s  Rank %d/%d\n%s") % [tr(str(def.get("name", id))), rank, max_rank, tr(str(def.get("desc", "")))]
 		b.disabled = GameState.upgrade_points <= 0 or rank >= max_rank
 		b.pressed.connect(_choose_upgrade.bind(id, overlay))
 		overlay.add_child(b)
-		y += 70.0
+		y += 92.0
 
 	var close := Button.new()
 	close.text = "Close"
-	close.position = Vector2(220, 390)
-	close.size = Vector2(520, 42)
+	close.position = Vector2(196, 428)
+	close.size = Vector2(568, HubUi.TAP)
 	close.add_theme_font_size_override("font_size", UiText.fs(14))
 	HubUi.apply_button_style(close, true)
 	close.pressed.connect(func():
@@ -1074,8 +1121,54 @@ func _open_upgrades() -> void:
 		_build()
 	)
 	overlay.add_child(close)
-	HubUi.paper_page(overlay)
+	HubUi.object_page(overlay, "case", false)
 	close.grab_focus()
+
+## Your staff ID swings down for a moment so you can read the profile you just switched to.
+func _show_id_card() -> void:
+	var vp := get_viewport_rect().size
+	var card := Control.new()
+	card.name = "ProfileCard"
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.size = Vector2(300, 232)
+	card.position = Vector2(clampf(vp.x - 4.0 - TAG_STEP * 3.5 - 150.0, 8.0, vp.x - 308.0), 66)
+	card.pivot_offset = Vector2(150, 0)
+	add_child(card)
+	var pic := Sprite2D.new()
+	pic.texture = load("res://assets/v3/ui/obj_id.png")
+	pic.centered = false
+	pic.scale = Vector2(2, 2)
+	Crisp.on(pic)
+	card.add_child(pic)
+	var me := Sprite2D.new()
+	me.texture = Art.tex("res://assets/v3/cast/teacher_walk.png")
+	me.region_enabled = true
+	me.region_rect = Rect2(34, 2, 28, 42)
+	me.centered = false
+	me.scale = Vector2(2.4, 2.4)
+	me.position = Vector2(22, 97)
+	Crisp.on(me)
+	card.add_child(me)
+	for row in [["%s: %s" % [tr(str(GameState.teacher_profile().get("name", ""))), tr(str(GameState.teacher_profile().get("desc", "")))], 84.0, 62.0, "221a2c"], [GameState.teacher_profile_mechanic_text(), 150.0, 62.0, "1c5f69"]]:
+		var l := Label.new()
+		l.text = row[0]
+		l.position = Vector2(106, row[1])
+		l.custom_minimum_size = Vector2(182, 0)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.add_theme_constant_override("line_spacing", -2)
+		l.add_theme_font_size_override("font_size", UiText.fs(12))
+		l.add_theme_color_override("font_color", Color(str(row[3])))
+		card.add_child(l)
+		l.size = Vector2(182, row[2])
+	var tw := card.create_tween()
+	if Juice.motion_ok():
+		card.rotation = 0.22
+		card.position.y = -180.0
+		tw.tween_property(card, "position:y", 66.0, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(card, "rotation", 0.0, 0.7).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(4.5)
+	tw.tween_property(card, "modulate:a", 0.0, 0.25)
+	tw.tween_callback(card.queue_free)
 
 func _choose_upgrade(id: String, overlay: Control) -> void:
 	if GameState.spend_upgrade(id):
@@ -1101,13 +1194,13 @@ func _open_evidence_journal() -> void:
 	overlay.add_child(dim)
 
 	var panel := Panel.new()
-	panel.position = Vector2(82, 44)
-	panel.size = Vector2(796, 442)
+	panel.position = Vector2(56, 20)
+	panel.size = Vector2(860, 500)
 	overlay.add_child(panel)
 
 	var title := Label.new()
 	title.text = "SKILL NOTEBOOK"
-	title.position = Vector2(112, 74)
+	title.position = Vector2(112, 58)
 	title.add_theme_font_override("font", load("res://ui/fonts/Galmuri11-Bold.ttf"))
 	title.add_theme_font_size_override("font_size", UiText.fs(16))
 	title.add_theme_color_override("font_color", Color(0.97, 0.95, 0.86))
@@ -1115,47 +1208,50 @@ func _open_evidence_journal() -> void:
 
 	var summary := Label.new()
 	summary.text = "Every move you make nudges these bars. More moves, steadier numbers."
-	summary.position = Vector2(114, 106)
-	summary.size = Vector2(720, 34)
+	summary.position = Vector2(112, 100)
+	summary.custom_minimum_size = Vector2(326, 0)
+	summary.size = Vector2(326, 60)
 	summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	summary.add_theme_font_size_override("font_size", UiText.fs(12))
 	summary.add_theme_color_override("font_color", Color(0.72, 0.88, 0.96))
 	overlay.add_child(summary)
+	summary.size = Vector2(326, 60)      # again in the tree, or the line runs across the spine
 
 	var anchors := _competency_anchors()
 	var rows := Competency.summary()
 	var target := Label.new()
 	target.text = Game.evidence_practice_target(true)
-	target.position = Vector2(114, 124)
-	target.custom_minimum_size = Vector2(720, 0)
-	target.size = Vector2(720, 50)
+	target.position = Vector2(112, 182)
+	target.custom_minimum_size = Vector2(326, 0)
+	target.size = Vector2(326, 132)
 	target.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	target.clip_text = true
 	target.add_theme_font_size_override("font_size", UiText.fs(11))
 	target.add_theme_color_override("font_color", Color(0.72, 0.92, 0.78))
 	overlay.add_child(target)
-	target.size = Vector2(720, 50)
+	target.size = Vector2(326, 132)
 
-	var y := 176.0
+	var y := 58.0
 	for i in range(mini(rows.size(), 6)):
 		var row: Dictionary = rows[i]
 		_add_evidence_row(overlay, row, str(anchors.get(str(row.get("skill", "")), "from your play")), y)
-		y += 38.0
+		y += 72.0
 
 	var recent := Label.new()
 	var recent_count := GameState.leaderboard_top(30).size()
 	recent.text = (tr("RECENT RUNS: %d saved run. Open Board for more.") if recent_count == 1 else tr("RECENT RUNS: %d saved runs. Open Board for more.")) % recent_count
-	recent.position = Vector2(114, 398)
-	recent.size = Vector2(720, 26)
-	recent.autowrap_mode = TextServer.AUTOWRAP_OFF
+	recent.position = Vector2(112, 334)
+	recent.custom_minimum_size = Vector2(326, 0)
+	recent.size = Vector2(326, 48)
+	recent.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	recent.add_theme_font_size_override("font_size", UiText.fs(11))
 	recent.add_theme_color_override("font_color", Color(0.72, 0.92, 0.78))
 	overlay.add_child(recent)
 
 	var download := Button.new()
 	download.text = "Download transcript"
-	download.position = Vector2(492, 430)
-	download.size = Vector2(200, 34)
+	download.position = Vector2(112, 422)
+	download.size = Vector2(202, HubUi.TAP)
 	download.add_theme_font_size_override("font_size", UiText.fs(12))
 	download.disabled = Telemetry.conversation_count() <= 0
 	download.tooltip_text = (
@@ -1177,20 +1273,20 @@ func _open_evidence_journal() -> void:
 
 	var close := Button.new()
 	close.text = "Close"
-	close.position = Vector2(704, 430)
-	close.size = Vector2(140, 34)
+	close.position = Vector2(320, 422)
+	close.size = Vector2(118, HubUi.TAP)
 	close.add_theme_font_size_override("font_size", UiText.fs(13))
 	close.pressed.connect(func(): overlay.queue_free())
 	overlay.add_child(close)
-	HubUi.paper_page(overlay)
+	HubUi.object_page(overlay, "notebook")
 	close.grab_focus()
 
 func _add_evidence_row(overlay: Control, row: Dictionary, anchor: String, y: float) -> void:
 	var fd := GameState.ui_font_delta()
 	var bg := ColorRect.new()
-	bg.position = Vector2(106, y - 4)
-	bg.size = Vector2(748, 32)
-	bg.color = Color(0.10, 0.13, 0.23, 0.78)
+	bg.position = Vector2(516, y + 58)          # a pencil rule under each skill
+	bg.size = Vector2(350, 2)
+	bg.color = Color("cbb898")
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	overlay.add_child(bg)
 
@@ -1198,8 +1294,8 @@ func _add_evidence_row(overlay: Control, row: Dictionary, anchor: String, y: flo
 	label.text = str(row.get("label", row.get("skill", "")))
 	label.tooltip_text = str(SKILL_GLOSS.get(str(row.get("skill", "")), ""))
 	label.mouse_filter = Control.MOUSE_FILTER_PASS
-	label.position = Vector2(116, y)
-	label.size = Vector2(166, 24)
+	label.position = Vector2(518, y)
+	label.size = Vector2(170, 24)
 	label.clip_text = true
 	label.add_theme_font_size_override("font_size", UiText.fs(11))
 	label.add_theme_color_override("font_color", Color(0.95, 0.96, 0.90))
@@ -1209,30 +1305,30 @@ func _add_evidence_row(overlay: Control, row: Dictionary, anchor: String, y: flo
 	var n := int(row.get("n", 0))
 	var unc := float(row.get("unc", 1.0))
 	var bar_bg := ColorRect.new()
-	bar_bg.position = Vector2(290, y + 4)
-	bar_bg.size = Vector2(128, 10)
-	bar_bg.color = Color(0, 0, 0, 0.55)
+	bar_bg.position = Vector2(518, y + 34)
+	bar_bg.size = Vector2(128, 12)
+	bar_bg.color = Color("cdbd98")
 	bar_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	overlay.add_child(bar_bg)
 	var fill := ColorRect.new()
 	fill.position = bar_bg.position
-	fill.size = Vector2(128.0 * clampf(float(pct) / 100.0, 0.0, 1.0), 10)
+	fill.size = Vector2(128.0 * clampf(float(pct) / 100.0, 0.0, 1.0), 12)
 	fill.color = _evidence_color(pct, n)
 	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	overlay.add_child(fill)
 
 	var stat := Label.new()
 	stat.text = tr("%d%%  ·  %d moves  ·  ±%.2f") % [pct, n, unc]
-	stat.position = Vector2(430, y)
-	stat.size = Vector2(152, 22)
+	stat.position = Vector2(692, y)
+	stat.size = Vector2(174, 22)
 	stat.add_theme_font_size_override("font_size", UiText.fs(10))
 	stat.add_theme_color_override("font_color", Color(0.96, 0.86, 0.50))
 	overlay.add_child(stat)
 
 	var cite := Label.new()
 	cite.text = _short_anchor(anchor)
-	cite.position = Vector2(588, y)
-	cite.size = Vector2(250, 22)
+	cite.position = Vector2(656, y + 29)
+	cite.size = Vector2(210, 22)
 	cite.clip_text = true
 	cite.add_theme_font_size_override("font_size", UiText.fs(10))
 	cite.add_theme_color_override("font_color", Color(0.68, 0.88, 0.96))
@@ -1313,13 +1409,13 @@ func _open_leaderboard() -> void:
 	overlay.add_child(dim)
 
 	var panel := Panel.new()
-	panel.position = Vector2(108, 54)
-	panel.size = Vector2(744, 426)
+	panel.position = Vector2(50, 16)
+	panel.size = Vector2(860, 508)
 	overlay.add_child(panel)
 
 	var title := Label.new()
 	title.text = "LEADERBOARD / COACH REPORT"
-	title.position = Vector2(138, 82)
+	title.position = Vector2(84, 40)
 	title.add_theme_font_override("font", load("res://ui/fonts/Galmuri11-Bold.ttf"))
 	title.add_theme_font_size_override("font_size", UiText.fs(17))
 	title.add_theme_color_override("font_color", Color(0.97, 0.95, 0.86))
@@ -1331,69 +1427,70 @@ func _open_leaderboard() -> void:
 		GameState.teacher_xp,
 		GameState.xp_to_next_level(),
 	]
-	summary.position = Vector2(140, 112)
-	summary.size = Vector2(680, 26)
+	summary.position = Vector2(500, 42)
+	summary.size = Vector2(376, 24)
 	summary.add_theme_font_size_override("font_size", UiText.fs(13))
 	summary.add_theme_color_override("font_color", Color(0.96, 0.86, 0.50))
 	overlay.add_child(summary)
 
 	var header := Label.new()
 	header.text = "Rank   Score   Mission                         Coach Report"
-	header.position = Vector2(140, 148)
-	header.size = Vector2(680, 24)
+	header.position = Vector2(84, 68)
+	header.size = Vector2(680, 22)
 	header.add_theme_font_size_override("font_size", UiText.fs(12))
 	header.add_theme_color_override("font_color", Color(0.62, 0.88, 0.95))
 	overlay.add_child(header)
 
 	var rows := GameState.leaderboard_top(8)
-	var y := 178.0
+	_pin_paper(overlay, Rect2(72, 34, 816, 62), Color("fdf8ea"))
+	overlay.move_child(overlay.get_child(-1), panel.get_index() + 1)
+	var y := 102.0
 	if rows.is_empty():
 		var empty := Label.new()
 		empty.text = "Clear a lesson or encounter to post your first run."
-		empty.position = Vector2(140, y)
-		empty.size = Vector2(680, 34)
+		_pin_paper(overlay, Rect2(270, 200, 420, 84), Color("fff1bd"))
+		empty.position = Vector2(286, 222)
+		empty.custom_minimum_size = Vector2(388, 0)
+		empty.size = Vector2(388, 44)
+		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		empty.add_theme_font_size_override("font_size", UiText.fs(14))
 		empty.add_theme_color_override("font_color", Color(0.82, 0.88, 0.95))
 		overlay.add_child(empty)
 	else:
 		for i in range(rows.size()):
-			_add_leaderboard_row(overlay, rows[i], i + 1, y)
-			y += 38.0
+			_add_leaderboard_row(overlay, rows[i], i + 1, y + int(i / 2.0) * 86.0)
 
 	# The class dashboard is for instructors only (learners and the public demo never see it).
 	if Auth.is_instructor():
-		var class_dash := _footer_button("Class", Vector2(140, 432), _open_class_dashboard)
+		var class_dash := _footer_button("Class", Vector2(140, 448), _open_class_dashboard)
 		overlay.add_child(class_dash)
 	# Internal QA reports stay available in the editor only; players never see them.
 	if OS.has_feature("editor"):
-		var quality := _footer_button("Quality", Vector2(278, 432), _open_quality_report)
+		var quality := _footer_button("Quality", Vector2(278, 448), _open_quality_report)
 		overlay.add_child(quality)
-		var delta := _footer_button("TeacherSim", Vector2(416, 432), _open_teacher_sim_delta)
+		var delta := _footer_button("TeacherSim", Vector2(416, 448), _open_teacher_sim_delta)
 		overlay.add_child(delta)
-		var cloud := _footer_button("Cloud Log", Vector2(554, 432), _open_cloud_log_check)
+		var cloud := _footer_button("Cloud Log", Vector2(554, 448), _open_cloud_log_check)
 		overlay.add_child(cloud)
-	var close := _footer_button("Close", Vector2(692, 432), func(): overlay.queue_free())
+	var close := _footer_button("Close", Vector2(692, 448), func(): overlay.queue_free())
 	overlay.add_child(close)
-	HubUi.paper_page(overlay)
+	HubUi.object_page(overlay, "cork")
 	close.grab_focus()
 
 func _footer_button(text: String, pos: Vector2, callback: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.position = pos
-	b.size = Vector2(128, 34)
+	b.size = Vector2(128, HubUi.TAP)
 	b.add_theme_font_size_override("font_size", UiText.fs(11))
 	HubUi.apply_button_style(b, text != "Close")
 	b.pressed.connect(callback)
 	return b
 
 func _add_leaderboard_row(overlay: Control, rec: Dictionary, pos: int, y: float) -> void:
-	var row_bg := ColorRect.new()
-	row_bg.position = Vector2(132, y - 5)
-	row_bg.size = Vector2(696, 32)
-	row_bg.color = Color(0.12, 0.15, 0.26, 0.74) if pos % 2 == 1 else Color(0.09, 0.12, 0.21, 0.55)
-	row_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	overlay.add_child(row_bg)
+	var x := 72.0 if pos % 2 == 1 else 486.0
+	_pin_paper(overlay, Rect2(x, y, 402, 80), Color("fdf8ea") if pos != 1 else Color("fff1bd"))
 
 	var label := Label.new()
 	label.text = tr("#%d  %s   %03d   %s") % [
@@ -1402,8 +1499,8 @@ func _add_leaderboard_row(overlay: Control, rec: Dictionary, pos: int, y: float)
 		int(rec.get("score", 0)),
 		_truncate(str(rec.get("title", "Lesson")), 28),
 	]
-	label.position = Vector2(140, y)
-	label.size = Vector2(408, 24)
+	label.position = Vector2(x + 14, y + 10)
+	label.size = Vector2(300, 24)
 	label.clip_text = true
 	label.add_theme_font_size_override("font_size", UiText.fs(12))
 	label.add_theme_color_override("font_color", Color(0.95, 0.96, 0.90))
@@ -1426,21 +1523,41 @@ func _add_leaderboard_row(overlay: Control, rec: Dictionary, pos: int, y: float)
 	if report == "":
 		report = str(rec.get("detail", ""))
 	detail.text = mark + prefix + _truncate(report, 34)
-	detail.position = Vector2(548, y)
-	detail.size = Vector2(214, 24)
+	detail.position = Vector2(x + 14, y + 36)
+	detail.custom_minimum_size = Vector2(300, 0)
+	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	detail.size = Vector2(300, 40)
 	detail.clip_text = true
 	detail.add_theme_font_size_override("font_size", UiText.fs(11))
 	detail.add_theme_color_override("font_color", Color(0.72, 0.92, 0.78))
 	overlay.add_child(detail)
+	detail.size = Vector2(300, 40)
 	var trace_steps = rec.get("evidence_trace_steps", [])
 	if trace != "" or (typeof(trace_steps) == TYPE_ARRAY and not trace_steps.is_empty()):
 		var trace_btn := Button.new()
 		trace_btn.text = "Trace"
-		trace_btn.position = Vector2(772, y - 2)
-		trace_btn.size = Vector2(48, 24)
+		trace_btn.position = Vector2(x + 322, y + 9)
+		trace_btn.size = Vector2(72, HubUi.TAP)
 		trace_btn.add_theme_font_size_override("font_size", UiText.fs(10))
 		trace_btn.pressed.connect(_open_trace_detail.bind(rec))
 		overlay.add_child(trace_btn)
+
+## A card pinned to the board.
+func _pin_paper(overlay: Control, at: Rect2, paper: Color) -> void:
+	var card := Panel.new()
+	card.position = at.position
+	card.size = at.size
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_theme_stylebox_override("panel", UiKit.paper())
+	card.self_modulate = paper.lerp(Color.WHITE, 0.3)
+	card.set_meta("no_object", true)
+	overlay.add_child(card)
+	for px in ([14.0] if at.size.x < 500.0 else [14.0, at.size.x - 14.0]):
+		var pin := Polygon2D.new()
+		pin.polygon = PackedVector2Array([Vector2(-4, -6), Vector2(4, -6), Vector2(6, -4), Vector2(6, 4), Vector2(4, 6), Vector2(-4, 6), Vector2(-6, 4), Vector2(-6, -4)])
+		pin.color = [Color("ec7c66"), Color("46a5a4"), Color("a072b5"), Color("4b64a4")][int(at.position.x + at.position.y) % 4]
+		pin.position = Vector2(px, 3)
+		card.add_child(pin)
 
 func _open_trace_detail(rec: Dictionary) -> void:
 	var existing := get_node_or_null("TraceDetailOverlay")
@@ -1473,7 +1590,7 @@ func _open_trace_detail(rec: Dictionary) -> void:
 	var scroll := ScrollContainer.new()
 	scroll.follow_focus = true
 	scroll.position = Vector2(140, 120)
-	scroll.size = Vector2(680, 286)
+	scroll.size = Vector2(680, 270)
 	overlay.add_child(scroll)
 
 	var body := RichTextLabel.new()
@@ -1488,8 +1605,8 @@ func _open_trace_detail(rec: Dictionary) -> void:
 
 	var close := Button.new()
 	close.text = "Close"
-	close.position = Vector2(140, 432)
-	close.size = Vector2(680, 34)
+	close.position = Vector2(140, 404)
+	close.size = Vector2(680, HubUi.TAP)
 	close.add_theme_font_size_override("font_size", UiText.fs(13))
 	close.pressed.connect(func(): overlay.queue_free())
 	overlay.add_child(close)
@@ -1703,13 +1820,13 @@ func _open_items() -> void:
 	overlay.add_child(dim)
 
 	var panel := Panel.new()
-	panel.position = Vector2(108, 48)
-	panel.size = Vector2(744, 454)
+	panel.position = Vector2(60, 12)
+	panel.size = Vector2(840, 516)
 	overlay.add_child(panel)
 
 	var title := Label.new()
 	title.text = "ITEM LOADOUT"
-	title.position = Vector2(138, 74)
+	title.position = Vector2(212, 28)
 	title.add_theme_font_override("font", load("res://ui/fonts/Galmuri11-Bold.ttf"))
 	title.add_theme_font_size_override("font_size", UiText.fs(17))
 	title.add_theme_color_override("font_color", Color(0.97, 0.95, 0.86))
@@ -1717,25 +1834,25 @@ func _open_items() -> void:
 
 	var help := Label.new()
 	help.text = "Nothing here yet. You earn items by clearing missions."
-	help.position = Vector2(140, 106)
-	help.size = Vector2(680, 24)
+	help.position = Vector2(400, 30)
+	help.size = Vector2(370, 24)
 	help.autowrap_mode = TextServer.AUTOWRAP_OFF
 	help.clip_text = true
 	help.add_theme_font_size_override("font_size", UiText.fs(13))
 	help.add_theme_color_override("font_color", Color(0.72, 0.82, 0.93))
 	overlay.add_child(help)
 
-	var y := 142.0
+	var n := 0
 	var ids := Items.all_ids()
 	ids.sort()
 	for id in ids:
-		_add_item_row(overlay, str(id), 140.0, y)
-		y += 37.0
+		_add_item_row(overlay, str(id), 206.0 + (n % 2) * 342.0, 72.0 + int(n / 2.0) * 92.0)
+		n += 1
 
 	var close := Button.new()
 	close.text = "Close"
-	close.position = Vector2(140, 450)
-	close.size = Vector2(680, 34)
+	close.position = Vector2(204, 450)
+	close.size = Vector2(680, HubUi.TAP)
 	close.add_theme_font_size_override("font_size", UiText.fs(13))
 	HubUi.apply_button_style(close, true)
 	close.pressed.connect(func():
@@ -1745,7 +1862,7 @@ func _open_items() -> void:
 		_build()
 	)
 	overlay.add_child(close)
-	HubUi.paper_page(overlay)
+	HubUi.object_page(overlay, "locker", false)
 	close.grab_focus()
 
 func _add_item_row(overlay: Control, id: String, x: float, y: float) -> void:
@@ -1754,28 +1871,30 @@ func _add_item_row(overlay: Control, id: String, x: float, y: float) -> void:
 	var tex := Art.tex(Items.icon_for(id))
 	if tex != null:
 		var icon_slot := Control.new()
-		icon_slot.position = Vector2(x - 2.0, y - 4.0)
-		icon_slot.size = Vector2(34, 34)
+		icon_slot.position = Vector2(x + 2.0, y + 8.0)
+		icon_slot.size = Vector2(52, 52)
 		icon_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		overlay.add_child(icon_slot)
 		PixelUi.add_centered_icon(icon_slot, tex, 3.0)
 	var label := Label.new()
 	label.text = tr("%s  x%d") % [Items.name_for(id), count]
-	label.position = Vector2(x + 48, y + 3)
-	label.size = Vector2(196, 24)
+	label.position = Vector2(x + 62, y + 4)
+	label.size = Vector2(162, 58)
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.clip_text = true
 	label.add_theme_font_size_override("font_size", UiText.fs(12))
 	label.add_theme_color_override("font_color", Color(0.95, 0.96, 0.90) if count > 0 else Color(0.55, 0.60, 0.66))
 	overlay.add_child(label)
 	var desc := Label.new()
 	desc.text = _truncate(Items.desc_for(id), 44)
-	desc.position = Vector2(x + 250, y + 3)
-	desc.size = Vector2(302, 24)
+	desc.position = Vector2(x + 4, y + 61)
+	desc.size = Vector2(326, 20)
 	desc.add_theme_font_size_override("font_size", UiText.fs(11))
 	desc.add_theme_color_override("font_color", Color(0.72, 0.82, 0.93))
 	overlay.add_child(desc)
 	var b := Button.new()
-	b.position = Vector2(x + 566, y - 2)
-	b.size = Vector2(114, 28)
+	b.position = Vector2(x + 230, y + 2)
+	b.size = Vector2(100, HubUi.TAP)
 	b.add_theme_font_size_override("font_size", UiText.fs(11))
 	HubUi.apply_button_style(b, equipped)
 	b.text = "Unequip" if equipped else "Equip"
@@ -1795,6 +1914,7 @@ func _toggle_item_equipped(id: String, overlay: Control) -> void:
 func _refresh_setting_button(button: Button, opt: Dictionary) -> void:
 	var on := bool(GameState.get_setting(str(opt["key"]), false))
 	button.text = "%s: %s" % [tr(str(opt["label"])), tr(str(opt["on"] if on else opt["off"]))]
+	_switch_face(button, "on" if on else "off")
 
 func _refresh_profile_button(button: Button) -> void:
 	var def: Dictionary = GameState.teacher_profile()
@@ -1803,6 +1923,7 @@ func _refresh_profile_button(button: Button) -> void:
 func _refresh_reveal_button(button: Button) -> void:
 	var mode := str(GameState.get_setting("text_reveal", "typewriter"))
 	button.text = tr("Dialogue text: %s") % tr("Instant" if mode == "instant" else "Typewriter")
+	_switch_face(button, "dial")
 
 func _badge_name(id: String) -> String:
 	return tr(id.capitalize())

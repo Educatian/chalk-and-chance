@@ -161,7 +161,7 @@ static func build(parent: Node, data: Dictionary) -> Control:
 		_label(root, str(rw.get("none", "Nothing this time.")), Vector2(rx, y + 6), Vector2(r.end.x - rx - 24, 16), UiText.fs(12), MUTED)
 
 	# The card ends under the rewards; centre it on screen.
-	var card_h := y + 40.0 + 56.0 - r.position.y
+	var card_h := y + 40.0 + 82.0 - r.position.y
 	panel.size.y = card_h
 	var bottom := r.position.y + card_h
 	# Actions: secondary on the left, the primary at normal size on the right.
@@ -182,8 +182,8 @@ static func build(parent: Node, data: Dictionary) -> Control:
 		root.add_child(b)
 		var w := maxf(200.0 if primary else 190.0, b.get_combined_minimum_size().x)
 		bx -= w
-		b.position = Vector2(bx, bottom - 46.0)
-		b.size = Vector2(w, 36)
+		b.position = Vector2(bx, bottom - 74.0)
+		b.size = Vector2(w, 62)
 		bx -= 10.0
 	var dy := floorf((UiText.DESIGN.y - card_h) * 0.5) - r.position.y
 	for i in range(first_card_child, root.get_child_count()):

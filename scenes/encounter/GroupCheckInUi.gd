@@ -7,6 +7,8 @@ const HubUi = preload("res://scenes/ui/HubUi.gd")
 const UiKit = preload("res://scripts/UiKit.gd")
 const ClassRow = preload("res://scenes/encounter/ClassRow.gd")
 const Crisp = preload("res://scripts/Crisp.gd")
+const Hands = preload("res://scripts/Hands.gd")
+const TalkingPiece = preload("res://scenes/encounter/hands/TalkingPiece.gd")
 const ReactionCue = preload("res://scenes/encounter/ReactionCue.gd")
 
 const MOVES := [
@@ -21,7 +23,7 @@ static func build(host: Node, shared_concept: String, members: Array, understand
 	var row: Node2D = ClassRow.new()
 	host.add_child(row)
 	host.move_child(row, layer.get_index())
-	row.build("table", members.map(func(m): return str(m.get("persona_id", ""))), Rect2(20, 50, 920, 248), "board")
+	row.build("table", members.map(func(m): return str(m.get("persona_id", ""))), ROOM, "board")
 	UiText.keep_centered(row)
 	row.enter()
 	plate(layer, "plate", Rect2(8, 4, 944, 34))
@@ -29,7 +31,7 @@ static func build(host: Node, shared_concept: String, members: Array, understand
 	title.size = Vector2(900, 24)
 	title.clip_text = true
 	var member_box := HBoxContainer.new()     # name cards standing on the table
-	member_box.position = Vector2(20, 258)
+	member_box.position = Vector2(20, 242)
 	member_box.size = Vector2(920, 26)
 	member_box.alignment = BoxContainer.ALIGNMENT_CENTER
 	member_box.add_theme_constant_override("separation", 0)
@@ -37,8 +39,8 @@ static func build(host: Node, shared_concept: String, members: Array, understand
 	layer.add_child(member_box)
 	populate_members(member_box, members)
 
-	var dialogue_box := Rect2(Vector2(16, 292), Vector2(928, 72))
-	var dialogue_text := Rect2(Vector2(34, 304), Vector2(892, 48))
+	var dialogue_box := Rect2(Vector2(16, 276), Vector2(928, 72))
+	var dialogue_text := Rect2(Vector2(34, 288), Vector2(892, 48))
 	plate(layer, "speech", dialogue_box)
 	var dbg := ColorRect.new()
 	dbg.name = "DialogueBubble"
@@ -55,29 +57,29 @@ static func build(host: Node, shared_concept: String, members: Array, understand
 	dialogue.set_meta("qa_text_rect", dialogue_text)
 	dialogue.set_meta("qa_min_padding", 8.0)
 
-	plate(layer, "plate", Rect2(16, 368, 928, 70))
-	label(layer, "Group understanding", Vector2(28, 374), 12, Color("e6e2d2")).size = Vector2(170, 20)
-	var u_bar := bar(layer, Vector2(206, 378), Color("5fbf6a"))
-	label(layer, "Who's talking", Vector2(480, 374), 12, Color("e6e2d2")).size = Vector2(170, 20)
-	var p_bar := bar(layer, Vector2(660, 378), Color("5b9be0"))
-	var status_lbl := label(layer, "Status: can't tell yet. Observe or Probe to find out.", Vector2(28, 398), 12, Color("d5dedb"))
+	plate(layer, "plate", Rect2(16, 352, 928, 70))
+	label(layer, "Group understanding", Vector2(28, 358), 12, Color("e6e2d2")).size = Vector2(170, 20)
+	var u_bar := bar(layer, Vector2(206, 362), Color("5fbf6a"))
+	label(layer, "Who's talking", Vector2(480, 358), 12, Color("e6e2d2")).size = Vector2(170, 20)
+	var p_bar := bar(layer, Vector2(660, 362), Color("5b9be0"))
+	var status_lbl := label(layer, "Status: can't tell yet. Observe or Probe to find out.", Vector2(28, 382), 12, Color("d5dedb"))
 	status_lbl.custom_minimum_size = Vector2(500, 0)
 	status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status_lbl.add_theme_constant_override("line_spacing", -3)
 	status_lbl.size = Vector2(500, 38)
 	var reaction_cue := ReactionCue.show_group_cue(layer, null, CUE_POS, understanding, participation, revealed)
 
-	plate(layer, "plate", Rect2(16, 442, 928, 42))
+	plate(layer, "plate", Rect2(16, 426, 928, 42))
 	var vee := TextureRect.new()
 	vee.texture = Art.tex("res://assets/portraits/coach_vee_neutral.png")
 	vee.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	vee.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	vee.position = Vector2(22, 438)
+	vee.position = Vector2(22, 422)
 	vee.size = Vector2(44, 46)
 	vee.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	Crisp.on(vee)
 	layer.add_child(vee)
-	var coach := label(layer, "", Vector2(74, 444), 12, Color("a8d8b0"))
+	var coach := label(layer, "", Vector2(74, 428), 12, Color("a8d8b0"))
 	coach.custom_minimum_size = Vector2(860, 0)
 	coach.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	coach.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -89,21 +91,30 @@ static func build(host: Node, shared_concept: String, members: Array, understand
 	for mv in MOVES:
 		var button := Button.new()
 		button.text = mv[0]
-		button.position = Vector2(x, 488)
-		button.size = Vector2(180, 46)
+		button.position = Vector2(x, 472)
+		button.size = Vector2(180, HubUi.TAP)
 		UiKit.style_button(button, UiText.fs(14))
 		button.pressed.connect(on_move.bind(mv[1]))
+		button.set_meta("sfx_press", "commit")
 		InputFeel.add_hotkey_badge(button, buttons.size(), 11, Vector2(6, 2))
 		layer.add_child(button)
 		buttons.append(button)
 		x += 187
+	var piece: Control = null
+	if Hands.on():                               # hands on: pass the talking piece round the table
+		piece = TalkingPiece.new()
+		piece.row_of = func(): return member_box.get_meta("row", null)
+		piece.can_pass = func(): return not (host._busy or host._done)
+		piece.passed.connect(func(_who): on_move.call("redistribute"))
+		layer.add_child(piece)
 	return {
-		"layer": layer, "member_box": member_box, "status_lbl": status_lbl,
+		"piece": piece, "layer": layer, "member_box": member_box, "status_lbl": status_lbl,
 		"reaction_cue": reaction_cue, "u_bar": u_bar, "p_bar": p_bar,
 		"dialogue": dialogue, "coach": coach, "buttons": buttons,
 	}
 
-const CUE_POS := Vector2(540, 400)
+const ROOM := Rect2(20, 44, 920, 238)
+const CUE_POS := Vector2(540, 384)
 
 static func populate_members(member_box: HBoxContainer, members: Array) -> void:
 	for child in member_box.get_children():
@@ -118,7 +129,7 @@ static func populate_members(member_box: HBoxContainer, members: Array) -> void:
 		var fresh: Node2D = ClassRow.new()
 		row.get_parent().add_child(fresh)
 		row.get_parent().move_child(fresh, row.get_index())
-		fresh.build("table", members.map(func(m): return str(m.get("persona_id", ""))), Rect2(20, 50, 920, 248), "board")
+		fresh.build("table", members.map(func(m): return str(m.get("persona_id", ""))), ROOM, "board")
 		UiText.keep_centered(fresh)
 		member_box.set_meta("row", fresh)
 		row.queue_free()

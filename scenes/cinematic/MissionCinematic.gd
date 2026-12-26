@@ -135,7 +135,7 @@ func _build() -> void:
 	var skip := Button.new()
 	skip.text = "Skip »"
 	skip.position = Vector2(_vp.x - 104, 14)
-	skip.size = Vector2(88, 28)
+	skip.size = Vector2(88, HubUi.TAP)
 	skip.focus_mode = Control.FOCUS_NONE
 	skip.add_theme_font_size_override("font_size", UiText.fs(11))
 	HubUi.apply_button_style(skip, false)

@@ -5,6 +5,7 @@ extends Node2D
 const Art = preload("res://scripts/Art.gd")
 const Crisp = preload("res://scripts/Crisp.gd")
 const UiKit = preload("res://scripts/UiKit.gd")
+const UiText = preload("res://scripts/UiText.gd")
 const V3 := "res://assets/v3/stage/"
 
 var spots: Array = []            # {holder, spr, emote, home, desk}
@@ -12,6 +13,11 @@ var _light: Node2D
 var _sel := -1
 var _t := 0.0
 var _zoom := 1.0
+var follow: Control = null       # names and tap areas that must stay on the students while the view moves
+var _cam_tw: Tween
+var _cam := Vector3(0, 0, 1)     # offset x, y and zoom on top of the resting place
+var _kick := Vector3.ZERO        # a short nudge when a move lands, on top of the view
+var _hold := 0.0
 
 static func available() -> bool:
 	return ResourceLoader.exists(V3 + "close_us_window.png")
@@ -24,7 +30,7 @@ func build(kind: String, pids: Array, rect: Rect2, view: String = "window") -> v
 	name = "ClassRow"
 	_flat(Rect2(-600, -600, 2200, 620), Color("b9a583"))
 	_flat(Rect2(-600, 520, 2200, 700), Color("c8a475"))
-	_pic(self, "close_%s_%s.png" % [style(), view], Vector2(-160, 10), 2.0)
+	_wings(_pic(self, "close_%s_%s.png" % [style(), view], Vector2(-160, 10), 2.0))
 	_flat(Rect2(-600, -600, 2200, 1800), Color(0.13, 0.09, 0.22, 0.20))   # the room sits back a little
 	_light = Node2D.new()
 	_light.draw.connect(_draw_light)
@@ -70,6 +76,61 @@ func build(kind: String, pids: Array, rect: Rect2, view: String = "window") -> v
 		spots[i] = {"holder": h, "body": body, "spr": spr, "emote": emo, "x": h.position.x, "foot": foot, "pid": str(pids[i])}
 	if kind == "table":
 		_pic(self, "desk_%s.png" % style(), Vector2(rect.get_center().x - 300, rect.end.y - 84), 2.0)
+
+# --- the view -----------------------------------------------------------------------------------
+
+## Lean in on a point of the 960 page, stay, and come back. A new call takes over from wherever the
+## view is, so it never holds anything up. Reduced motion keeps the view still.
+func look_at_point(at: Vector2, zoom: float, go: float, stay: float, back: float) -> void:
+	if not Juice.motion_ok() or not is_inside_tree():
+		return
+	if _cam_tw != null and _cam_tw.is_valid():
+		_cam_tw.kill()
+	var to := at.lerp(Vector2(480, 208), 0.45) - at * zoom
+	_cam_tw = create_tween()
+	_cam_tw.tween_method(_set_cam, _cam, Vector3(to.x, to.y, zoom), go).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	if stay >= 0.0:
+		_cam_tw.tween_interval(stay)
+		_cam_tw.tween_method(_set_cam, Vector3(to.x, to.y, zoom), Vector3(0, 0, 1), back).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+
+func _set_cam(v: Vector3) -> void:
+	_cam = v
+	v = _kicked()
+	position = UiText.center_offset(self) + Vector2(v.x, v.y)
+	scale = Vector2(v.z, v.z)
+	if follow != null:
+		follow.position = Vector2(v.x, v.y)
+		follow.scale = scale
+
+func _kicked() -> Vector3:
+	var dz := _cam.z * _kick.z
+	return Vector3(_cam.x - 480.0 * dz + _kick.x, _cam.y - 208.0 * dz + _kick.y, _cam.z + dz)
+
+## The result the rules already gave, felt: a landed move knocks the desks and holds for a breath,
+## a near miss taps, a miss only sways. The view alone moves; input and clocks never wait for it.
+func hit(kind: String, who: int = -1) -> void:
+	var how: Array = HITS.get(kind, HITS["neutral"])
+	Sfx.play(how[0], how[1])
+	if not Juice.motion_ok() or not is_inside_tree():
+		return
+	_kick = how[2]
+	_hold = how[3]
+	_set_cam(_cam)
+	for i in spots.size():
+		if who >= 0 and i != who:
+			continue
+		var n := int(how[4]) if who >= 0 else ceili(int(how[4]) / 3.0)
+		if n > 0:
+			Dust.burst(self, Vector2(float(spots[i]["x"]), float(spots[i]["foot"]) - 40.0 * _zoom), n, int(how[5]) if who >= 0 else int(how[5]) / 3, 44.0, 150.0)
+
+const Dust = preload("res://scripts/Dust.gd")
+## cue, volume, nudge (x, y, zoom), seconds held, chalk, paper scraps
+const HITS := {
+	"right": ["knock", 1.0, Vector3(0, 6, 0.040), 0.08, 18, 4],
+	"early": ["knock_soft", 0.0, Vector3(0, 3, 0.016), 0.05, 5, 0],
+	"wrong": ["dull", -3.0, Vector3(7, 0, -0.006), 0.04, 0, 0],
+	"neutral": ["knock_soft", -5.0, Vector3(0, 1, 0.008), 0.03, 0, 0],
+}
 
 ## Everyone settles in as the lesson opens.
 func enter() -> void:
@@ -135,6 +196,13 @@ func _process(delta: float) -> void:
 	if not Juice.motion_ok():
 		return
 	_t += delta
+	if _kick != Vector3.ZERO:
+		_hold -= delta
+		if _hold <= 0.0:
+			_kick = _kick.lerp(Vector3.ZERO, minf(1.0, delta * 11.0))
+			if absf(_kick.x) + absf(_kick.y) < 0.1 and absf(_kick.z) < 0.0005:
+				_kick = Vector3.ZERO
+		_set_cam(_cam)
 	for i in spots.size():               # quiet breathing, each in their own time
 		(spots[i]["body"] as Node2D).scale.y = 1.0 + sin(_t * 1.7 + i * 1.9) * 0.006
 
@@ -148,6 +216,18 @@ func _draw_light() -> void:
 	var hot := Color(1.0, 0.84, 0.50, 0.50)
 	_light.draw_polygon(PackedVector2Array([Vector2(x - w * 0.35, -60), Vector2(x + w * 0.35, -60), Vector2(x + w, y), Vector2(x - w, y)]),
 		PackedColorArray([hot, hot, Color(hot, 0.16), Color(hot, 0.16)]))
+
+## The same wall carries on past both edges, so a wide phone never sees where it stops.
+func _wings(s: Sprite2D) -> Sprite2D:
+	for x in [-1.0, 1.0]:
+		var w := Sprite2D.new()
+		w.texture = s.texture
+		w.centered = false
+		w.flip_h = true
+		w.position = Vector2(x * s.texture.get_width(), 0)
+		Crisp.on(w)
+		s.add_child(w)
+	return s
 
 func _flat(r: Rect2, col: Color) -> void:
 	var p := Polygon2D.new()

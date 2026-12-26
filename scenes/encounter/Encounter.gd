@@ -14,6 +14,8 @@ const CoachFeedback = preload("res://scripts/CoachFeedback.gd")
 const CompactButtonStyle = preload("res://scenes/encounter/CompactButtonStyle.gd")
 const InputFeel = preload("res://scripts/InputFeel.gd")
 const TurnBeat = preload("res://scripts/TurnBeat.gd")
+const Hands = preload("res://scripts/Hands.gd")
+const PieceMat = preload("res://scenes/encounter/hands/PieceMat.gd")
 const UiKit = preload("res://scripts/UiKit.gd")
 const Tuning = preload("res://scripts/Tuning.gd")
 const Crisp = preload("res://scripts/Crisp.gd")
@@ -68,6 +70,11 @@ var win_line := "Oh... I think I get it now!"
 var target_badge := "echo"
 var win_moves: Array = ["elicit", "extend", "revoice", "wait"]  # moves that work for THIS student
 var _persona_data: Dictionary = {}
+var _pieces_btn: Button = null
+var _mat: Control = null
+var _mat_ms := 0
+var _mat_hidden: Array = []
+var _piece_kind := ""
 var _pj: RefCounted = null  # PathJudge: 2-3 defensible, context-sensitive paths
 var _last_fit: Dictionary = {}
 var _scaffold := {"level": 3, "name": "Full", "reason": ""}   # Scaffold.level_for() result
@@ -518,7 +525,7 @@ func _build_ui() -> void:
 	# Free-text input (hidden until the player toggles to Type mode), sharing the move row.
 	_text_input = LineEdit.new()
 	_text_input.position = Vector2(8, 228)
-	_text_input.size = Vector2(270, 30)
+	_text_input.size = Vector2(270, 31)
 	_text_input.placeholder_text = "Type what you'd say..."
 	_text_input.add_theme_font_size_override("font_size", 8)
 	_text_input.visible = false
@@ -528,7 +535,7 @@ func _build_ui() -> void:
 	_mic_btn = Button.new()
 	_mic_btn.text = "Mic"
 	_mic_btn.position = Vector2(286, 228)
-	_mic_btn.size = Vector2(38, 30)
+	_mic_btn.size = Vector2(38, 31)
 	CompactButtonStyle.apply(_mic_btn, UiText.S_CAPTION)
 	_mic_btn.visible = false
 	_mic_btn.disabled = not VoiceInput.is_supported()
@@ -539,8 +546,9 @@ func _build_ui() -> void:
 	_send_btn = Button.new()
 	_send_btn.text = "Say"
 	_send_btn.position = Vector2(340, 228)
-	_send_btn.size = Vector2(46, 30)
-	CompactButtonStyle.apply(_send_btn, UiText.S_BODY)
+	_send_btn.size = Vector2(46, 31)
+	_send_btn.clip_text = true
+	CompactButtonStyle.apply(_send_btn, UiText.S_CAPTION)
 	_send_btn.visible = false
 	_send_btn.pressed.connect(func(): _on_type_submit())
 	_layer.add_child(_send_btn)
@@ -554,8 +562,12 @@ func _build_ui() -> void:
 	_type_toggle.pressed.connect(_toggle_input_mode)
 	_layer.add_child(_type_toggle)
 
+	_build_pieces_button()
 	_build_item_row()
 	PixelUi.scale_tree(_layer, UI_SCALE)
+	if _pieces_btn != null:
+		_pieces_btn.size = Vector2(80, 35) * UI_SCALE
+	_send_btn.size = Vector2(46, 31) * UI_SCALE
 	# The set goes in after scaling (it is authored in final pixels), behind every plate.
 	_stage = EncounterStage.new()
 	_layer.add_child(_stage)
@@ -588,6 +600,74 @@ func _build_ui() -> void:
 		if h != null:
 			h.size = Vector2(84, 10) * UI_SCALE
 	UiText.keep_centered(_layer)
+
+# --- hands on: pieces on the desk (optional, unscored) ------------------------------------------
+
+## The free slot under Type opens a mat of fraction pieces over the move row, in lessons whose
+## maths they fit. It says nothing about which move to make, and any number key still makes one.
+func _build_pieces_button() -> void:
+	_piece_kind = Hands.pieces_for(str(Game.current_scenario_id))
+	if _piece_kind == "":
+		return
+	_pieces_btn = Hands.unlogged(Button.new())
+	_pieces_btn.text = "Pieces"
+	_pieces_btn.position = Vector2(392, 231)
+	_pieces_btn.size = Vector2(80, 35)
+	UiKit.style_move_button(_pieces_btn, UiText.S_CAPTION, "res://assets/v3/ui/move_pieces.png", "lay it on the desk", UiText.S_TINY)
+	InputFeel.add_hotkey_badge(_pieces_btn, 8, UiText.S_TINY)
+	_pieces_btn.pressed.connect(_open_mat)
+	_layer.add_child(_pieces_btn)
+	var hint := _pieces_btn.get_node_or_null("MoveHint") as Label
+	if hint != null:
+		hint.size = Vector2(74, 10)
+
+func _open_mat() -> void:
+	if _pieces_btn == null or _resolved or (_mat != null and _mat.visible) or (_notice_panel != null and _notice_panel.visible):
+		return
+	if _mat == null:
+		_mat = PieceMat.new()
+		_mat.setup(_piece_kind)
+		_layer.add_child(_mat)
+		_mat.position = Vector2(16, 388)
+		_mat.closed.connect(_close_mat)
+		_mat.lined_up.connect(func(): _stage.lean_in())
+		_mat.handled.connect(func(x01): _stage.glance(x01))
+	_mat.visible = true
+	_mat_ms = Time.get_ticks_msec()
+	_mat_hidden = []
+	for b in _buttons + [_text_input, _send_btn, _mic_btn, _type_toggle, _pieces_btn]:
+		if b != null and (b as Control).visible:
+			(b as Control).visible = false
+			_mat_hidden.append(b)
+	Sfx.play("cards", -3.0)
+	_mat.grab_focus()
+	if Juice.motion_ok():
+		_mat.position.y = 548.0
+		_mat.create_tween().tween_property(_mat, "position:y", 388.0, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+## The mat goes; what you laid out stays on the desk between you.
+func _close_mat() -> void:
+	if _mat == null or not _mat.visible:
+		return
+	_hold_wait_clock()
+	_mat.visible = false
+	_stage.lay_out(_mat)
+	for b in _mat_hidden:
+		if is_instance_valid(b):
+			(b as Control).visible = true
+	_mat_hidden = []
+	if not _buttons.is_empty() and _buttons[0].is_visible_in_tree():
+		_buttons[0].grab_focus()
+
+## The pause after an answer is the student's time. Time with the mat out does not count towards
+## it, or against you: the wait clock stands still until the mat is put away.
+func _hold_wait_clock() -> void:
+	if _mat == null or not _mat.visible:
+		return
+	var now := Time.get_ticks_msec()
+	if not _busy and not _thinking and _ready_at_ms > 0:
+		_ready_at_ms = mini(now, _ready_at_ms + now - _mat_ms)
+	_mat_ms = now
 
 func _build_item_row() -> void:
 	var x := 340.0
@@ -775,6 +855,7 @@ func _process(_delta: float) -> void:
 		return
 	if _ring == null:
 		return
+	_hold_wait_clock()
 	var now := Time.get_ticks_msec()
 	if _thinking:
 		# WT-I: the student thinks; the answer arrives when the ring is full.
@@ -885,6 +966,7 @@ func _on_type_submit(text: String = "") -> void:
 
 ## Shared send path for both menu moves and free text.
 func _dispatch_move(tag: String, free_text: String) -> void:
+	_close_mat()
 	_busy = true
 	_turns += 1
 	var raw_wait_ms := Time.get_ticks_msec() - _ready_at_ms
@@ -944,12 +1026,13 @@ func _maybe_prompt_notice() -> void:
 	if cat == _noticed_cat or _notice_prompts >= Tuning.NOTICE_MAX_PROMPTS:
 		return
 	_notice_prompts += 1
+	_close_mat()
 	if _notice_panel == null:
 		_build_notice_panel()
 	(_notice_panel.get_node("Q") as Label).text = tr("Read %s first: what do you notice?") % display_name
 	_notice_panel.visible = true
 	_notice_hidden = []
-	for b in _buttons + [_text_input, _send_btn, _mic_btn, _type_toggle]:   # the strip replaces the move row until you answer
+	for b in _buttons + [_text_input, _send_btn, _mic_btn, _type_toggle, _pieces_btn]:   # the strip replaces the move row until you answer
 		if b != null and (b as Control).visible:
 			(b as Control).visible = false
 			_notice_hidden.append(b)
@@ -978,8 +1061,8 @@ func _build_notice_panel() -> void:
 		InputFeel.add_hotkey_badge(b, i, UiText.fs(12))
 		b.pressed.connect(_on_notice.bind(chip))
 		_notice_panel.add_child(b)
-		b.position = Vector2(14 + i * (bw + 8), 40)
-		b.size = Vector2(bw, 52)
+		b.position = Vector2(14 + i * (bw + 8), 36)
+		b.size = Vector2(bw, 64)
 		_notice_btns.append(b)
 
 func _on_notice(chip: String) -> void:
@@ -1219,6 +1302,7 @@ func _check_win(targets: bool, tags: Array) -> bool:
 	return false
 
 func _win(route: String = "reasoning") -> void:
+	_close_mat()
 	_resolved = true
 	_busy = true
 	_disable_moves()
@@ -1286,7 +1370,7 @@ func _present_win(route: String, warm: bool, reward: Dictionary, run_record: Dic
 
 ## Product-grade end-of-encounter readout: reward, level, score, rank, evidence, next focus.
 func _show_session_complete_panel(badge_id: String, reward: Dictionary, run_record: Dictionary) -> void:
-	for b in _buttons + _item_buttons + [_text_input, _send_btn, _mic_btn, _type_toggle, _result, _coach, _outcome_chip, _emote, _ring, _notice_panel]:
+	for b in _buttons + _item_buttons + [_text_input, _send_btn, _mic_btn, _type_toggle, _pieces_btn, _result, _coach, _outcome_chip, _emote, _ring, _notice_panel]:
 		if b != null and is_instance_valid(b):
 			(b as CanvasItem).visible = false
 	# The moment first, the paperwork after: the student's own words stay up in the light for a
@@ -1741,8 +1825,8 @@ func _play_turn_beat(kind: String, before: Dictionary) -> void:
 		if not _resolved:
 			Sfx.play(TurnBeat.cue(kind))
 		_show_outcome(kind)
-		if kind == TurnBeat.RIGHT and _stage != null and not _resolved:
-			_stage.landed()
+		if _stage != null and not _resolved:
+			_stage.hit(kind)
 		_release_result()
 		_float_meter_deltas(before))
 	beat.at(TURN_COACH_AT, _release_coach)
@@ -1827,7 +1911,23 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		if InputFeel.press_hotkey(_notice_btns, event):
 			get_viewport().set_input_as_handled()
 		return
-	if _busy or _resolved or _type_mode:
+	if _resolved or not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	if event.keycode in [KEY_9, KEY_KP_9] and _pieces_btn != null and not _type_mode:
+		if _mat != null and _mat.visible:
+			_close_mat()
+		else:
+			_open_mat()
+		get_viewport().set_input_as_handled()
+		return
+	if _busy or _type_mode:
+		return
+	if _mat != null and _mat.visible:          # a move by number: the mat makes way for it
+		var i := InputFeel.hotkey_index(event)
+		if i >= 0 and i < _buttons.size() and not _buttons[i].disabled:
+			_close_mat()
+			_buttons[i].pressed.emit()
+			get_viewport().set_input_as_handled()
 		return
 	if InputFeel.press_hotkey(_buttons, event):
 		get_viewport().set_input_as_handled()

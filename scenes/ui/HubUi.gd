@@ -50,6 +50,43 @@ static func card_style(is_next: bool, locked: bool, _earned: bool) -> StyleBox:
 ## (green stays green, gold stays gold) and the row bands for ruled lines.
 const INK := Color("2a2030")
 
+## A menu page that is a thing from the school: `kind` names its picture (assets/v3/ui/obj_*.png),
+## drawn at 2 px per texel where the page's first panel was. `on_paper` turns chalk text to ink.
+static func object_page(overlay: Control, kind: String, on_paper: bool = true) -> void:
+	for c in overlay.get_children():
+		if c is Panel and c.size.x > 300.0 and not c.has_meta("no_object"):
+			c.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+			c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var pic := Sprite2D.new()
+			pic.name = "Object"
+			pic.texture = load("res://assets/v3/ui/obj_%s.png" % kind)
+			pic.centered = false
+			pic.scale = Vector2(2, 2)
+			load("res://scripts/Crisp.gd").on(pic)
+			c.add_child(pic)
+		elif c is ColorRect and c.anchor_right >= 1.0:
+			c.color = Color(0.09, 0.06, 0.12, 0.66)
+			_cover(c)
+		elif on_paper:
+			_ink(c)
+	var ox := floorf((overlay.get_viewport_rect().size.x - 960.0) * 0.5) if overlay.is_inside_tree() else 0.0
+	if ox > 0.0:
+		for c in overlay.get_children():
+			if not (c.has_meta("cover")):
+				c.position.x += ox
+
+## The dimmed hallway behind a page, all of it.
+static func _cover(dim: ColorRect) -> void:
+	if not dim.is_inside_tree():
+		return
+	dim.set_meta("cover", true)
+	dim.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	dim.position = Vector2.ZERO
+	dim.size = dim.get_viewport_rect().size
+
+## Smallest tap target on a page: 62 units is 44 px or more on an 844x390 phone.
+const TAP := 62.0
+
 static func paper_page(overlay: Control, centre: bool = true) -> void:
 	var ox := floorf((overlay.get_viewport_rect().size.x - 960.0) * 0.5) if centre and overlay.is_inside_tree() else 0.0
 	for c in overlay.get_children():

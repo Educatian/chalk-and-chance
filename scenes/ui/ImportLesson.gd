@@ -53,7 +53,7 @@ func _build() -> void:
 
 	_text = TextEdit.new()
 	_text.position = Vector2(42, 112)
-	_text.size = Vector2(vp.x - 84, vp.y - 234)
+	_text.size = Vector2(vp.x - 84, vp.y - 250)
 	_text.placeholder_text = "e.g.\nGrade: 5\nSubject: Comparing Decimals\nDuration: 45 minutes\nFormat: whole-class discussion / number talk\nObjectives: compare decimals by place value..."
 	_text.add_theme_font_size_override("font_size", UiText.fs(15))
 	var page := StyleBoxFlat.new()
@@ -69,13 +69,13 @@ func _build() -> void:
 	add_child(_text)
 
 	_status = Label.new()
-	_status.position = Vector2(42, vp.y - 114)
+	_status.position = Vector2(42, vp.y - 130)
 	_status.size = Vector2(vp.x - 84, 22)
 	_status.add_theme_font_size_override("font_size", UiText.fs(14))
 	_status.add_theme_color_override("font_color", Color(0.72, 0.92, 0.78))
 	add_child(_status)
 
-	var by := vp.y - 78
+	var by := vp.y - 94
 	var bw := 165.0
 	var gap := 12.0
 	var x := 42.0
@@ -105,7 +105,7 @@ func _make_btn(label: String, x: float, y: float, w: float, cb: Callable) -> But
 	var b := Button.new()
 	b.text = label
 	b.position = Vector2(x, y)
-	b.size = Vector2(w, 40)
+	b.size = Vector2(w, HubUi.TAP)
 	b.add_theme_font_size_override("font_size", UiText.fs(13))
 	b.pressed.connect(cb)
 	add_child(b)
