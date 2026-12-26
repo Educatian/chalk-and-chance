@@ -7,10 +7,12 @@ extends RefCounted
 ## See ASSET_PROMPTS.md for the expected files and the Pokemon-style art spec.
 
 static func tex(path: String) -> Texture2D:
-	# The palette-matched v2 portrait wins over the pre-overhaul one wherever both exist,
+	# The clean v3 cut-out wins over the pre-overhaul one wherever both exist,
 	# so no screen can show the old painterly face by asking for the old path.
 	if path.contains("/assets/portraits/"):
-		var v2 := path.replace("/assets/portraits/", "/assets/v2/portraits/")
+		var v2 := path.replace("/assets/portraits/", "/assets/v3/portraits/")
+		if not ResourceLoader.exists(v2):
+			v2 = path.replace("/assets/portraits/", "/assets/v2/portraits/")
 		if ResourceLoader.exists(v2):
 			path = v2
 	if ResourceLoader.exists(path):

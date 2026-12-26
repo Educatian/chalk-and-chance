@@ -14,6 +14,10 @@ const CoachCard = preload("res://scenes/ui/CoachCard.gd")
 const ResultsCard = preload("res://scripts/ResultsCard.gd")
 const Scaffold = preload("res://scripts/Scaffold.gd")
 const Tuning = preload("res://scripts/Tuning.gd")
+const RoomStage = preload("res://scenes/overworld/RoomStage.gd")
+const RoomAmbience = preload("res://scenes/overworld/RoomAmbience.gd")
+const Crisp = preload("res://scripts/Crisp.gd")
+const Examine = preload("res://scenes/overworld/Examine.gd")
 # Character-to-environment ratio: TILE 40 with a 24x13 room fills the 960x540 viewport
 # while keeping the whole class visible (needed for the management/withitness layer).
 # Student 1.35 tiles ~= 54px (~10% of screen height); teacher 1.7 tiles ~= 68px. This is
@@ -176,6 +180,8 @@ var _interrupt_clock_left := 0.0   # B4: seconds the clock still runs while a ca
 var _lesson_over := false
 var _overlay: Control = null
 var _pending_card := {}   # results card data, shown after the reflection step
+var _ambience: Node2D = null
+var _cam := Vector2.ZERO        # small camera lean toward the player (the whole class stays in frame)
 var _back_secs := 0.0      # time spent facing the board (A5: the cause behind attention)
 var _room_support := 3     # B5: Scaffold level for room management (behavior_mgmt estimate)
 
@@ -227,6 +233,7 @@ func _ready() -> void:
 	_add_badge_strip()
 	_build_hud()
 	UiText.keep_centered(self, DESIGN, ROOM_ORIGIN)
+	get_viewport().size_changed.connect(_reset_camera)
 	if (Game.lesson.get("moves", []) as Array).is_empty() and Game.lesson.get("disruptions", 0) == 0:
 		CoachCard.show_focus_banner(self, str(Game.current_scenario_id))
 	Telemetry.log_event({
@@ -269,6 +276,9 @@ func _persona_color(id: String) -> Color:
 
 func _build_room() -> void:
 	_add_rect(Vector2(0, -TILE), Vector2(COLS * TILE, (ROWS + 1) * TILE), COLOR_BG, -20)
+	if RoomStage.available():
+		_build_stage()
+		return
 	if Art.tex(V2 + "tiles/floor_0.png") == null:
 		_build_room_legacy()
 		return
@@ -350,6 +360,22 @@ func _build_room() -> void:
 	td.add_child(tds)
 	add_child(td)
 
+## v3 stage: one painted room (with the yard and hallway around it) under the same grid.
+## Blocks exactly the tiles the tiled rooms block: the outer ring and the teacher's desk.
+func _build_stage() -> void:
+	for x in range(COLS):
+		_walls[Vector2i(x, 0)] = true
+		_walls[Vector2i(x, ROWS - 1)] = true
+	for y in range(1, ROWS - 1):
+		_walls[Vector2i(0, y)] = true
+		_walls[Vector2i(COLS - 1, y)] = true
+	_walls[Vector2i(2, 2)] = true
+	_walls[Vector2i(3, 2)] = true
+	RoomStage.backdrop(self, _room_style())
+	RoomStage.prop(self, "props/teacher_desk.png", Vector2(2 * TILE - 4, 3 * TILE - 44), Vector2i(2, 2), Vector2(84, 18))
+	_ambience = RoomAmbience.new()
+	add_child(_ambience)
+
 ## "us" (default) or "kr", from the Classroom look setting.
 func _room_style() -> String:
 	return "kr" if bool(GameState.get_setting("korean_classroom", false)) else "us"
@@ -392,7 +418,9 @@ func _build_seating(occupied: Dictionary) -> void:
 	for s in _seats:
 		if not occupied.has(s):
 			_add_desk(s)
-	if Art.tex(V2 + "room_%s/rug_m.png" % _room_style()) != null:
+	if RoomStage.available():
+		RoomStage.dress(self, _room_style(), _seats, occupied, _walls)
+	elif Art.tex(V2 + "room_%s/rug_m.png" % _room_style()) != null:
 		_dress_room(occupied)
 
 ## Non-blocking set dressing that makes the seating read as an intentional group: a rug
@@ -535,12 +563,14 @@ func _add_desk(tile: Vector2i) -> void:
 	var holder := Node2D.new()
 	holder.position = Vector2(tile.x * TILE, tile.y * TILE)
 	holder.z_index = 1
-	holder.add_child(_desk_sprite())
+	holder.add_child(_desk_sprite(tile))
 	add_child(holder)
 
 ## The desk cut out of desk.png (floor pixels removed), at the room's texel density, sitting
 ## on the bottom of its tile and centred. Falls back to the full tile if the cut-out fails.
-func _desk_sprite() -> Node2D:
+func _desk_sprite(tile: Vector2i = Vector2i.ZERO) -> Node2D:
+	if RoomStage.available():
+		return RoomStage.desk(_room_style(), tile)
 	var v2 := Art.tex(V2 + "room_%s/desk.png" % _room_style())
 	if v2 == null:
 		v2 = Art.tex(V2_DESK)
@@ -639,12 +669,15 @@ func _add_badge_strip() -> void:
 ## absent, so the caller falls back to the static stand frame. Animation + tempo + start
 ## frame are picked by scenario format and randomized so the class is not in lockstep.
 func _build_idle_anim(persona_id: String, feety: float) -> AnimatedSprite2D:
-	var sheet := Art.tex(V2 + "sprites/%s_seated.png" % persona_id)
+	var v3 := Art.tex("res://assets/v3/cast/%s_seat.png" % persona_id)
+	var sheet := v3
+	if sheet == null:
+		sheet = Art.tex(V2 + "sprites/%s_seated.png" % persona_id)
 	if sheet == null:
 		sheet = Art.tex("res://assets/sprites/%s_idle.png" % persona_id)
 	if sheet == null:
 		return null
-	var nframes := 7 if sheet.resource_path.contains("/v2/") else 6
+	var nframes := 10 if v3 != null else (7 if sheet.resource_path.contains("/v2/") else 6)
 	var fw := int(sheet.get_width() / float(nframes))
 	var fh := int(sheet.get_height())
 	if fw < 8 or fh < 16:
@@ -652,21 +685,23 @@ func _build_idle_anim(persona_id: String, feety: float) -> AnimatedSprite2D:
 	var b0 := Art.opaque_bounds(sheet, Rect2i(0, 0, fw, fh))
 	if b0.size.y <= 0:
 		return null
-	var sc := PX_PER_TEXEL
+	var sc := 1.0 if v3 != null else PX_PER_TEXEL   # v3 sheets are drawn at 32 texels per tile
 	var frames := SpriteFrames.new()
 	var sets := {
 		"idle": [0, 1, 0, 2, 0, 3],
 		"discuss": [0, 1, 4, 0, 2, 1],
 		"work": [0, 5, 0, 1, 5, 0],
 	}
-	if nframes == 7:
-		# v2: animation follows the student's state (see _set_student_state)
+	if nframes >= 7:
+		# v2 and v3: animation follows the student's state (see _set_student_state)
 		sets = {
 			"focused": [0, 1, 0, 1, 0, 6, 0, 1],      # breathing + an occasional blink
 			"restless": [2, 0, 3, 0, 2, 3, 0, 6],     # glancing around
 			"drifting": [5, 5, 2, 5, 5, 3],           # head down, looking away
 			"hand": [4],                              # hand up: the teacher is facing them
 		}
+		if nframes == 10:
+			sets["hand"] = [4, 9]
 	for anim_name in sets:
 		frames.add_animation(anim_name)
 		frames.set_animation_loop(anim_name, true)
@@ -678,14 +713,16 @@ func _build_idle_anim(persona_id: String, feety: float) -> AnimatedSprite2D:
 			frames.add_frame(anim_name, at)
 	frames.remove_animation("default")
 	var asp := AnimatedSprite2D.new()
-	asp.set_meta("figure_h", b0.size.y)
 	asp.sprite_frames = frames
 	asp.centered = false
 	asp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if v3 != null:
+		Crisp.on(asp)
+	asp.set_meta("figure_h", float(b0.size.y) * sc)
 	asp.scale = Vector2(sc, sc)
 	asp.position = Vector2(TILE / 2.0 - (float(b0.position.x) + float(b0.size.x) / 2.0) * sc, feety - float(b0.position.y + b0.size.y) * sc)
 	var anim := "idle"
-	if nframes == 7:
+	if nframes >= 7:
 		anim = "focused"
 	elif _format == "group_work":
 		anim = "work"
@@ -705,12 +742,12 @@ func _spawn_npc(tile: Vector2i, persona_id: String, display_name: String) -> voi
 	var t := Art.tex("res://assets/sprites/%s_ow.png" % persona_id)
 	# The student sits BEHIND their desk: feet at the bottom of the seat tile, then the desk
 	# is drawn after (in front), covering the legs. Same texel density as the room.
-	var feety := SEAT_FEET_Y
+	var feety := SEAT_FEET_Y - (5.0 if RoomStage.available() else 0.0)   # on a chair, not standing
 	var idle_anim := _build_idle_anim(persona_id, feety)
 	if idle_anim != null:
 		node.add_child(idle_anim)
 		char_spr = idle_anim
-		head_y = feety - float(idle_anim.get_meta("figure_h")) * PX_PER_TEXEL
+		head_y = feety - float(idle_anim.get_meta("figure_h"))
 	elif sheet != null and sheet.get_width() >= 48 and sheet.get_height() >= 128:
 		# Normalize by the DRAWN figure (stand frame), not the cell, so all students match.
 		var cw := int(sheet.get_width() / 3.0)
@@ -750,14 +787,14 @@ func _spawn_npc(tile: Vector2i, persona_id: String, display_name: String) -> voi
 		node.add_child(body)
 		head_y = feety - STUDENT_TILES_TALL * TILE
 
-	node.add_child(_desk_sprite())   # in front of the seated student
+	node.add_child(_desk_sprite(tile))   # in front of the seated student
 	_add_talk_emote(node, head_y)
 
-	# Name under the desk, centred, drawn above every body so a student in the next row
+	# Name card on the front of the desk, centred, drawn above every body so a student in the next row
 	# can never clip it.
 	var tag := Label.new()
 	tag.text = display_name
-	tag.position = Vector2(-TILE * 0.75, TILE + 1)
+	tag.position = Vector2(-TILE * 0.75, TILE - 11.0)
 	tag.size = Vector2(TILE * 2.5, 14)
 	tag.theme_type_variation = UiText.NAME
 	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -792,6 +829,19 @@ func _spawn_npc(tile: Vector2i, persona_id: String, display_name: String) -> voi
 
 ## A bobbing "!" bubble just above an NPC's head to invite interaction.
 func _add_talk_emote(node: Node2D, head_y: float) -> void:
+	if RoomStage.available():
+		var b := RoomStage.sprite("props/bubble.png", Vector2(TILE - 4.0, head_y - 6.0))
+		b.hframes = 2
+		b.z_index = 5
+		node.add_child(b)
+		if Juice.motion_ok():
+			var lift := b.position.y
+			var bt := create_tween().set_loops()
+			bt.tween_property(b, "position:y", lift - 3.0, 0.7).set_trans(Tween.TRANS_SINE)
+			bt.tween_callback(func(): b.frame = 1 - b.frame)
+			bt.tween_property(b, "position:y", lift, 0.7).set_trans(Tween.TRANS_SINE)
+			bt.tween_callback(func(): b.frame = 1 - b.frame)
+		return
 	var t := Art.tex(V2 + "ui/talk_bubble.png")
 	var v2 := t != null
 	if t == null:
@@ -826,8 +876,8 @@ func _spawn_player(tile: Vector2i) -> void:
 # --- live classroom management (proximity + withitness) ----------------------
 
 ## Translucent rounded plate that groups HUD text so it reads over any floor art.
-func _hud_plate(pos: Vector2, size: Vector2, _accent: Color = Color.WHITE) -> Panel:
-	var p := UiKit.panel("board")
+func _hud_plate(pos: Vector2, size: Vector2, _accent: Color = Color.WHITE, kind := "board") -> Panel:
+	var p := UiKit.panel(kind)
 	p.position = pos
 	p.size = size
 	p.z_index = 55
@@ -861,7 +911,9 @@ const OBJ_PLAYER_QUIET_SECONDS := 8.0
 func _build_hud() -> void:
 	var top := 2.0
 	var bot := DESIGN.y - 44.0
-	_hud_plate(Vector2(4, top), Vector2(DESIGN.x - 8, 42))
+	# Separate small plates over the back wall, so the room runs to the edge of the screen.
+	for span in [Vector2(6, 362), Vector2(374, 84), Vector2(464, 172)]:
+		_hud_plate(Vector2(span.x, top + 1), Vector2(span.y, 40), Color.WHITE, "plate")
 	_hud_plate(Vector2(4, bot), Vector2(DESIGN.x - 8, 42))
 
 	_hud_icon("icon_attention", Vector2(16, top + 13))
@@ -921,18 +973,21 @@ func _build_hud() -> void:
 		vee.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		vee.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		vee.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		vee.position = Vector2(12, bot + 5)
-		vee.size = Vector2(32, 32)
+		# Coach Vee leans in over the edge of the band rather than sitting in a box.
+		vee.position = Vector2(8, bot - 24)
+		vee.size = Vector2(64, 68)
+		vee.clip_contents = true
+		Crisp.on(vee)
 		vee.z_index = 60
 		_hud_node().add_child(vee)
-	_interact_label = _hud_text("", Vector2(52, bot + 3), UiText.HUD, Color("ffd34e"))
-	_interact_label.size = Vector2(620, 18)
+	_interact_label = _hud_text("", Vector2(80, bot + 4), UiText.HUD, Color("ffd34e"))
+	_interact_label.size = Vector2(580, 18)
 	_interact_label.clip_text = true
 	var keys := _hud_text("Arrows walk | Z talk | O goals | Esc leave", Vector2(DESIGN.x - 290, bot + 3), UiText.HUD, Color("b9b7a8"))
 	keys.size = Vector2(276, 18)
 	keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_coach_hint = _hud_text("", Vector2(52, bot + 21), UiText.BODY_SMALL_ON_BOARD, Color("a8d8b0"))
-	_coach_hint.size = Vector2(DESIGN.x - 70, 18)
+	_coach_hint = _hud_text("", Vector2(80, bot + 21), UiText.BODY_SMALL_ON_BOARD, Color("a8d8b0"))
+	_coach_hint.size = Vector2(DESIGN.x - 98, 18)
 	_coach_hint.clip_text = true
 
 func _hud_icon(name: String, pos: Vector2) -> void:
@@ -1003,9 +1058,30 @@ func _refresh_objective_toggle() -> void:
 	if _objective_toggle != null:
 		_objective_toggle.text = "Objectives %d/%d  [O] %s" % [_last_objectives_met, _objectives.size(), tr("hide") if _objectives_open else tr("show")]
 
+## The camera has weight: it leans a few pixels after the teacher and settles. It never
+## crops the room, because seeing the whole class at once is part of the job.
+func _lean_camera(delta: float) -> void:
+	if not Juice.motion_ok() or _player == null:
+		return
+	var mid := Vector2(COLS, ROWS) * TILE * 0.5
+	var want: Vector2 = ((mid - _player.position) * Vector2(0.034, 0.05)).clamp(Vector2(-13, -10), Vector2(13, 10))
+	var next := _cam.lerp(want, 1.0 - exp(-3.2 * delta))
+	position += next - _cam
+	_hud_node().position -= next - _cam
+	if _overlay != null and is_instance_valid(_overlay) and _overlay.get_parent() == self:
+		_overlay.position -= next - _cam
+	_cam = next
+
+func _reset_camera() -> void:
+	_cam = Vector2.ZERO
+	_hud_node().position = -ROOM_ORIGIN
+
 func _process(delta: float) -> void:
 	if _player == null:
 		return
+	_lean_camera(delta)
+	if _ambience != null:
+		_ambience.set_day(1.0 - _period_left / maxf(1.0, float(_scenario_cfg.get("period_seconds", PERIOD_SECONDS))))
 	if input_locked and not _lesson_over and _interrupt_clock_left > 0.0:
 		# B4: the class does not wait while you decide; the clock runs a little.
 		var dt := minf(delta, _interrupt_clock_left)
@@ -1150,7 +1226,7 @@ func _show_ladder_card(ev: Dictionary) -> void:
 	input_locked = true
 	_set_objectives_open(false, false)
 	_overlay = Control.new()
-	_overlay.position = -ROOM_ORIGIN
+	_overlay.position = -ROOM_ORIGIN - _cam
 	_overlay.size = DESIGN
 	_overlay.z_index = 100
 	add_child(_overlay)
@@ -1757,6 +1833,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	var tile := Vector2i(floori(local.x / TILE), floori(local.y / TILE))
 	if tile.x < 0 or tile.y < 0 or tile.x >= COLS or tile.y >= ROWS:
 		return
+	# A seated student's face is drawn above their tile: tapping the face means the student.
+	if npc_at(tile).is_empty() and local.y - tile.y * TILE > 6.0 and not npc_at(tile + Vector2i(0, 1)).is_empty():
+		tile += Vector2i(0, 1)
 	var from: Vector2i = _player.current_tile()
 	if not npc_at(tile).is_empty():
 		# Walk to the nearest free side of the student, then face them and talk.
@@ -1819,6 +1898,14 @@ func is_walkable(tile: Vector2i) -> bool:
 
 func npc_at(tile: Vector2i) -> Dictionary:
 	return _npcs.get(tile, {})
+
+## Z on something that is not a student: a short look at the room. Flavour only.
+func examine(tile: Vector2i) -> void:
+	var line := Examine.line_for(tile, _seats, _walls, _room_style())
+	if line == "":
+		return
+	Sfx.play("look", -6.0)
+	Examine.show(self, tile, tr(line))
 
 func start_encounter(npc: Dictionary) -> void:
 	if npc.is_empty():

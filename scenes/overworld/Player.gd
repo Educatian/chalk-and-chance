@@ -9,6 +9,9 @@ const STEP_TIME := 0.12
 const DEFAULT_PX_PER_TEXEL := 2.0
 const WALK_SHEET := "res://assets/sprites/teacher_ow.png"   # static fallback base name
 const WALK_ANIM_SHEET := "res://assets/sprites/teacher_walk.png"
+const V3_WALK_SHEET := "res://assets/v3/cast/teacher_walk.png"     # 3x4 cells of 32x64 texels
+const Crisp = preload("res://scripts/Crisp.gd")
+const RoomStage = preload("res://scenes/overworld/RoomStage.gd")
 const V2_WALK_SHEET := "res://assets/v2/sprites/teacher_walk.png"   # 3x4 cells of 16x28 texels
 
 var overworld = null
@@ -46,7 +49,8 @@ func _ready() -> void:
 	_build_visual()
 
 func _build_visual() -> void:
-	var sheet := Art.tex(V2_WALK_SHEET)
+	var v3 := Art.tex(V3_WALK_SHEET)
+	var sheet := v3 if v3 != null else Art.tex(V2_WALK_SHEET)
 	if sheet == null:
 		sheet = Art.tex(WALK_ANIM_SHEET)
 	if sheet != null and sheet.get_width() >= 48 and sheet.get_height() >= 96:
@@ -55,11 +59,17 @@ func _build_visual() -> void:
 		# Scale by the DRAWN figure (stand frame), not the cell, so every character is the
 		# same on-screen height regardless of how much of the cell the art fills.
 		var b := Art.opaque_bounds(sheet, Rect2i(cw, 0, cw, ch))
-		var sc := _px_per_texel()
+		var sc := 1.0 if v3 != null else _px_per_texel()
+		if v3 != null:
+			var shade := RoomStage.contact_shadow(32, 13, 0.42)
+			shade.position = Vector2(tile / 2.0, tile - 2)
+			add_child(shade)
 		_anim = AnimatedSprite2D.new()
 		_anim.sprite_frames = _make_frames(sheet)
 		_anim.centered = false
 		_anim.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		if v3 != null:
+			Crisp.on(_anim)
 		_anim.scale = Vector2(sc, sc)
 		var feet := float(b.position.y + b.size.y)
 		var figcx := float(b.position.x) + float(b.size.x) / 2.0
@@ -102,7 +112,7 @@ func _make_frames(sheet: Texture2D) -> SpriteFrames:
 		if not sf.has_animation(anim_name):
 			sf.add_animation(anim_name)
 		sf.set_animation_loop(anim_name, true)
-		sf.set_animation_speed(anim_name, 6.0)
+		sf.set_animation_speed(anim_name, 11.0)   # one full stride per two tiles at STEP_TIME
 		for col in seq:
 			var at := AtlasTexture.new()
 			at.atlas = sheet
@@ -259,6 +269,7 @@ func _try_move(dir: Vector2i) -> void:
 		_moving = false
 		return
 	_moving = true
+	_footfall()
 	var tw := create_tween()
 	tw.tween_property(self, "position", Vector2(target.x * tile, target.y * tile), STEP_TIME)
 	await tw.finished
@@ -269,6 +280,24 @@ func _try_move(dir: Vector2i) -> void:
 		"dir": _tile_dict(dir),
 		"position": {"x": position.x, "y": position.y},
 	})
+
+## A soft step every tile, alternating feet, with a puff of dust when a walk begins.
+var _foot := 0
+func _footfall() -> void:
+	_foot += 1
+	Sfx.play("step_a" if _foot % 2 == 0 else "step_b", -9.0)
+	if overworld == null or _foot % 2 == 0:
+		return
+	var puff := ColorRect.new()
+	puff.size = Vector2(5, 3)
+	puff.color = Color(1, 0.95, 0.85, 0.5)
+	puff.position = position + Vector2(tile / 2.0 - 2.0, tile - 4.0) - Vector2(facing) * 8.0
+	puff.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overworld.add_child(puff)
+	var tw := puff.create_tween().set_parallel(true)
+	tw.tween_property(puff, "position", puff.position - Vector2(facing) * 7.0 + Vector2(0, -4), 0.32)
+	tw.tween_property(puff, "modulate:a", 0.0, 0.32)
+	tw.chain().tween_callback(puff.queue_free)
 
 ## Walking into a desk, wall or student: a soft thud and a 3px nudge, rate-limited so
 ## holding the key against a wall does not machine-gun the sound.
@@ -304,6 +333,8 @@ func _try_interact() -> void:
 	})
 	if not npc.is_empty():
 		overworld.start_encounter(npc)
+	elif overworld.has_method("examine"):
+		overworld.examine(target)
 
 func _tile_dict(v: Vector2i) -> Dictionary:
 	return {"x": v.x, "y": v.y}

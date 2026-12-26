@@ -52,24 +52,32 @@ func _play_wipe() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 90
 	var wipe := ColorRect.new()
-	wipe.color = Color("24304f")   # brand navy
+	wipe.color = Color("1f3a36")   # the board slides away
 	wipe.size = _stack.get_viewport().get_visible_rect().size
 	wipe.position = Vector2.ZERO
+	wipe.size.x += 40.0
 	layer.add_child(wipe)
+	# Oak edge and a dusty chalk line on the side that leads.
+	for e in [[0.0, 14.0, Color("8a5434")], [14.0, 4.0, Color("5a3324")], [26.0, 3.0, Color(1, 0.97, 0.88, 0.5)]]:
+		var edge := ColorRect.new()
+		edge.position = Vector2(e[0], 0)
+		edge.size = Vector2(e[1], wipe.size.y)
+		edge.color = e[2]
+		wipe.add_child(edge)
 	var logo := BrandLogo.new(1)   # brand lockup, bottom right
 	layer.add_child(logo)
-	logo.position = Vector2(wipe.size.x - logo.size.x - 34, wipe.size.y - 82)
+	logo.position = Vector2(wipe.size.x - logo.size.x - 74, wipe.size.y - 82)
 	var prompt := Label.new()
 	prompt.text = "LOADING REHEARSAL"
 	prompt.position = Vector2(34, wipe.size.y - 42)
-	prompt.size = Vector2(wipe.size.x - 68, 18)
+	prompt.size = Vector2(wipe.size.x - 108, 18)
 	prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	prompt.add_theme_font_size_override("font_size", 12)
 	prompt.add_theme_color_override("font_color", Color("b9b7a8"))
 	layer.add_child(prompt)
 	_stack.add_child(layer)
 	var tw := create_tween()
-	tw.tween_property(wipe, "position:x", wipe.size.x, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(layer, "offset:x", wipe.size.x, 0.42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
 	tw.finished.connect(func():
 		if is_instance_valid(layer):
 			layer.queue_free()
@@ -85,14 +93,21 @@ func _play_lean_in(inst: Node, entering: bool) -> void:
 	Sfx.play("whoosh", -12.0 if entering else -16.0)
 	var layer := CanvasLayer.new()
 	layer.layer = 90
+	var area: Vector2 = _stack.get_viewport().get_visible_rect().size
 	var shade := ColorRect.new()
-	shade.color = Color(0.02, 0.025, 0.045, 1.0)
-	shade.size = _stack.get_viewport().get_visible_rect().size
+	shade.color = Color("14161f")
+	shade.size = area
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# The view opens on the student's face; coming back, it opens on the room.
+	var iris := ShaderMaterial.new()
+	iris.shader = preload("res://shaders/iris.gdshader")
+	iris.set_shader_parameter("area", area)
+	iris.set_shader_parameter("centre", Vector2(area.x * 0.5, area.y * (0.24 if entering else 0.5)))
+	shade.material = iris
 	layer.add_child(shade)
 	_stack.add_child(layer)
 	var tw := create_tween()
-	tw.tween_property(shade, "color:a", 0.0, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_method(func(v: float): iris.set_shader_parameter("open", v), 0.0, 1.0, 0.42).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 	tw.finished.connect(func():
 		if is_instance_valid(layer):
 			layer.queue_free())

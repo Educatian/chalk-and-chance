@@ -25,8 +25,9 @@ func _ready() -> void:
 	_caption.add_theme_constant_override("outline_size", 6)
 	_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_caption)
-	_caption.position = Vector2(0, 8)
-	_caption.size = Vector2(size.x, 24)
+	_caption.position = Vector2(262, 146)   # beside the ring, below the meters
+	_caption.size = Vector2(180, 24)
+	_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 
 func show_state(m: int, f: float, caption: String) -> void:
 	if m != mode and m == READY:
@@ -77,6 +78,13 @@ func _draw() -> void:
 		return
 	if mode == HIDDEN:
 		return
-	draw_arc(c, r, 0.0, TAU, 64, COL_TRACK, w + 4.0)
-	if frac > 0.0:
-		draw_arc(c, r, -PI / 2.0, -PI / 2.0 + TAU * frac, 64, _col(), w)
+	# Chalk ticks around the student, one lit after another, like a classroom clock.
+	const N := 40
+	var lit := frac * N
+	for i in range(N):
+		var a := -PI / 2.0 + TAU * (i + 0.5) / N
+		var d := Vector2.from_angle(a)
+		var on := clampf(lit - i, 0.0, 1.0)
+		draw_line(c + d * (r - 9.0), c + d * (r + 7.0), COL_TRACK, 11.0)
+		if on > 0.0:
+			draw_line(c + d * (r - 7.0), c + d * (r + 5.0), Color(_col(), on), 7.0)

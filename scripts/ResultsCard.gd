@@ -16,9 +16,9 @@ const ICONS := {
 	"wrong": "res://assets/v2/ui/icon_notyet.png",
 	"neutral": "res://assets/v2/ui/icon_neutral.png",
 }
-const INK := Color("f2eedd")
-const MUTED := Color("aab6c8")
-const NEXT := Color("9fe3b0")
+const INK := Color("2b2136")
+const MUTED := Color("6e5a55")
+const NEXT := Color("1f6157")
 
 ## data: title, rank, verdict, parts [{label, frac, value, cause}] (3), rewards {badge, caption,
 ## none, level_up, level_after, items}, moments [{kind, text}], next, buttons [{label, cb, primary}].
@@ -30,13 +30,14 @@ static func build(parent: Node, data: Dictionary) -> Control:
 	var rank := str(data.get("rank", "-"))
 	var celebrate := rank in ["S", "A", "B"]
 	var r := RECT
-	if not celebrate:
+	var shift := float(data.get("shift", 0.0))   # leave room for the student beside the card
+	if not celebrate and shift == 0.0:
 		var dim := ColorRect.new()
 		dim.color = Color(0.02, 0.03, 0.07, 0.62)
 		dim.size = UiText.DESIGN
 		dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		root.add_child(dim)
-	var panel := UiKit.panel("board")
+	var panel := UiKit.panel("paper")
 	panel.position = r.position
 	panel.size = r.size
 	root.add_child(panel)
@@ -54,14 +55,17 @@ static func build(parent: Node, data: Dictionary) -> Control:
 	disc.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	# Smooth face: in the pixel face D reads as 0 at this size.
 	disc.add_theme_font_size_override("font_size", 40)
-	var rc := grade_color(rank)
+	var rc := stamp_color(rank)
 	disc.add_theme_color_override("font_color", rc)
 	var ring := StyleBoxFlat.new()
-	ring.bg_color = Color(0.06, 0.07, 0.13)
+	# A rubber stamp on the report card: double ring, slightly turned.
+	ring.bg_color = Color(rc, 0.10)
 	ring.border_color = rc
-	ring.set_border_width_all(3)
+	ring.set_border_width_all(4)
 	ring.set_corner_radius_all(32)
 	disc.add_theme_stylebox_override("normal", ring)
+	disc.pivot_offset = Vector2(32, 32)
+	disc.rotation = -0.10
 	root.add_child(disc)
 	_label(root, str(data.get("title", "")), Vector2(x0 + 80, y), Vector2(500, 18), UiText.fs(12), MUTED)
 	var brand := TextureRect.new()   # the brand mark, small, in the card's corner
@@ -70,7 +74,16 @@ static func build(parent: Node, data: Dictionary) -> Control:
 	brand.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(brand)
 	brand.position = Vector2(r.end.x - 24 - 32, y - 4)
-	_label(root, str(data.get("verdict", "")), Vector2(x0 + 80, y + 18), Vector2(530, 48), UiText.fs(18), INK, true)
+	_label(root, str(data.get("verdict", "")), Vector2(x0 + 80, y + 18), Vector2(490, 48), UiText.fs(18), INK, true)
+
+	# Ruled like a school report: one line above each section.
+	for ry in [r.position.y + 94.0, r.position.y + 176.0]:
+		var rule := ColorRect.new()
+		rule.color = Color("dccbb0")
+		rule.position = Vector2(x0, ry)
+		rule.size = Vector2(r.size.x - 48.0, 2)
+		rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		root.add_child(rule)
 
 	# Three score parts: label + value, bar, cause.
 	y = r.position.y + 104.0
@@ -83,15 +96,16 @@ static func build(parent: Node, data: Dictionary) -> Control:
 		var v := _label(root, str(p.get("value", "")), Vector2(px, y), Vector2(cw, 16), UiText.fs(14), INK)
 		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		var frac := clampf(float(p.get("frac", 0.0)), 0.0, 1.0)
-		var bg := ColorRect.new()
-		bg.position = Vector2(px, y + 22)
-		bg.size = Vector2(cw, 8)
-		bg.color = Color(0, 0, 0, 0.45)
+		var bg := Panel.new()
+		bg.add_theme_stylebox_override("panel", UiKit.trough())
+		bg.position = Vector2(px, y + 19)
+		bg.size = Vector2(cw, 14)
 		bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		root.add_child(bg)
 		var fill := ColorRect.new()
-		fill.position = bg.position
-		fill.size = Vector2(maxf(2.0, cw * frac), 8)
+		fill.name = "PartFill%d" % i
+		fill.position = bg.position + Vector2(3, 3)
+		fill.size = Vector2(maxf(2.0, (cw - 6.0) * frac), 8)
 		fill.color = Color("5fbf6a") if frac >= 0.66 else (Color("e0b54a") if frac >= 0.4 else Color("ec8a6e"))
 		fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		root.add_child(fill)
@@ -158,7 +172,7 @@ static func build(parent: Node, data: Dictionary) -> Control:
 		b.text = str(bd.get("label", "OK"))
 		var primary := bool(bd.get("primary", false))
 		if primary:
-			UiKit.style_button(b, UiText.fs(14))
+			UiKit.style_primary(b, UiText.fs(14))
 			focus = b
 		else:
 			UiKit.style_board_button(b, UiText.fs(14))
@@ -173,15 +187,63 @@ static func build(parent: Node, data: Dictionary) -> Control:
 	for i in range(first_card_child, root.get_child_count()):
 		var c := root.get_child(i)
 		if c is Control:
-			(c as Control).position.y += dy
-	if celebrate:   # the burst frames the card at its final size, behind it
+			(c as Control).position += Vector2(shift, dy)
+	root.set_meta("card_rect", Rect2(r.position.x + shift, r.position.y + dy, r.size.x, card_h))
+	root.set_meta("rank", rank)
+	root.set_meta("focus", focus)
+	root.set_meta("on_reveal", data.get("on_reveal", Callable()))
+	var hold := float(data.get("hold", 0.0))
+	if hold <= 0.0:
+		reveal(root)
+	else:
+		root.visible = false
+		root.create_tween().tween_callback(func(): reveal(root)).set_delay(hold)
+	return root
+
+## Bring the card in: it lands on the desk, then the grade is stamped. Safe to call twice.
+static func reveal(root: Control) -> void:
+	if not is_instance_valid(root) or root.has_meta("shown"):
+		return
+	root.set_meta("shown", true)
+	root.visible = true
+	var cb: Callable = root.get_meta("on_reveal")
+	if cb.is_valid():
+		cb.call()
+	var rank := str(root.get_meta("rank"))
+	if rank in ["S", "A", "B"]:   # the burst frames the card at its final size, behind it
 		var n0 := root.get_child_count()
-		CompletionFx.add_completion_burst(root, Rect2(r.position.x, r.position.y + dy, r.size.x, card_h), true, rank, false)
+		CompletionFx.add_completion_burst(root, root.get_meta("card_rect"), true, rank, false)
 		for i in range(n0, root.get_child_count()):
 			root.move_child(root.get_child(root.get_child_count() - 1), 0)
-	if focus != null:
-		focus.grab_focus.call_deferred()
-	return root
+	var focus = root.get_meta("focus")
+	if focus != null and is_instance_valid(focus):
+		(focus as Button).grab_focus.call_deferred()
+	if not Juice.motion_ok():
+		return
+	var home := root.position.y
+	root.position.y = home + 460.0
+	var tw := root.create_tween()
+	tw.tween_property(root, "position:y", home, 0.38).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var disc := root.get_node_or_null("Grade") as Control
+	if disc != null:
+		disc.scale = Vector2(2.6, 2.6)
+		disc.modulate.a = 0.0
+		tw.tween_interval(0.12)
+		tw.tween_callback(func(): Sfx.play("stamp"))
+		tw.tween_property(disc, "modulate:a", 1.0, 0.05)
+		tw.parallel().tween_property(disc, "scale", Vector2.ONE, 0.13).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	for i in 3:
+		var fill := root.get_node_or_null("PartFill%d" % i) as Control
+		if fill != null:
+			var w := fill.size.x
+			fill.size.x = 2.0
+			var ft := fill.create_tween()
+			ft.tween_interval(0.45 + 0.12 * i)
+			ft.tween_property(fill, "size:x", w, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+## Ink version of the grade colour, dark enough to read on paper.
+static func stamp_color(rank: String) -> Color:
+	return grade_color(rank).darkened(0.38)
 
 static func grade_color(rank: String) -> Color:
 	match rank:
