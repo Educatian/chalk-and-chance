@@ -110,6 +110,15 @@ func _build_library() -> void:
 		_noise(0.30, 0.05, 0.27, 6000.0, true),
 	])
 	_streams["bump"] = _render([_sweep(150.0, 85.0, 0.08, 0.38, "sine"), _noise(0.045, 0.10, 0.0, 900.0)])
+	# The one big cue: a student's idea opens up. A held breath, then a rising warm chord.
+	# Baked: too long to synthesise at boot on a phone.
+	for baked in ["open_mind", "chalk_a", "chalk_b", "wipe", "cards", "tock", "chair", "rumble", "bell", "clearing",
+			"knock", "knock_soft", "dull", "snip", "lift", "toss"]:   # tools/bake_sfx.py
+		_streams[baked] = load("res://assets/audio/sfx/%s.wav" % baked)
+	_streams["stamp"] = _render([_noise(0.07, 0.30, 0.0, 700.0, true), _tone(C4 * 0.5, 0.12, 0.30, "sine")])
+	_streams["step_a"] = _render([_noise(0.05, 0.16, 0.0, 700.0), _sweep(120.0, 80.0, 0.045, 0.16, "sine")])
+	_streams["step_b"] = _render([_noise(0.05, 0.14, 0.0, 950.0), _sweep(138.0, 92.0, 0.045, 0.14, "sine")])
+	_streams["look"] = _render([_tone(G5, 0.05, 0.10, "triangle"), _tone(C6, 0.07, 0.09, "triangle", 0.05)])
 	_streams["whoosh"] = _render([_noise(0.28, 0.16, 0.0, 5000.0, true)])
 	_streams["levelup"] = _render([
 		_tone(G4, 0.08, 0.2, "square"), _tone(C5, 0.08, 0.2, "square", 0.08),

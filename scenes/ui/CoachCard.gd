@@ -7,6 +7,8 @@ const UiText = preload("res://scripts/UiText.gd")
 ##   CoachCard.open(parent, moves, scenario_id, on_rehearse, on_continue)
 
 const CoachFeedback = preload("res://scripts/CoachFeedback.gd")
+const UiKit = preload("res://scripts/UiKit.gd")
+const Crisp = preload("res://scripts/Crisp.gd")
 const HubUi = preload("res://scenes/ui/HubUi.gd")
 const PIXEL_FONT := "res://ui/fonts/Galmuri11-Bold.ttf"
 const VP := Vector2(960, 540)
@@ -32,8 +34,8 @@ static func show_focus_banner(parent: Node, scenario_id: String) -> void:
 	parent.add_child(layer)
 	var box := Panel.new()
 	box.size = Vector2(520, 40)
-	box.position = Vector2((VP.x - 520) * 0.5, -48)
-	box.add_theme_stylebox_override("panel", HubUi.plate_style(Color(0.06, 0.12, 0.14, 0.95), Color(0.30, 0.92, 0.86, 0.9)))
+	box.position = Vector2((parent.get_viewport().get_visible_rect().size.x - 520) * 0.5, -48)
+	box.add_theme_stylebox_override("panel", UiKit.board())
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(box)
 	var l := Label.new()
@@ -62,18 +64,18 @@ func _build(moves: Array, scenario_id: String, on_rehearse: Callable, on_continu
 
 	_root = Control.new()
 	_root.size = VP
+	_root.position.x = maxf(0.0, (get_viewport().get_visible_rect().size.x - VP.x) * 0.5)   # centred on a wide phone
 	add_child(_root)
 	var dim := ColorRect.new()
-	dim.color = Color(0.02, 0.03, 0.07, 0.88)
-	dim.size = VP
+	dim.color = Color(0.09, 0.06, 0.12, 0.66)
+	dim.position = Vector2(-700, -500)   # past the page edge: a wide phone shows more than 960
+	dim.size = Vector2(2400, 1600)
 	_root.add_child(dim)
 
 	var panel := Panel.new()
 	panel.position = Vector2(36, 26)
 	panel.size = Vector2(888, 488)
-	var sb := HubUi.plate_style(Color(0.06, 0.07, 0.13, 0.98), Color(0.98, 0.82, 0.30, 0.9))
-	sb.set_border_width_all(2)
-	panel.add_theme_stylebox_override("panel", sb)
+	panel.add_theme_stylebox_override("panel", UiKit.paper())
 	_root.add_child(panel)
 
 	var ratio := 0.0
@@ -86,22 +88,12 @@ func _build(moves: Array, scenario_id: String, on_rehearse: Callable, on_continu
 	var mood := "proud" if ratio >= 0.6 else ("warm" if ratio >= 0.35 else "thinking")
 	var portrait := TextureRect.new()
 	portrait.texture = _tex("res://assets/portraits/coach_vee_%s.png" % mood, "res://assets/portraits/coach_vee_neutral.png")
-	portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	Crisp.on(portrait)
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	portrait.position = Vector2(56, 48)
-	portrait.size = Vector2(150, 150)
+	portrait.position = Vector2(44, 34)
+	portrait.size = Vector2(176, 187)
 	_root.add_child(portrait)
-	var frame := Panel.new()
-	frame.position = portrait.position - Vector2(3, 3)
-	frame.size = portrait.size + Vector2(6, 6)
-	var fsb := StyleBoxFlat.new()
-	fsb.draw_center = false
-	fsb.border_color = Color(0.98, 0.82, 0.30)
-	fsb.set_border_width_all(2)
-	fsb.set_corner_radius_all(4)
-	frame.add_theme_stylebox_override("panel", fsb)
-	_root.add_child(frame)
 
 	var title := _label("COACHING", Vector2(230, 50), Vector2(400, 24), 16, Color(0.98, 0.95, 0.86))
 	title.add_theme_font_override("font", load(PIXEL_FONT))
@@ -160,12 +152,12 @@ func _build(moves: Array, scenario_id: String, on_rehearse: Callable, on_continu
 
 	# The card is as tall as what it has to say: focus and buttons follow the content
 	# (never above the portrait), then the whole card is centred on screen.
-	y = maxf(y, 214.0)
+	y = maxf(y, 220.0)
 	var focus: Dictionary = fb.get("focus", {})
 	var focus_box := Panel.new()
 	focus_box.position = Vector2(56, y + 6)
 	focus_box.size = Vector2(848, 40)
-	focus_box.add_theme_stylebox_override("panel", HubUi.plate_style(Color(0.10, 0.16, 0.20, 0.95), Color(0.30, 0.92, 0.86, 0.8)))
+	focus_box.add_theme_stylebox_override("panel", UiKit.speech())
 	_root.add_child(focus_box)
 	var ftext := tr("NEXT ROUND FOCUS:  ") + tr(str(focus.get("text", "")) if not focus.is_empty() else "Do what worked again, on purpose.")
 	var fl := _label(ftext, Vector2(70, y + 16), Vector2(820, 22), 14, Color(0.70, 1.0, 0.94))
@@ -176,13 +168,9 @@ func _build(moves: Array, scenario_id: String, on_rehearse: Callable, on_continu
 	var rehearse := Button.new()
 	rehearse.text = "Try again with this focus"
 	rehearse.position = Vector2(56, y + 58)
-	rehearse.size = Vector2(420, 40)
+	rehearse.size = Vector2(420, HubUi.TAP)
 	rehearse.add_theme_font_size_override("font_size", UiText.fs(14))
 	HubUi.apply_button_style(rehearse, true)
-	var fill := HubUi.button_style(Color(0.13, 0.42, 0.40, 1.0), Color(0.40, 0.98, 0.90))
-	rehearse.add_theme_stylebox_override("normal", fill)
-	rehearse.add_theme_stylebox_override("hover", HubUi.button_style(Color(0.17, 0.52, 0.49, 1.0), Color(0.6, 1.0, 0.95)))
-	rehearse.add_theme_stylebox_override("focus", HubUi.button_style(Color(0.17, 0.52, 0.49, 1.0), Color(1.0, 0.92, 0.5)))
 	rehearse.pressed.connect(func():
 		if not focus.is_empty():
 			GameState.coach_focus[scenario_id] = focus
@@ -194,7 +182,7 @@ func _build(moves: Array, scenario_id: String, on_rehearse: Callable, on_continu
 	var cont := Button.new()
 	cont.text = "Continue"
 	cont.position = Vector2(488, y + 58)
-	cont.size = Vector2(416, 40)
+	cont.size = Vector2(416, HubUi.TAP)
 	cont.add_theme_font_size_override("font_size", UiText.fs(14))
 	HubUi.apply_button_style(cont, false)
 	cont.pressed.connect(func():
@@ -202,8 +190,11 @@ func _build(moves: Array, scenario_id: String, on_rehearse: Callable, on_continu
 		queue_free()
 		on_continue.call())
 	_root.add_child(cont)
-	panel.size.y = y + 58 + 40 + 18 - panel.position.y
+	panel.size.y = y + 58 + HubUi.TAP + 18 - panel.position.y
 	var dy := floorf((VP.y - panel.size.y) * 0.5) - panel.position.y
+	if panel.size.y > VP.y - 12.0:      # every section at once: ease the whole card down to fit
+		_root.pivot_offset = VP * 0.5
+		_root.scale = Vector2.ONE * ((VP.y - 12.0) / panel.size.y)
 	for c in _root.get_children():
 		if c != dim:
 			c.position.y += dy
@@ -247,7 +238,7 @@ func _section(pos: Vector2, kicker: String, head: String, body: String, starter:
 		var q := Panel.new()
 		q.position = Vector2(12, 82)
 		q.size = Vector2(640, 26)
-		q.add_theme_stylebox_override("panel", HubUi.plate_style(Color(0.14, 0.13, 0.08, 0.9), Color(accent, 0.5)))
+		q.add_theme_stylebox_override("panel", HubUi.plate_style(Color("fbe9b6"), Color("d3a54a")))
 		box.add_child(q)
 		var ql := _label(tr("Try saying:  ") + tr(starter), Vector2(22, 86), Vector2(620, 20), 13, Color(1.0, 0.92, 0.70))
 		box.add_child(ql)
@@ -265,7 +256,7 @@ func _para(text: String, pos: Vector2, width: float, fs: int, color: Color) -> R
 	rt.size = Vector2(width, 20)
 	rt.custom_minimum_size = Vector2(width, 0)
 	rt.add_theme_font_size_override("normal_font_size", UiText.fs(fs))
-	rt.add_theme_color_override("default_color", color)
+	rt.add_theme_color_override("default_color", HubUi.ink_for(color))
 	rt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return rt
 
@@ -276,7 +267,7 @@ func _label(text: String, pos: Vector2, size: Vector2, fs: int, color: Color) ->
 	l.size = size
 	l.clip_text = true
 	l.add_theme_font_size_override("font_size", UiText.fs(fs))
-	l.add_theme_color_override("font_color", color)
+	l.add_theme_color_override("font_color", HubUi.ink_for(color))
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
 

@@ -3,24 +3,41 @@ extends RefCounted
 ## the code-generated textures in assets/v2/ui, plus the pixel display face. Each texture
 ## is already drawn at 2 px per texel, so borders sit on the same grid as the world art.
 
-const BOARD := "res://assets/v2/ui/frame_board.png"
-const PAPER := "res://assets/v2/ui/frame_paper.png"
-const BTN := "res://assets/v2/ui/button_%s.png"
+const BOARD := "res://assets/v3/ui/frame_board.png"
+const PAPER := "res://assets/v3/ui/frame_paper.png"
+const BTN := "res://assets/v3/ui/button_%s.png"
 const PIXEL_FONT := "res://ui/fonts/Galmuri11-Bold.ttf"
 
 static var _cache := {}
 
 ## Chalkboard frame: HUD bands, dialogue, encounter panels, interrupt cards.
 static func board(pad: int = 12) -> StyleBoxTexture:
-	return _box(BOARD, 10, pad)
+	return _box(BOARD, 14, pad)
 
 ## Paper card: briefings, results, documents, settings.
 static func paper(pad: int = 14) -> StyleBoxTexture:
-	return _box(PAPER, 8, pad)
+	return _box(PAPER, 10, pad)
 
 ## Button face for a state: normal, hover, pressed, disabled, focus (focus is a ring).
 static func button(state: String, pad: int = 6) -> StyleBoxTexture:
-	return _box(BTN % state, 8, pad)
+	return _box(BTN % state, 9, pad)
+
+## Slim HUD plate: dark slate without the wooden frame, for small readouts over the world.
+static func plate(pad: int = 8) -> StyleBoxTexture:
+	return _box("res://assets/v3/ui/frame_plate.png", 8, pad)
+
+## Speech frame: what a person says, on cream paper.
+static func speech(pad: int = 14) -> StyleBoxTexture:
+	return _box("res://assets/v3/ui/frame_dialogue.png", 12, pad)
+
+static func trough() -> StyleBoxTexture:
+	return _box("res://assets/v3/ui/trough.png", 5, 0)
+
+## The one button a screen wants you to press next.
+static func style_primary(b: Button, font_size: int = 14, pad: int = 6) -> void:
+	style_button(b, font_size, pad)
+	for st in ["normal", "hover", "pressed", "disabled"]:
+		b.add_theme_stylebox_override(st, _box("res://assets/v3/ui/button_primary_%s.png" % st, 9, pad))
 
 static func _box(path: String, margin: int, pad: int) -> StyleBoxTexture:
 	var key := "%s|%d|%d" % [path, margin, pad]
@@ -59,19 +76,25 @@ static func style_button(b: Button, font_size: int = 14, pad: int = 6) -> void:
 ## Panel with a kit frame.
 static func panel(kind: String = "board") -> Panel:
 	var p := Panel.new()
-	p.add_theme_stylebox_override("panel", board() if kind == "board" else paper())
+	var sb: StyleBox = board()
+	match kind:
+		"paper": sb = paper()
+		"plate": sb = plate()
+		"speech": sb = speech()
+	p.add_theme_stylebox_override("panel", sb)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return p
 
 ## Dark chalkboard button face (cards, lists, secondary actions with chalk-coloured text).
 static func board_button(state: String, pad: int = 8) -> StyleBoxTexture:
 	var st := state if state != "focus" else "normal"
-	return _box("res://assets/v2/ui/button_board_%s.png" % st, 8, pad)
+	return _box("res://assets/v3/ui/button_board_%s.png" % st, 9, pad)
 
 static func style_board_button(b: Button, font_size: int = -1, pad: int = 8) -> void:
 	for st in ["normal", "hover", "pressed", "disabled"]:
 		b.add_theme_stylebox_override(st, board_button(st, pad))
 	b.add_theme_stylebox_override("focus", button("focus"))
+	b.add_theme_color_override("font_disabled_color", Color("8fa39c"))
 	if font_size > 0:
 		b.add_theme_font_size_override("font_size", font_size)
 
@@ -97,7 +120,7 @@ static func apply_to_theme() -> void:
 	theme.set_color(&"font_hover_color", &"Button", Color("ffffff"))
 	theme.set_color(&"font_pressed_color", &"Button", Color("b9b7a8"))
 	theme.set_color(&"font_focus_color", &"Button", Color("f2eedd"))
-	theme.set_color(&"font_disabled_color", &"Button", Color("4a5a72"))
+	theme.set_color(&"font_disabled_color", &"Button", Color("8fa39c"))
 
 ## Teaching-move button: paper face, icon left, full label, one-line hint underneath.
 ## Authored in 480x270 space (sizes are scaled x2 by PixelUi.scale_tree afterwards).
@@ -162,6 +185,9 @@ static func add_scene_frame(layer: Control, title_rect: Rect2, panels: Array) ->
 ## Prefer the palette-remapped v2 portrait when one exists.
 static func portrait_path(path: String) -> String:
 	if path.contains("/assets/portraits/"):
+		var v3 := path.replace("/assets/portraits/", "/assets/v3/portraits/")
+		if ResourceLoader.exists(v3):
+			return v3
 		var v2 := path.replace("/assets/portraits/", "/assets/v2/portraits/")
 		if ResourceLoader.exists(v2):
 			return v2

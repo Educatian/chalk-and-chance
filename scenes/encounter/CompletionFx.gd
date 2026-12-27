@@ -18,6 +18,7 @@ static func add_completion_burst(parent: Node, rect: Rect2, won: bool = true, ra
 	top.name = "TopBar"
 	root.add_child(top)
 	var bottom := _bar(rect.position + Vector2(8, rect.size.y - 14), Vector2(rect.size.x - 16, 3), palette[1])
+	bottom.visible = false            # the paper sheet needs one rule, at the top
 	root.add_child(bottom)
 
 	var stamp: Label = null
@@ -27,16 +28,16 @@ static func add_completion_burst(parent: Node, rect: Rect2, won: bool = true, ra
 		stamp.text = rank
 		stamp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		stamp.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		var d := minf(rect.size.y * 0.42, 84.0)
+		var d := minf(rect.size.y * 0.35, 84.0)
 		stamp.size = Vector2(d, d)
 		stamp.position = rect.position + Vector2(rect.size.x - d - 18.0, 20.0)
 		# Smooth face: the pixel face's D reads as 0 at stamp size.
 		stamp.add_theme_font_size_override("font_size", int(d * 0.5))
 		stamp.add_theme_color_override("font_color", _rank_color(rank))
-		stamp.add_theme_color_override("font_outline_color", Color(0.05, 0.06, 0.1))
-		stamp.add_theme_constant_override("outline_size", 6)
+		stamp.add_theme_color_override("font_outline_color", Color("fdf8ea"))
+		stamp.add_theme_constant_override("outline_size", 4)
 		var ring := StyleBoxFlat.new()
-		ring.bg_color = Color(0.06, 0.07, 0.13, 0.92)
+		ring.bg_color = Color(0, 0, 0, 0)
 		ring.border_color = _rank_color(rank)
 		ring.set_border_width_all(3)
 		ring.set_corner_radius_all(int(d))
@@ -171,16 +172,7 @@ static func _bar(pos: Vector2, size: Vector2, color: Color) -> ColorRect:
 	return bar
 
 static func _rank_color(rank: String) -> Color:
-	match rank:
-		"S":
-			return Color(1.0, 0.84, 0.30)
-		"A":
-			return Color(0.40, 0.95, 0.72)
-		"B":
-			return Color(0.50, 0.78, 1.0)
-		"C":
-			return Color(0.82, 0.70, 1.0)
-	return Color(0.95, 0.55, 0.45)
+	return load("res://scripts/ResultsCard.gd").stamp_color(rank)
 
 static func _win_palette() -> Array:
 	return [

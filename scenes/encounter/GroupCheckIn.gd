@@ -35,6 +35,9 @@ var _coach: Label
 var _member_box: HBoxContainer
 var _reaction_cue: Control
 var _buttons: Array = []
+var _piece: Control = null         # the talking piece (hands on), or null
+var _knew := false
+var _felt := [0.0, 0.0]            # the two bars before this move, so the table can answer it
 var _move_history: Array = []
 
 func setup(data: Dictionary) -> void:
@@ -86,6 +89,7 @@ func _build_ui() -> void:
 	_dialogue = refs["dialogue"]
 	_coach = refs["coach"]
 	_buttons = refs["buttons"]
+	_piece = refs["piece"]
 	UiText.keep_centered(_layer)
 	if not _buttons.is_empty():
 		(_buttons[0] as Button).grab_focus.call_deferred()
@@ -101,6 +105,10 @@ func _on_move(tag: String) -> void:
 	if tag == "move_on":
 		_leave()
 		return
+	_felt = [understanding, participation]
+	_knew = revealed
+	if _piece != null and tag != "redistribute":
+		_piece.recall()
 	_busy = true
 	_pending_move_tag = tag
 	if LLMClient.use_stub:
@@ -157,8 +165,20 @@ func _on_reply(result: int, code: int, _h: PackedStringArray, body: PackedByteAr
 		Competency.observe_group(tag, bool(j.get("targets", false)))
 	if bool(j.get("targets", false)) and tag in Tuning.GROUP_VOICE_TAGS:
 		_note_pod_voiced()
+	_land(tag)
 	_refresh()
 	_check_win()
+
+## The table answers with what the screen just gained: a bar that rose, or a table you can now read,
+## lands; no change is only a tap.
+func _land(tag: String) -> void:
+	var row = _member_box.get_meta("row", null)
+	if row == null or not is_instance_valid(row):
+		return
+	var rose: bool = understanding > _felt[0] or participation > _felt[1] or revealed != _knew
+	row.hit("right" if rose else "neutral")
+	for i in members.size():
+		row.react(i, "thinking" if rose or tag in ["observe", "probe"] else "neutral")
 
 func _apply(j: Dictionary) -> void:
 	understanding = clampf(understanding + float(j.get("understanding_delta", 0.0)), 0.0, 1.0)
@@ -184,6 +204,7 @@ func _local_fallback(tag: String) -> void:
 	Competency.observe_group(tag, productive)
 	if productive and tag in Tuning.GROUP_VOICE_TAGS:
 		_note_pod_voiced()
+	_land(tag)
 	_refresh()
 	_check_win()
 
@@ -239,6 +260,9 @@ func _show_complete_panel(run_record: Dictionary, reward: Dictionary) -> void:
 		_dialogue.visible = false
 	if _coach != null:
 		_coach.visible = false
+	if _piece != null:
+		_piece.queue_free()
+		_piece = null
 	GroupDebriefPanel.show(_layer, run_record, reward, {
 		"score": _group_score(),
 		"target_badge": target_badge,
@@ -263,7 +287,7 @@ func _refresh() -> void:
 	if _status_lbl != null:
 		_status_lbl.text = ("Status: %s  (%s)  |  Next: Press or Redistribute" % [collective_status, shared_concept]) if revealed else "Status: can't tell yet  |  Next: Observe or Probe"
 	if _layer != null:
-		_reaction_cue = ReactionCue.show_group_cue(_layer, _reaction_cue, Vector2(536, 212), understanding, participation, revealed)
+		_reaction_cue = ReactionCue.show_group_cue(_layer, _reaction_cue, GroupCheckInUi.CUE_POS, understanding, participation, revealed)
 
 func _set_dialogue(t: String) -> void:
 	if _dialogue != null:
@@ -292,6 +316,10 @@ func _persona_id_for_speaker(speaker: String) -> String:
 func _unhandled_input(e: InputEvent) -> void:
 	if e.is_action_pressed("ui_cancel"):
 		_leave()
+		return
+	if _piece != null and not (_busy or _done) and InputFeel.hotkey_index(e) == 8:
+		_piece.pick_up()
+		get_viewport().set_input_as_handled()
 		return
 	if not (_busy or _done) and InputFeel.press_hotkey(_buttons, e):
 		get_viewport().set_input_as_handled()

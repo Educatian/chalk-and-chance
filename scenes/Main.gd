@@ -8,9 +8,11 @@ var _rotate_layer: CanvasLayer = null
 var _probe_cb = null        # debug web only: JS -> Godot "press this button"
 var _probe_press := ""
 var _probe_t := 0.0
+var _probe_buttons: Array = []
 
 func _ready() -> void:
 	GameState.load_game()
+	load("res://scenes/ui/BadgeMoment.gd").take_news()   # what the save already holds is not news
 	GameState.apply_language()
 	UiText.apply_text_scale()
 	# Stretch aspect "expand" can show margins around fixed 960x540 screens; keep them dark.
@@ -88,6 +90,14 @@ func _dev_room_hook() -> bool:
 	var dev_kr := str(JavaScriptBridge.eval(q + ".get('dev_korean') || ''", true))
 	if dev_kr in ["0", "1"]:
 		GameState.settings["korean_classroom"] = dev_kr == "1"
+	for bid in str(JavaScriptBridge.eval(q + ".get('dev_badges') || ''", true)).split(",", false):   # open later doors
+		if not GameState.has_badge(bid):
+			GameState.badges.append(bid)
+	if str(JavaScriptBridge.eval(q + ".get('dev_items') || ''", true)) == "1":   # a full bag, to check the layout with
+		GameState.upgrade_points = 2
+		for it in ["breathing_reset", "quiet_signal", "noticing_lens", "wait_meter_pin"]:
+			GameState.inventory[it] = 2
+			GameState.equip_item(it)
 	var retry := str(JavaScriptBridge.eval(q + ".get('dev_retry') || ''", true)).strip_edges()
 	if retry != "":
 		Game.retry_focus = {"scenario_id": room, "metric": retry}
@@ -181,15 +191,28 @@ func _probe_tick() -> void:
 		return
 	_probe_t = 0.4
 	var texts: Array = []
+	_probe_buttons = []
 	_collect_text(get_tree().root, texts)
 	var cur = SceneRouter._current
 	var st := {"scene": str(cur.scene_file_path) if cur != null else "", "rotate": _rotate_layer.visible,
-		"text": "\n".join(texts).left(60000)}
+		"text": "\n".join(texts).left(60000), "buttons": _probe_buttons}
 	var fo := get_viewport().gui_get_focus_owner()
 	st["focus"] = str(fo.get_path()) if fo != null else ""
 	if cur != null and "input_locked" in cur:
 		st["room"] = {"locked": cur.input_locked, "over": cur._lesson_over, "objectives_open": cur._objectives_open,
-			"overlay": cur._overlay != null and is_instance_valid(cur._overlay)}
+			"overlay": cur._overlay != null and is_instance_valid(cur._overlay), "left": cur._period_left, "npcs": []}
+		var on_page: Transform2D = get_viewport().get_screen_transform() * cur.get_global_transform_with_canvas()
+		for tile in cur._npcs:
+			var at: Vector2 = on_page * ((Vector2(tile) + Vector2(0.5, 0.5)) * float(cur.TILE))
+			st["room"]["npcs"].append([str(cur._npcs[tile].get("persona_id", "")), at.x, at.y, snappedf(float(cur._npcs[tile].get("offtask", 0.0)), 0.1)])
+	if cur != null:      # what a player reads off the class, for the scripted full playthroughs
+		var fits := func(pj): return ["elicit", "extend", "revoice", "praise", "redirect", "wait"].filter(func(m): return pj != null and pj.fits_now(m))
+		if cur.get("students") is Array and cur.get("sel") != null:
+			st["gym"] = cur.students.map(func(s): return [str(s.get("name", "")), s.get("u", 0.0), bool(s.get("resolved", false)), fits.call(s.get("pj"))])
+		if cur.get("_pj") != null:
+			st["fits"] = fits.call(cur._pj)
+			st["face"] = str(cur.get("_shown_emotion"))
+			st["ring"] = "busy" if cur._busy or cur._thinking else snappedf(float(Time.get_ticks_msec() - cur._ready_at_ms) / maxf(1.0, GameState.wait_threshold_ms()), 0.01)
 	JavaScriptBridge.eval("window.__cc_state = %s;" % JSON.stringify(st))
 
 func _shown(c: Control, t: String) -> String:
@@ -202,6 +225,11 @@ func _collect_text(n: Node, out: Array) -> void:
 		var t := str(n.text)
 		if t != "":
 			out.append(t + " || " + _shown(n, t))
+		if n is Button and not n.disabled:   # where it is on the page, so QA can tap it for real
+			var at: Vector2 = get_viewport().get_screen_transform() * n.get_global_transform_with_canvas() * (n.size * 0.5)
+			var k: Vector2 = get_viewport().get_screen_transform().get_scale() * n.get_global_transform_with_canvas().get_scale()
+			var who := t if t != "" else "@%s %s" % [n.name, n.tooltip_text.get_slice("\n", 0)]
+			_probe_buttons.append([who, _shown(n, t), at.x, at.y, n.size.x * k.x, n.size.y * k.y, str(n.get_meta("mission", ""))])
 	elif n is RichTextLabel:
 		out.append((n as RichTextLabel).get_parsed_text())
 	for ch in n.get_children():

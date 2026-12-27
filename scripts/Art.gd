@@ -7,10 +7,12 @@ extends RefCounted
 ## See ASSET_PROMPTS.md for the expected files and the Pokemon-style art spec.
 
 static func tex(path: String) -> Texture2D:
-	# The palette-matched v2 portrait wins over the pre-overhaul one wherever both exist,
+	# The clean v3 cut-out wins over the pre-overhaul one wherever both exist,
 	# so no screen can show the old painterly face by asking for the old path.
 	if path.contains("/assets/portraits/"):
-		var v2 := path.replace("/assets/portraits/", "/assets/v2/portraits/")
+		var v2 := path.replace("/assets/portraits/", "/assets/v3/portraits/")
+		if not ResourceLoader.exists(v2):
+			v2 = path.replace("/assets/portraits/", "/assets/v2/portraits/")
 		if ResourceLoader.exists(v2):
 			path = v2
 	if ResourceLoader.exists(path):
@@ -31,10 +33,11 @@ static func scenario_backdrop_path(cfg: Dictionary, scenario_id: String = "", _t
 	var base := str(FORMAT_BASE.get(str(cfg.get("format", "discussion")), "discussion_fractions"))
 	for id in [str(cfg.get("id", scenario_id)), str(cfg.get("art_from", "")), base]:
 		for suf in [suffix, ""]:
-			var p := "res://assets/v2/%s/%s%s.png" % [folder, id, suf]
-			if id != "" and ResourceLoader.exists(p):
-				return p
-	return "res://assets/v2/%s/discussion_fractions.png" % folder
+			for gen in ["v3", "v2"]:
+				var p := "res://assets/%s/%s/%s%s.png" % [gen, folder, id, suf]
+				if id != "" and ResourceLoader.exists(p):
+					return p
+	return "res://assets/v3/%s/discussion_fractions.png" % folder
 
 ## Bounding box (region-local) of the non-transparent pixels inside `region` of a texture.
 ## Used to normalize character size by the DRAWN figure, not the cell (figures fill cells

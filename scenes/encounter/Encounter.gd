@@ -14,15 +14,23 @@ const CoachFeedback = preload("res://scripts/CoachFeedback.gd")
 const CompactButtonStyle = preload("res://scenes/encounter/CompactButtonStyle.gd")
 const InputFeel = preload("res://scripts/InputFeel.gd")
 const TurnBeat = preload("res://scripts/TurnBeat.gd")
+const Hands = preload("res://scripts/Hands.gd")
+const PieceMat = preload("res://scenes/encounter/hands/PieceMat.gd")
 const UiKit = preload("res://scripts/UiKit.gd")
 const Tuning = preload("res://scripts/Tuning.gd")
+const Crisp = preload("res://scripts/Crisp.gd")
 const ThinkRing = preload("res://scripts/ThinkRing.gd")
 const ResultsCard = preload("res://scripts/ResultsCard.gd")
+const EncounterStage = preload("res://scenes/encounter/EncounterStage.gd")
+const METER_W := 84.0            # authored width of a meter bar
 ## v2 layout (480x270 authored = 1 unit per texel): portrait panel left, meters and the
 ## student's line in chalkboard panels right, verdict + coach line, move buttons below.
-const PORTRAIT_PANEL := Rect2(8, 20, 140, 140)
-const METER_PANEL := Rect2(154, 20, 318, 76)
-const LINE_PANEL := Rect2(154, 100, 318, 60)
+const PORTRAIT_PANEL := Rect2(170, 0, 140, 140)   # where the student stands on the stage
+const NAME_PANEL := Rect2(6, 6, 134, 54)
+const METER_PANEL := Rect2(320, 6, 154, 64)
+const NEED_TAB := Rect2(28, 107, 232, 13)   # sits on top of the words it is about, as before
+const LINE_PANEL := Rect2(24, 121, 432, 48)
+const COACH_PANEL := Rect2(4, 170, 472, 22)
 ## UI is authored in a 480x270 space and scaled up to fill the 960x540 viewport,
 ## so a single constant drives the resolution (GAME_CONCEPT.md section 8).
 const UI_SCALE := 2.0
@@ -62,6 +70,11 @@ var win_line := "Oh... I think I get it now!"
 var target_badge := "echo"
 var win_moves: Array = ["elicit", "extend", "revoice", "wait"]  # moves that work for THIS student
 var _persona_data: Dictionary = {}
+var _pieces_btn: Button = null
+var _mat: Control = null
+var _mat_ms := 0
+var _mat_hidden: Array = []
+var _piece_kind := ""
 var _pj: RefCounted = null  # PathJudge: 2-3 defensible, context-sensitive paths
 var _last_fit: Dictionary = {}
 var _scaffold := {"level": 3, "name": "Full", "reason": ""}   # Scaffold.level_for() result
@@ -111,6 +124,8 @@ var _notice_bonus := false        # B2: a correct read boosts the next landed mo
 var _notice_prompts := 0          # B2: extra inputs this encounter (reported)
 
 # Node refs built in _ready().
+var _stage: Control               # EncounterStage: the painted set, light and reactions
+var _plates: Array = []           # HUD frames, cleared away for the win moment
 var _name_label: Label
 var _need_label: Label
 var _student_name_label: Label
@@ -144,6 +159,8 @@ var _pending_coach := ""
 var _outcome_chip: Label = null
 var _meters_live := false      # false while building: bars snap; true after: bars animate
 var _meter_delay := 0.0
+var _meter_nodes: Array = []
+var _result_card: Control = null
 
 func _ready() -> void:
 	_apply_upgrade_baselines()
@@ -164,6 +181,7 @@ func setup(data: Dictionary) -> void:
 	if _persona_data.has("paths"):
 		win_moves = _pj.all_moves()    # a custom (imported) lesson can rewrite lines/targets to its content
 	_refresh_backdrop()
+	_enter_stage()
 	Game.note_visit(persona_id)    # equity: this student was called on
 	_apply_relationship_headstart()
 	_apply_adaptive_difficulty()
@@ -307,8 +325,10 @@ func _support_level() -> int:
 func _apply_scaffold() -> void:
 	var lvl := _support_level()
 	if _scaffold_badge == null:
-		_scaffold_badge = _make_label("", Vector2(400, 6), UiText.S_MICRO, Color.WHITE)
+		_scaffold_badge = _make_label("", Vector2(14, 28), UiText.S_MICRO, Color.WHITE)
 		_scaffold_badge.clip_text = true
+		_scaffold_badge.add_theme_color_override("font_outline_color", Color("221a2c"))
+		_scaffold_badge.add_theme_constant_override("outline_size", 6)
 		_scaffold_badge.size = Vector2(76, 10)
 		_scaffold_badge.mouse_filter = Control.MOUSE_FILTER_PASS
 		PixelUi.scale_tree(_scaffold_badge, UI_SCALE)
@@ -378,41 +398,31 @@ func _build_ui() -> void:
 	_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_layer)
 
-	var bd_tex := Art.tex("res://assets/v2/ui/encounter_backdrop_modern.png")
-	if bd_tex != null:
-		var bd := TextureRect.new()
-		bd.texture = bd_tex
-		bd.position = Vector2.ZERO
-		bd.size = Vector2(480, 270)
-		bd.stretch_mode = TextureRect.STRETCH_SCALE
-		bd.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		bd.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		bd.modulate = Color(0.55, 0.57, 0.62)
-		bd.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_layer.add_child(bd)
-	var title_frame := UiKit.panel("board")
-	title_frame.position = Vector2(4, 1)
-	title_frame.size = Vector2(392, 17)
-	_layer.add_child(title_frame)
-	for r in [PORTRAIT_PANEL, METER_PANEL, LINE_PANEL]:
-		var pnl := UiKit.panel("board")
-		pnl.position = r.position
-		pnl.size = r.size
+	# HUD plates float over the set; the student and the room stay the main thing on screen.
+	for r in [[NAME_PANEL, "plate"], [METER_PANEL, "plate"], [LINE_PANEL, "speech"], [COACH_PANEL, "plate"], [NEED_TAB, "plate"]]:
+		var pnl := UiKit.panel(r[1])
+		pnl.position = r[0].position
+		pnl.size = r[0].size
 		_layer.add_child(pnl)
+		_plates.append(pnl)
+	# The full title line stays for screen text and tests; the plate shows name and need.
 	_name_label = _make_label("ENCOUNTER  -  %s (grade 5 fractions)" % display_name, Vector2(10, 4), UiText.S_TITLE, Color("f2eedd"))
-	_name_label.add_theme_font_override("font", UiKit.pixel_font())
 	_name_label.size = Vector2(380, 12)
 	_name_label.clip_text = true
-	# The most important guidance sits inside the line panel, in the focus colour.
-	_need_label = _make_label("Need: find out how they're thinking", LINE_PANEL.position + Vector2(10, 4), UiText.S_CAPTION, Color("ffd34e"))
-	_need_label.size = Vector2(298, 12)
+	_name_label.visible = false
+	_need_label = _make_label("Need: find out how they're thinking", NEED_TAB.position + Vector2(8, 1.5), UiText.S_CAPTION, Color("ffd34e"))
+	_need_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_need_label.add_theme_constant_override("line_spacing", -2)
+	_need_label.size = Vector2(NEED_TAB.size.x - 16, 10)
 	_need_label.clip_text = true
 
 	# Meters block, top-left.
-	_bars["engagement"] = _make_meter("Engagement", 28, Color("5fbf6a"))
-	_bars["order"] = _make_meter("Order", 43, Color("6fa8e8"))
-	_bars["rapport"] = _make_meter("Rapport", 58, Color("e0a93a"))
-	_bars["composure"] = _make_meter("Composure", 73, Color("ec8a6e"))
+	_bars["engagement"] = _make_meter("Engagement", 13, Color("5fbf6a"))
+	_bars["order"] = _make_meter("Order", 27, Color("6fa8e8"))
+	_bars["rapport"] = _make_meter("Rapport", 41, Color("e0a93a"))
+	var before_n := _layer.get_child_count()
+	_bars["composure"] = _make_meter("Composure", 55, Color("ec8a6e"))
+	_meter_nodes = _layer.get_children().slice(before_n - 9)
 
 	# Student sprite, top-right (placeholder; affect portrait swaps in later).
 	_student_rect = ColorRect.new()
@@ -433,7 +443,7 @@ func _build_ui() -> void:
 	_student_tex.visible = false
 	_layer.add_child(_student_tex)
 
-	_student_name_label = _make_label(display_name, PORTRAIT_PANEL.position + Vector2(8, 124), UiText.S_TITLE, Color("f2eedd"))
+	_student_name_label = _make_label(display_name, NAME_PANEL.position + Vector2(8, 5), UiText.S_TITLE, Color("f2eedd"))
 	_student_name_label.size = Vector2(124, 12)
 	_student_name_label.add_theme_font_override("font", UiKit.pixel_font())
 	_student_name_label.add_theme_color_override("font_outline_color", Color("14131c"))
@@ -441,15 +451,16 @@ func _build_ui() -> void:
 
 	# Persistent relationship (warm demander). Carries across periods, unlike the class meters.
 	# Drawn as ColorRects (like the gym bars) so the height is exactly controlled.
-	_bond_label = _make_label("Bond", Vector2(392, 76), UiText.S_CAPTION, Color("d46a9a"))
-	var bondbg := ColorRect.new()
-	bondbg.position = Vector2(392, 86)
-	bondbg.size = Vector2(70, 6)
-	bondbg.color = Color(0, 0, 0, 0.5)
+	_bond_label = _make_label("Bond", Vector2(14, 42), UiText.S_CAPTION, Color("d46a9a"))
+	var bondbg := Panel.new()
+	bondbg.add_theme_stylebox_override("panel", UiKit.trough())
+	bondbg.position = Vector2(65, 45)
+	bondbg.size = Vector2(72, 8)
+	_plates.append(bondbg)
 	bondbg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_layer.add_child(bondbg)
 	_bond_fill = ColorRect.new()
-	_bond_fill.position = Vector2(392, 86)
+	_bond_fill.position = Vector2(66, 46)
 	_bond_fill.size = Vector2(0, 6)
 	_bond_fill.color = Color(0.95, 0.55, 0.70)
 	_bond_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -457,7 +468,7 @@ func _build_ui() -> void:
 
 	# Overhead emote bubble reflecting the student's reaction.
 	_emote = TextureRect.new()
-	_emote.position = PORTRAIT_PANEL.position + Vector2(114, 4)
+	_emote.position = Vector2(294, 12)
 	_emote.size = Vector2(22, 22)
 	_emote.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_emote.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -470,25 +481,25 @@ func _build_ui() -> void:
 	_build_dialogue_box()
 
 	# Result chip + coach tip box.
-	_outcome_chip = Juice.make_outcome_chip(_layer, Vector2(10, 164), Vector2(56, 10), UiText.S_TINY)
-	_outcome_chip.add_theme_font_override("font", UiKit.pixel_font())
-	_outcome_chip.size = Vector2(56, 10)
-	_result = _make_label("", Vector2(10, 164), UiText.S_CAPTION, Color("ffd34e"))
-	_result.size = Vector2(448, 10)
+	_outcome_chip = Juice.make_outcome_chip(_layer, Vector2(35, 170.5), Vector2(58, 10), UiText.S_CAPTION)
+	_outcome_chip.clip_text = true
+	_outcome_chip.size = Vector2(58, 10)
+	_result = _make_label("", Vector2(35, 171), UiText.S_CAPTION, Color("ffd34e"))
+	_result.size = Vector2(437, 10)
 	_result.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_result.clip_text = true
 	_result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_coach = _make_label("", Vector2(10, 175), UiText.S_CAPTION, Color("a8d8b0"))
-	_coach.size = Vector2(448, 14)
+	_coach = _make_label("", Vector2(35, 180.5), UiText.S_CAPTION, Color("a8d8b0"))
+	_coach.size = Vector2(437, 10)
 	_coach.clip_text = true
 	_coach.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_outcome_chip.set_meta("shift_labels", [_result, _coach])
+	_outcome_chip.set_meta("shift_labels", [_result])
 
 	# Move buttons: two compact rows with a reserved mode column.
 	var n := MOVES.size()
 	var cols := 4
 	var bw := 92.0
-	var row_y := [190.0, 229.0]
+	var row_y := [194.0, 231.0]
 	var short_labels := {}
 	for i in range(n):
 		var b := Button.new()
@@ -514,7 +525,7 @@ func _build_ui() -> void:
 	# Free-text input (hidden until the player toggles to Type mode), sharing the move row.
 	_text_input = LineEdit.new()
 	_text_input.position = Vector2(8, 228)
-	_text_input.size = Vector2(270, 30)
+	_text_input.size = Vector2(270, 31)
 	_text_input.placeholder_text = "Type what you'd say..."
 	_text_input.add_theme_font_size_override("font_size", 8)
 	_text_input.visible = false
@@ -524,7 +535,7 @@ func _build_ui() -> void:
 	_mic_btn = Button.new()
 	_mic_btn.text = "Mic"
 	_mic_btn.position = Vector2(286, 228)
-	_mic_btn.size = Vector2(38, 30)
+	_mic_btn.size = Vector2(38, 31)
 	CompactButtonStyle.apply(_mic_btn, UiText.S_CAPTION)
 	_mic_btn.visible = false
 	_mic_btn.disabled = not VoiceInput.is_supported()
@@ -535,8 +546,9 @@ func _build_ui() -> void:
 	_send_btn = Button.new()
 	_send_btn.text = "Say"
 	_send_btn.position = Vector2(340, 228)
-	_send_btn.size = Vector2(46, 30)
-	CompactButtonStyle.apply(_send_btn, UiText.S_BODY)
+	_send_btn.size = Vector2(46, 31)
+	_send_btn.clip_text = true
+	CompactButtonStyle.apply(_send_btn, UiText.S_CAPTION)
 	_send_btn.visible = false
 	_send_btn.pressed.connect(func(): _on_type_submit())
 	_layer.add_child(_send_btn)
@@ -544,21 +556,38 @@ func _build_ui() -> void:
 	# Mode toggle uses the reserved right column instead of floating over content.
 	_type_toggle = Button.new()
 	_type_toggle.text = "Type"
-	_type_toggle.position = Vector2(392, 190)
+	_type_toggle.position = Vector2(392, 194)
 	_type_toggle.size = Vector2(80, 35)
 	UiKit.style_move_button(_type_toggle, UiText.S_CAPTION, "res://assets/v2/ui/move_type.png", "say it your way", UiText.S_TINY)
 	_type_toggle.pressed.connect(_toggle_input_mode)
 	_layer.add_child(_type_toggle)
 
+	_build_pieces_button()
 	_build_item_row()
 	PixelUi.scale_tree(_layer, UI_SCALE)
-	# B1: the think-time ring sits on the student, in final pixels (built after scaling).
+	if _pieces_btn != null:
+		_pieces_btn.size = Vector2(80, 35) * UI_SCALE
+	_send_btn.size = Vector2(46, 31) * UI_SCALE
+	# The set goes in after scaling (it is authored in final pixels), behind every plate.
+	_stage = EncounterStage.new()
+	_layer.add_child(_stage)
+	_layer.move_child(_stage, 0)
+	_stage.build(_stage_view(), _student_tex)
+	var vee := TextureRect.new()
+	vee.texture = Art.tex("res://assets/portraits/coach_vee_neutral.png")
+	vee.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	vee.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	vee.position = Vector2(12, 326)
+	vee.size = Vector2(56, 60)
+	vee.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Crisp.on(vee)
+	_layer.add_child(vee)
+	_plates.append(vee)
+	# B1: the think-time ring stands around the student, in final pixels (built after scaling).
 	_ring = ThinkRing.new()
 	_ring.name = "ThinkRing"
-	_ring.position = PORTRAIT_PANEL.position * UI_SCALE
-	_ring.size = PORTRAIT_PANEL.size * UI_SCALE
 	_ring.visible = false
-	_layer.add_child(_ring)
+	_stage.add_ring(_ring)
 	# Move hints are measured before their font resolves; pin them to their slot.
 	if _type_toggle != null:
 		_type_toggle.size = Vector2(80, 35) * UI_SCALE
@@ -572,9 +601,77 @@ func _build_ui() -> void:
 			h.size = Vector2(84, 10) * UI_SCALE
 	UiText.keep_centered(_layer)
 
+# --- hands on: pieces on the desk (optional, unscored) ------------------------------------------
+
+## The free slot under Type opens a mat of fraction pieces over the move row, in lessons whose
+## maths they fit. It says nothing about which move to make, and any number key still makes one.
+func _build_pieces_button() -> void:
+	_piece_kind = Hands.pieces_for(str(Game.current_scenario_id))
+	if _piece_kind == "":
+		return
+	_pieces_btn = Hands.unlogged(Button.new())
+	_pieces_btn.text = "Pieces"
+	_pieces_btn.position = Vector2(392, 231)
+	_pieces_btn.size = Vector2(80, 35)
+	UiKit.style_move_button(_pieces_btn, UiText.S_CAPTION, "res://assets/v3/ui/move_pieces.png", "lay it on the desk", UiText.S_TINY)
+	InputFeel.add_hotkey_badge(_pieces_btn, 8, UiText.S_TINY)
+	_pieces_btn.pressed.connect(_open_mat)
+	_layer.add_child(_pieces_btn)
+	var hint := _pieces_btn.get_node_or_null("MoveHint") as Label
+	if hint != null:
+		hint.size = Vector2(74, 10)
+
+func _open_mat() -> void:
+	if _pieces_btn == null or _resolved or (_mat != null and _mat.visible) or (_notice_panel != null and _notice_panel.visible):
+		return
+	if _mat == null:
+		_mat = PieceMat.new()
+		_mat.setup(_piece_kind)
+		_layer.add_child(_mat)
+		_mat.position = Vector2(16, 388)
+		_mat.closed.connect(_close_mat)
+		_mat.lined_up.connect(func(): _stage.lean_in())
+		_mat.handled.connect(func(x01): _stage.glance(x01))
+	_mat.visible = true
+	_mat_ms = Time.get_ticks_msec()
+	_mat_hidden = []
+	for b in _buttons + [_text_input, _send_btn, _mic_btn, _type_toggle, _pieces_btn]:
+		if b != null and (b as Control).visible:
+			(b as Control).visible = false
+			_mat_hidden.append(b)
+	Sfx.play("cards", -3.0)
+	_mat.grab_focus()
+	if Juice.motion_ok():
+		_mat.position.y = 548.0
+		_mat.create_tween().tween_property(_mat, "position:y", 388.0, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+## The mat goes; what you laid out stays on the desk between you.
+func _close_mat() -> void:
+	if _mat == null or not _mat.visible:
+		return
+	_hold_wait_clock()
+	_mat.visible = false
+	_stage.lay_out(_mat)
+	for b in _mat_hidden:
+		if is_instance_valid(b):
+			(b as Control).visible = true
+	_mat_hidden = []
+	if not _buttons.is_empty() and _buttons[0].is_visible_in_tree():
+		_buttons[0].grab_focus()
+
+## The pause after an answer is the student's time. Time with the mat out does not count towards
+## it, or against you: the wait clock stands still until the mat is put away.
+func _hold_wait_clock() -> void:
+	if _mat == null or not _mat.visible:
+		return
+	var now := Time.get_ticks_msec()
+	if not _busy and not _thinking and _ready_at_ms > 0:
+		_ready_at_ms = mini(now, _ready_at_ms + now - _mat_ms)
+	_mat_ms = now
+
 func _build_item_row() -> void:
-	var x := 234.0
-	var y := 56.0
+	var x := 340.0
+	var y := 76.0
 	for id in GameState.equipped_item_ids():
 		var item_id := str(id)
 		var b := Button.new()
@@ -686,16 +783,17 @@ func _preview_move(tag: String) -> void:
 	_set_result(str(MOVE_HELP.get(tag, "")))
 
 func _build_dialogue_box() -> void:
-	# The student's line sits in the chalkboard panel (LINE_PANEL), written in chalk.
+	# The student's line sits on the cream speech page (LINE_PANEL).
 	var box_rect := LINE_PANEL
-	var text_rect := Rect2(LINE_PANEL.position + Vector2(10, 17), LINE_PANEL.size - Vector2(20, 23))
+	var text_rect := Rect2(LINE_PANEL.position + Vector2(12, 7), LINE_PANEL.size - Vector2(24, 13))
 	var holder := Control.new()
 	holder.name = "DialogueBubble"
 	holder.position = box_rect.position
 	holder.size = box_rect.size
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_layer.add_child(holder)
-	_dialogue = _make_label("", text_rect.position, UiText.S_TITLE, Color("f2eedd"))
+	_dialogue = _make_label("", text_rect.position, UiText.S_TITLE, Color("221a2c"))
+	_dialogue.add_theme_constant_override("line_spacing", 0)
 	_dialogue.name = "DialogueText"
 	_dialogue.size = text_rect.size
 	_dialogue.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -719,19 +817,25 @@ func _make_label(txt: String, pos: Vector2, font_size: int, color: Color) -> Lab
 ## Drawn as ColorRects (like the gym/lecture bars) so the 12px height is exactly
 ## controlled; ProgressBar inflates to its theme minimum and buried the Need line.
 func _make_meter(name_txt: String, y: float, fill: Color) -> ColorRect:
-	_make_label(name_txt, Vector2(162, y - 3), UiText.S_CAPTION, Color("f2eedd"))
-	var bg := ColorRect.new()
-	bg.position = Vector2(228, y)
-	bg.size = Vector2(150, 10)
-	bg.color = Color("14131c")
+	_make_label(name_txt, Vector2(327, y - 3), UiText.S_CAPTION, Color("f2eedd"))
+	var bg := Panel.new()
+	bg.add_theme_stylebox_override("panel", UiKit.trough())
+	bg.position = Vector2(383, y - 1)
+	bg.size = Vector2(METER_W + 2, 10)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_layer.add_child(bg)
 	var fr := ColorRect.new()
-	fr.position = Vector2(228, y)
-	fr.size = Vector2(150, 10)
+	fr.position = Vector2(384, y)
+	fr.size = Vector2(METER_W, 8)
 	fr.color = fill
 	fr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_layer.add_child(fr)
+	var shine := ColorRect.new()          # a lit top edge that rides on the fill
+	shine.color = Color(1, 1, 1, 0.28)
+	shine.size = Vector2(METER_W, 2)
+	shine.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fr.clip_contents = true
+	fr.add_child(shine)
 	return fr
 
 # --- turn loop ---------------------------------------------------------------
@@ -751,6 +855,7 @@ func _process(_delta: float) -> void:
 		return
 	if _ring == null:
 		return
+	_hold_wait_clock()
 	var now := Time.get_ticks_msec()
 	if _thinking:
 		# WT-I: the student thinks; the answer arrives when the ring is full.
@@ -786,6 +891,8 @@ func _process(_delta: float) -> void:
 ## thought breaks (ring shatters, student drops it) and the question earns no wait credit.
 func _end_thinking(cut: bool) -> void:
 	_thinking = false
+	_stage.focus(false)
+	Music.duck(false)
 	var resp := _think_resp
 	_think_resp = {}
 	var held_ms := Time.get_ticks_msec() - _think_t0
@@ -817,6 +924,8 @@ func _on_reply_gate(resp: Dictionary) -> void:
 		_think_resp = resp
 		_thinking = true
 		_think_t0 = Time.get_ticks_msec()
+		_stage.focus(true)
+		Music.duck(true)
 		_update_portrait("thinking")
 		_set_dialogue(tr("%s is thinking...") % display_name)
 		return
@@ -857,6 +966,7 @@ func _on_type_submit(text: String = "") -> void:
 
 ## Shared send path for both menu moves and free text.
 func _dispatch_move(tag: String, free_text: String) -> void:
+	_close_mat()
 	_busy = true
 	_turns += 1
 	var raw_wait_ms := Time.get_ticks_msec() - _ready_at_ms
@@ -916,12 +1026,13 @@ func _maybe_prompt_notice() -> void:
 	if cat == _noticed_cat or _notice_prompts >= Tuning.NOTICE_MAX_PROMPTS:
 		return
 	_notice_prompts += 1
+	_close_mat()
 	if _notice_panel == null:
 		_build_notice_panel()
 	(_notice_panel.get_node("Q") as Label).text = tr("Read %s first: what do you notice?") % display_name
 	_notice_panel.visible = true
 	_notice_hidden = []
-	for b in _buttons + [_text_input, _send_btn, _mic_btn, _type_toggle]:   # the strip replaces the move row until you answer
+	for b in _buttons + [_text_input, _send_btn, _mic_btn, _type_toggle, _pieces_btn]:   # the strip replaces the move row until you answer
 		if b != null and (b as Control).visible:
 			(b as Control).visible = false
 			_notice_hidden.append(b)
@@ -930,8 +1041,8 @@ func _maybe_prompt_notice() -> void:
 func _build_notice_panel() -> void:
 	_notice_panel = UiKit.panel("board")
 	_notice_panel.name = "NoticePanel"
-	_notice_panel.position = Vector2(8, 188) * UI_SCALE
-	_notice_panel.size = Vector2(380, 76) * UI_SCALE
+	_notice_panel.position = Vector2(8, 193) * UI_SCALE
+	_notice_panel.size = Vector2(464, 54) * UI_SCALE
 	_notice_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_layer.add_child(_notice_panel)
 	var q := Label.new()
@@ -950,8 +1061,8 @@ func _build_notice_panel() -> void:
 		InputFeel.add_hotkey_badge(b, i, UiText.fs(12))
 		b.pressed.connect(_on_notice.bind(chip))
 		_notice_panel.add_child(b)
-		b.position = Vector2(14 + i * (bw + 8), 40)
-		b.size = Vector2(bw, 52)
+		b.position = Vector2(14 + i * (bw + 8), 36)
+		b.size = Vector2(bw, 64)
 		_notice_btns.append(b)
 
 func _on_notice(chip: String) -> void:
@@ -1191,6 +1302,7 @@ func _check_win(targets: bool, tags: Array) -> bool:
 	return false
 
 func _win(route: String = "reasoning") -> void:
+	_close_mat()
 	_resolved = true
 	_busy = true
 	_disable_moves()
@@ -1219,9 +1331,31 @@ func _win(route: String = "reasoning") -> void:
 	Juice.skip_beats(self)
 	_present_win(route, warm, reward, run_record)
 
+## Which side of the room this student sits on (only picks the painted set).
+func _stage_view() -> String:
+	return "window" if absi(hash(persona_id)) % 2 == 0 else "board"
+
+## The set is rebuilt for the student who sits here, then the scene opens on them.
+func _enter_stage() -> void:
+	if _stage == null:
+		return
+	_stage.set_view(_stage_view())
+	_stage.enter()
+	if not Juice.motion_ok():
+		return
+	for i in range(_buttons.size()):
+		var b: Control = _buttons[i]
+		var home := b.position.y
+		b.position.y = home + 90.0
+		var tw := b.create_tween()
+		tw.tween_interval(0.12 + 0.025 * i)
+		tw.tween_property(b, "position:y", home, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
 func _present_win(route: String, warm: bool, reward: Dictionary, run_record: Dictionary) -> void:
 	_update_portrait("excited")
-	Sfx.play("win")
+	Sfx.play("open_mind")
+	Music.duck(true)
+	_stage.open_up()
 	if route == "connect":
 		# The connect_line is already shown as the resolving dialogue.
 		_set_coach("Coach Vee: you got to %s through something they already know. You never had to tell them. Badge: %s." % [display_name, target_badge.to_upper()])
@@ -1236,24 +1370,20 @@ func _present_win(route: String, warm: bool, reward: Dictionary, run_record: Dic
 
 ## Product-grade end-of-encounter readout: reward, level, score, rank, evidence, next focus.
 func _show_session_complete_panel(badge_id: String, reward: Dictionary, run_record: Dictionary) -> void:
-	for b in _buttons:
-		b.visible = false
-	if _text_input != null:
-		_text_input.visible = false
-	if _send_btn != null:
-		_send_btn.visible = false
-	if _mic_btn != null:
-		_mic_btn.visible = false
-	if _type_toggle != null:
-		_type_toggle.visible = false
-	for b in _item_buttons:
-		b.visible = false
-	if _dialogue != null:
-		_dialogue.visible = false
-	if _result != null:
-		_result.visible = false
-	if _coach != null:
-		_coach.visible = false
+	for b in _buttons + _item_buttons + [_text_input, _send_btn, _mic_btn, _type_toggle, _pieces_btn, _result, _coach, _outcome_chip, _emote, _ring, _notice_panel]:
+		if b != null and is_instance_valid(b):
+			(b as CanvasItem).visible = false
+	# The moment first, the paperwork after: the student's own words stay up in the light for a
+	# breath, then the report card arrives (any press brings it at once).
+	var hold := 4.2 if Juice.motion_ok() else 0.0
+	for p in _plates:
+		if p != _plates[2]:
+			(p as CanvasItem).visible = false
+	for n in [_need_label, _student_name_label, _bond_label, _bond_fill, _scaffold_badge]:
+		if n != null:
+			(n as CanvasItem).visible = false
+	for n in _meter_nodes:
+		(n as CanvasItem).visible = false
 
 	var parts := _result_parts()
 	var weak := ResultsCard.weakest(parts)
@@ -1270,10 +1400,20 @@ func _show_session_complete_panel(badge_id: String, reward: Dictionary, run_reco
 			"level_after": int(reward.get("level_after", GameState.teacher_level)), "items": reward.get("items_awarded", {})},
 		"moments": _pivotal_moments(),
 		"next": tr(str(NEXT_TARGET[weak])),
+		"hold": hold,
+		"shift": 134.0,
+		"on_reveal": func():
+			_dialogue.visible = false
+			(_plates[2] as CanvasItem).visible = false
+			_stage.step_aside()
+			if rank in ["C", "D"]:
+				_stage.settle()
+			Music.duck(false),
 		"buttons": [{"label": "Return to room", "primary": true,
 			"cb": func(): SceneRouter.change_scene("res://scenes/overworld/Overworld.tscn")}],
 	})
 	card.name = "SessionComplete"
+	_result_card = card
 	for b in card.find_children("*", "Button", true, false):
 		_continue_btn = b
 
@@ -1452,13 +1592,15 @@ func _refresh_meters() -> void:
 	_set_meter_fill("order", order / 100.0)
 	_set_meter_fill("rapport", rapport / 100.0)
 	_set_meter_fill("composure", composure / maxf(1.0, GameState.max_composure()))
+	if _stage != null:
+		_stage.set_mood(engagement, composure)
 
 ## Fill widths are set in post-scale_tree pixels (all callers run after _build_ui).
 func _set_meter_fill(key: String, frac: float) -> void:
 	var fill: ColorRect = _bars.get(key, null)
 	if fill == null:
 		return
-	var target := Vector2(150.0 * UI_SCALE * clampf(frac, 0.0, 1.0), 10.0 * UI_SCALE)
+	var target := Vector2(METER_W * UI_SCALE * clampf(frac, 0.0, 1.0), 8.0 * UI_SCALE)
 	if _meters_live:
 		Juice.bar_to(fill, target, 0.35, _meter_delay)
 	else:
@@ -1552,9 +1694,7 @@ func _update_portrait(emotion: String) -> void:
 	var chain: Array = EMOTION_FALLBACK.get(emotion, [emotion, "neutral", "thinking"])
 	var t: Texture2D = null
 	for affect in chain:
-		t = Art.tex("res://assets/v2/portraits/%s_%s.png" % [persona_id, affect])
-		if t == null:
-			t = Art.tex("res://assets/portraits/%s_%s.png" % [persona_id, affect])
+		t = Art.tex("res://assets/portraits/%s_%s.png" % [persona_id, affect])
 		if t != null:
 			break
 	if t != null:
@@ -1567,6 +1707,8 @@ func _update_portrait(emotion: String) -> void:
 		_student_rect.visible = true
 		_student_rect.color = _affect_color(emotion)
 	_update_emote(emotion)
+	if _stage != null:
+		_stage.react(emotion)
 
 ## A quick squash-and-pop when the portrait/emotion changes, so reactions feel alive.
 func _bounce_portrait() -> void:
@@ -1683,6 +1825,8 @@ func _play_turn_beat(kind: String, before: Dictionary) -> void:
 		if not _resolved:
 			Sfx.play(TurnBeat.cue(kind))
 		_show_outcome(kind)
+		if _stage != null and not _resolved:
+			_stage.hit(kind)
 		_release_result()
 		_float_meter_deltas(before))
 	beat.at(TURN_COACH_AT, _release_coach)
@@ -1734,7 +1878,7 @@ func _float_meter_deltas(before: Dictionary) -> void:
 		var col := Color(0.55, 0.95, 0.60) if d > 0 else Color(1.0, 0.62, 0.52)
 		var maxv := GameState.max_composure() if key == "composure" else 100.0
 		var frac := clampf(float(now[key]) / maxf(1.0, maxv), 0.0, 1.0)
-		var pos := Vector2(fill.position.x + 150.0 * UI_SCALE * frac + 4.0, fill.position.y - 3.0 * UI_SCALE)
+		var pos := Vector2(fill.position.x + METER_W * UI_SCALE * frac + 4.0, fill.position.y - 3.0 * UI_SCALE)
 		Juice.float_text(_layer, _signed(d), pos, col, int(8 * UI_SCALE))
 
 ## Any press (key, click, pad, touch) first finishes a running text reveal, so impatient
@@ -1744,6 +1888,10 @@ func _input(event: InputEvent) -> void:
 	if not InputFeel.is_skip_press(event):
 		return
 	if event is InputEventKey and _text_input != null and _text_input.has_focus():
+		return
+	if _result_card != null and is_instance_valid(_result_card) and not _result_card.visible:
+		ResultsCard.reveal(_result_card)
+		get_viewport().set_input_as_handled()
 		return
 	var skipped := Juice.skip_beats(self)
 	for tw in [_dialogue_tween, _coach_tween]:
@@ -1763,7 +1911,23 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		if InputFeel.press_hotkey(_notice_btns, event):
 			get_viewport().set_input_as_handled()
 		return
-	if _busy or _resolved or _type_mode:
+	if _resolved or not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	if event.keycode in [KEY_9, KEY_KP_9] and _pieces_btn != null and not _type_mode:
+		if _mat != null and _mat.visible:
+			_close_mat()
+		else:
+			_open_mat()
+		get_viewport().set_input_as_handled()
+		return
+	if _busy or _type_mode:
+		return
+	if _mat != null and _mat.visible:          # a move by number: the mat makes way for it
+		var i := InputFeel.hotkey_index(event)
+		if i >= 0 and i < _buttons.size() and not _buttons[i].disabled:
+			_close_mat()
+			_buttons[i].pressed.emit()
+			get_viewport().set_input_as_handled()
 		return
 	if InputFeel.press_hotkey(_buttons, event):
 		get_viewport().set_input_as_handled()
