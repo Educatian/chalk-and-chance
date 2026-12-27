@@ -39,7 +39,10 @@ var _step := 0.0
 var _t := 0.0
 var _cam := Vector3(0, 0, 1)
 var _look := Vector2.ZERO
-var _drum := 0.0
+const ACT := 4.3                # one round of: look at you, tap, hold it up, pretend to work
+var _act := 0.0
+var _back := 0.0                # how long your back has been turned
+var _show := 0.0                # the drawing, held up for you to see
 var _hum := 0.0
 var _spots_on := false
 var _gaze := 1.0
@@ -379,6 +382,7 @@ func _process(dt: float) -> void:
 	_nod = maxf(0.0, _nod - dt)
 	_camera(dt)
 	copying = maxf(0.0, copying - dt)
+	_show = maxf(0.0, _show - dt * 3.0)
 	for pid in seats:
 		_pose(pid, dt)
 	_spot_layer.queue_redraw()
@@ -448,7 +452,8 @@ func _pose_d(s: Dictionary, dt: float) -> int:
 			if c == "attention":
 				Sfx.play("drum", v, 1.0)
 		if c == "attention":
-			return [8, 0, 8, 2][int(_t * 2.6) % 4]       # to the front, where the teacher is
+			_show = 1.0
+			return [to_you(), 8, to_you(), 8][int(_t * 1.8) % 4]       # to you, and then: did you see?
 		return [toward, toward, 8, toward][int(_t * 2.2) % 4]
 	var write := [5, 7, 5, 5][int(_t * 2.0) % 4] as int
 	if settled:
@@ -469,20 +474,37 @@ func _pose_d(s: Dictionary, dt: float) -> int:
 				_copy(s, maxf(1.0, lines_done * 0.4), dt * 0.3)
 			return write if s["busy"] else 0
 		"attention":
-			if writing or near:                   # nobody looking (or somebody right here): plain work
+			if writing or near:                   # nobody looking: it all stops. Somebody right here: glad to work
+				_act = 0.0
+				if writing and _back < 1.1:       # eyes on your back first
+					_back += dt
+					return to_you()
 				s["busy"] = true
-				_copy(s, maxf(1.0, float(lines_done)), dt * 0.45)
-				_drum = 0.5
+				_copy(s, maxf(1.0, lines_done * 0.6), dt * (0.45 if near else 0.2))
 				return write
-			_drum -= dt
-			if _drum <= 0.0:
-				_drum = 1.9
+			_back = 0.0
+			var was := _act
+			_act = fposmod(_act + dt, ACT)
+			if was < 0.9 and _act >= 0.9 or was < 1.3 and _act >= 1.3:
 				Sfx.play("drum", -4.0, 1.0)
-			return 8 if _drum > 1.25 else 0
+			if _act < 0.9:                        # is anybody looking?
+				return to_you()
+			if _act < 1.7:                        # tap, tap, eyes still on you
+				return to_you()
+			if _act < 3.1:                        # look what I made
+				_show = move_toward(_show, 1.0, dt * 6.0)
+				return 8 if _act < 2.2 else to_you()
+			s["busy"] = true                      # a second of pretending; the page stays at the first line
+			_copy(s, 1.0, dt * 0.15)
+			return 5
 	return 0
 
+## The talker's look at you, wherever you stand.
+func to_you() -> int:
+	return _side(talker, teacher.position)
+
 func drumming() -> bool:
-	return clued() and model.cause == "attention" and model.phase == "calm" and not (model.fit >= 1.0 and not model.restless()) and not writing and not near and _drum > 1.1 and _drum <= 1.9
+	return clued() and model.cause == "attention" and model.phase == "calm" and not (model.fit >= 1.0 and not model.restless()) and not writing and not near and _act >= 0.9 and _act < 1.7
 
 # --- before the bell -----------------------------------------------------------------------------------
 
@@ -751,13 +773,34 @@ func _draw_top(pid: String, n: Node2D) -> void:
 		for i in 2:                                 # knock, knock
 			var a := Vector2.from_angle(-2.5 + i * 0.8)
 			n.draw_line(Vector2(0, -1) + a * 7.0, Vector2(0, -1) + a * 13.0, ink, 1.8)
+		n.draw_line(Vector2(11, 0), Vector2(5, 5 - up), ink, 5.4)
+		n.draw_line(Vector2(11, 0), Vector2(5, 5 - up), skin, 3.4)
 		n.draw_line(Vector2(6, 6 - up), Vector2(-6, 1 + up), ink, 3.6)          # a pencil, tapped on the desk
 		n.draw_line(Vector2(6, 6 - up), Vector2(-5, 1.4 + up), Color("f0bd4a"), 2.0)
 		n.draw_rect(Rect2(-1, 3 - up, 8, 6), ink)
 		n.draw_rect(Rect2(0, 4 - up, 6, 4), skin)
+	if _show > 0.05 and model.cause == "attention" and stage == "":       # a drawing of you, held up for you
+		var to := 1.0 if teacher.position.x > seat_pos(talker).x else -1.0
+		var c := Vector2(18 + to * 24.0, lerpf(6.0, -20.0 + (sin(_t * 8.0) * 1.6 if move else 0.0), _show))
+		n.draw_line(Vector2(18 + to * 11.0, 1), c + Vector2(0, 9), ink, 5.4)
+		n.draw_line(Vector2(18 + to * 11.0, 1), c + Vector2(0, 9), skin, 3.4)
+		n.draw_rect(Rect2(c - Vector2(9, 11), Vector2(18, 22)), ink)
+		n.draw_rect(Rect2(c - Vector2(8, 10), Vector2(16, 20)), Color("fffdf4"))
+		n.draw_colored_polygon(PackedVector2Array([c + Vector2(4, -7.4), c + Vector2(5.4, -9.4), c + Vector2(6.4, -8.4), c + Vector2(7.4, -9.4), c + Vector2(8, -7.4), c + Vector2(6, -4.4)]), Color("cf5550"))
+		n.draw_circle(c + Vector2(-1, -3.4), 5.4, Color("7a4a2a"))                 # your hair, your face, your cardigan, and a heart
+		n.draw_rect(Rect2(c + Vector2(-4.4, -4), Vector2(6.8, 5.6)), Color("f3c9a2"))
+		n.draw_rect(Rect2(c + Vector2(-3.2, -2.6), Vector2(1.3, 1.8)), ink)
+		n.draw_rect(Rect2(c + Vector2(-0.1, -2.6), Vector2(1.3, 1.8)), ink)
+		n.draw_rect(Rect2(c + Vector2(-2.4, 0.2), Vector2(2.8, 0.9)), Color("cf5550"))
+		n.draw_rect(Rect2(c + Vector2(-6.4, 2.6), Vector2(10.8, 6.4)), Color("c98a43"))
+		n.draw_rect(Rect2(c + Vector2(-2.2, 2.6), Vector2(2.4, 6.4)), Color("fdf8ea"))
+		n.draw_rect(Rect2(c + Vector2(-2.6, 8.4), Vector2(5.2, 4)), ink)
+		n.draw_rect(Rect2(c + Vector2(-1.6, 8.8), Vector2(3.2, 2.8)), skin)
 	if model.audible():
 		var g := clampf(float(model.strength), 0.62, 1.2)      # in the gap beside the mouth, not over somebody else's desk
 		var side := 1.0 if _side(talker, seat_pos(friend)) == 3 else -1.0
+		if model.cause == "attention":
+			side = -1.0 if teacher.position.x > seat_pos(talker).x else 1.0      # the other hand is busy showing
 		var w := 12.0 * g
 		var h := 12.0 * g
 		var c := Vector2(18 + side * (17.0 + w), -23)

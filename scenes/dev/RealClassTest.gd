@@ -50,7 +50,7 @@ func _return_after(cause: String, what: String, seed_: int) -> float:
 		m.respond("name")
 	return _until(m, "loud")
 
-## REAL_PART=rules, door+signal (any pair), wait (any way), pupils or lesson runs that part alone, so the
+## REAL_PART=rules, door+signal (any pair), wait (any way), notice, pupils or lesson runs that part alone, so the
 ## parts can run side by side, each with its own APPDATA. Without it, everything runs.
 func _ready() -> void:
 	var part := OS.get_environment("REAL_PART")
@@ -62,6 +62,8 @@ func _ready() -> void:
 	for way in ["wait", "talk", "ahead", "anyone", "nothing"]:
 		if part in ["", way]:
 			await _check_question(way)
+	if part in ["", "notice"]:
+		await _check_notice_me()
 	if part in ["", "pupils"]:
 		await _check_pupils()
 	if part in ["", "lesson"]:
@@ -402,6 +404,52 @@ func _check_silence() -> void:
 				_ok("summary line is whole: %s" % line, not "{" in line and not line.begins_with("k_"))
 	_ok("Korean name endings: %s %s" % [Lines.calling(PRIYA), Lines.calling("deshawn_offtask")], Lines.calling(PRIYA) == "하은아" and Lines.calling("deshawn_offtask") == "준서야" and Lines.names([PRIYA]) == "하은이" and Lines.names(["meilin_anxious"]) == "수아")
 	GameState.settings["language"] = "en"
+
+## The pupil who wants to be noticed: eyes on you, a drawing held up for you, and nothing while your back is turned.
+## The same for all eight, stepped by hand so that it cannot depend on the speed of the computer.
+func _check_notice_me() -> void:
+	var seen := {}
+	for pid in Casting.pupils():
+		var s = load("res://scenes/realclass/RealClass.tscn").instantiate()
+		add_child(s)
+		s.setup({"cause": "attention", "who": pid, "seed": 9, "play": 0, "log_path": DIARY})
+		var r = s._room
+		s._begin()
+		s.set_process(false)
+		r.set_process(false)
+		s.model.t = 10.0
+		r.lines_done = 3
+		r.copying = 60.0
+		var row := []
+		var step := func(turned: bool):
+			r.writing = turned
+			s.model._facing = not turned
+			r._process(0.1)
+			var f: int = r.seats[pid]["frame"]
+			row.append(("you" if f == r.to_you() else str(f)) + ("+" if r._show > 0.5 else "") + ("*" if r.drumming() else ""))
+		for i in 50:
+			step.call(false)
+		var calm := row.duplicate()
+		for i in 60:
+			step.call(true)
+		var turned := row.slice(-45)
+		s.model.phase = "loud"
+		for i in 20:
+			step.call(false)
+		var loud := row.slice(-15)
+		var most := 0.0
+		for p in r.seats:
+			if p != pid:
+				most = maxf(most, float(r.seats[p]["paper"]))
+		var page: float = r.seats[pid]["paper"]
+		_ok("%s wants to be noticed: looks at you %d/50, holds it up %d/50; back turned: works, %d held up; loud: up %d/15; page %.1f of %.1f" % [Lines.who(pid),
+			calm.filter(func(x): return x.begins_with("you")).size(), calm.filter(func(x): return "+" in x).size(), turned.filter(func(x): return "+" in x or "*" in x).size(), loud.filter(func(x): return "+" in x).size(), page, most],
+			calm.filter(func(x): return x.begins_with("you")).size() > 20 and calm.any(func(x): return "+" in x) and calm.any(func(x): return "*" in x)
+			and turned.all(func(x): return x in ["5", "7"]) and loud.all(func(x): return "+" in x) and page > 0.0 and page < most - 0.5)
+		seen[str(row)] = true
+		s.queue_free()
+		await get_tree().process_frame
+	_ok("and that is the same for all eight (%d way)" % seen.size(), seen.size() == 1)
 
 ## Every pupil as the talker in the real scene, with the same seed and the same moves.
 func _check_pupils() -> void:
