@@ -130,7 +130,7 @@ func _draw_line(n: Control) -> void:
 	n.draw_rect(Rect2(0, 32, w, 3), Color("a8957a"))
 	var f := get_theme_default_font()
 	for m in int(span / 30.0) + 1:
-		n.draw_string(f, Vector2(m * 30.0 / span * w - (0.0 if m == 0 else 26.0), -2), "%d:%02d" % [m / 2, m % 2 * 30], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("8a7a66"))
+		n.draw_string(f, Vector2(m * 30.0 / span * w - (0.0 if m == 0 else (26.0 if m * 30.0 >= span - 5.0 else 13.0)), -2), "%d:%02d" % [m / 2, m % 2 * 30], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("8a7a66"))
 	var from := -1.0
 	var high := 0.0
 	for e in model.log + [{"t": model.t, "what": "end"}]:

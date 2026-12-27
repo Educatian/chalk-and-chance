@@ -156,6 +156,9 @@ func _check_talk_back() -> void:
 	_ok("a promise lasts longest, then a short line", got["later"] > got["short"])
 
 func _check_attention() -> void:
+	var early := _new("attention")
+	early.tick(DT, true, true)
+	_ok("something good can be named before anything has gone wrong", early.can_name())
 	var m := _new("attention")
 	_ok("attention: nothing starts while you face the board", _until(m, "loud", false, false, 60.0) < 0.0)
 	_until(m, "loud")

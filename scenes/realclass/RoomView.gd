@@ -404,10 +404,9 @@ func _draw_top(pid: String, n: Node2D) -> void:
 		return
 	if drumming():                             # tap, tap, tap on the desk edge
 		var up := 3.0 if move and fmod(_t, 0.3) < 0.15 else 0.0
-		for i in 3:
-			var a := Vector2.from_angle(-2.7 + i * 0.55)
-			n.draw_line(Vector2(3, 3) + a * 6.0, Vector2(3, 3) + a * 14.0, ink, 3.4)
-			n.draw_line(Vector2(3, 3) + a * 6.6, Vector2(3, 3) + a * 13.4, Color("fbdc82"), 1.8)
+		for i in 2:                                 # knock, knock
+			var a := Vector2.from_angle(-2.5 + i * 0.8)
+			n.draw_line(Vector2(0, -1) + a * 7.0, Vector2(0, -1) + a * 13.0, ink, 1.8)
 		n.draw_line(Vector2(6, 6 - up), Vector2(-6, 1 + up), ink, 3.6)          # a pencil, tapped on the desk
 		n.draw_line(Vector2(6, 6 - up), Vector2(-5, 1.4 + up), Color("f0bd4a"), 2.0)
 		n.draw_rect(Rect2(-1, 3 - up, 8, 6), ink)

@@ -160,7 +160,7 @@ func respond(what: String) -> bool:
 	return false
 
 func can_name() -> bool:
-	return phase == "calm" and last != ""
+	return phase == "calm"
 
 func _name_it() -> void:
 	if not can_name():

@@ -35,7 +35,8 @@ var _fig := 0
 var _turned := 0.0                      # keeps facing the board this long after the last stroke
 var _said_at := {}
 var _job_done := false
-var _named := 0.0
+var _named := -99.0
+var _worked := -99.0                    # last seen working
 var _drag := ""
 var _ghost: Control
 var _press := Vector2.ZERO
@@ -176,7 +177,7 @@ func _build_top() -> void:
 	_clock.size = Vector2(0, 5)
 	_page.add_child(_clock)
 	_button(Lines.say("leave"), Rect2(852, 6, 100, 62), _leave).name = "Leave"
-	_hint = _label("", Rect2(280, 380, 400, 24), 14, Color("fdf8ea"))
+	_hint = _label("", Rect2(280, 350, 400, 24), 14, Color("fdf8ea"))
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var bg := StyleBoxFlat.new()
 	bg.bg_color = Color(0.13, 0.10, 0.17, 0.88)
@@ -251,6 +252,8 @@ func _process(dt: float) -> void:
 		model.tick(dt, _room.near, not _room.writing)
 	elif model.phase != "answer":
 		model.t += dt
+	if _room.working() and float(_room.seats[D]["paper"]) >= 0.5:
+		_worked = model.t
 	var length := float(model.T["lesson"]["length"])
 	_clock.size.x = 302.0 * clampf(model.t / length, 0.0, 1.0)
 	# The next picture goes up once most of the class has the last one.
@@ -274,7 +277,7 @@ func _process(dt: float) -> void:
 		_end()
 
 func _nameable() -> bool:
-	return model.can_name() and not _room.out_of_seat and (_job_done or (_room.working() and float(_room.seats[D]["paper"]) >= _named + 0.6))
+	return model.can_name() and not _room.out_of_seat and (_job_done or (model.t - _worked < 2.5 and model.t - _named > 8.0))
 
 func _steer(dt: float) -> void:
 	if busy in ["job", "talk", "sheet"] or model.phase in ["answer", "watched"]:
@@ -406,7 +409,7 @@ func _use(id: String) -> void:
 				return
 			_say("teacher", Lines.say("name_job" if _job_done else "name_work"))
 			_job_done = false
-			_named = float(_room.seats[D]["paper"])          # next time there has to be something new to name
+			_named = model.t                       # the same words again straight away would mean little
 			model.respond("name")
 			_room.nod()
 			_cheer()

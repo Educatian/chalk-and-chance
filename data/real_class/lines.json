@@ -135,7 +135,7 @@
    "from": "added",
    "where": "Tray",
    "en": "First step",
-   "ko": "첫 단계 같이"
+   "ko": "첫 단계 같이 하기"
   },
   "t_seat": {
    "from": "added",
@@ -224,8 +224,8 @@
   "name_work": {
    "from": "added",
    "where": "Teacher",
-   "en": "You got that one down. Nice.",
-   "ko": "그거 다 그렸네. 좋아."
+   "en": "You're getting that one down. Nice.",
+   "ko": "잘 그리고 있네. 좋아."
   },
   "sum_head": {
    "from": "added",
@@ -260,8 +260,8 @@
   "show_attention": {
    "from": "added",
    "where": "Ending",
-   "en": "Deshawn wanted to be noticed. The noise came when you faced the class and stopped when you turned to the board.",
-   "ko": "관심을 받고 싶었어요. 선생님이 볼 때 소리를 내고, 칠판으로 돌아서면 멈췄어요."
+   "en": "Deshawn wanted you to notice. The noise came when you faced the class and stopped when you turned to the board.",
+   "ko": "선생님의 관심을 받고 싶었어요. 선생님이 볼 때 소리를 내고, 칠판으로 돌아서면 멈췄어요."
   },
   "r_start": {
    "from": "added",
@@ -398,8 +398,8 @@
   "w_attention_fit": {
    "from": "added",
    "where": "Ending",
-   "en": "It had been a while since anyone noticed Deshawn.",
-   "ko": "관심을 받은 지 꽤 지났어요."
+   "en": "It had been a while since you noticed Deshawn.",
+   "ko": "선생님의 관심을 받은 지 꽤 지났어요."
   },
   "w_argued": {
    "from": "added",
@@ -417,7 +417,7 @@
    "from": "added",
    "where": "Floor",
    "en": "Nothing to name right now.",
-   "ko": "지금은 짚어 줄 만한 게 없어요."
+   "ko": "지금은 말해 줄 만한 게 없어요."
   }
  }
 }
