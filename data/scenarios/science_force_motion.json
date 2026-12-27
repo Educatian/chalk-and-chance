@@ -7,7 +7,7 @@
   "requires": "balance",
   "period_seconds": 130,
   "offtask_rise": 12.0,
-  "collective_reasoning": "The group is likely to argue that heavier objects fall faster because they feel stronger or more forceful.",
+  "collective_reasoning": "The group is likely to argue that heavier carts go faster because they feel stronger or more forceful.",
   "roster": [
     {
       "id": "talia_dominator",
@@ -151,5 +151,65 @@
       ]
     }
   },
-  "story_hook": "Ramps, carts, and a room full of kids who are sure heavy things go faster. Can their own data change that?"
+  "story_hook": "Ramps, carts, and a room full of kids who are sure heavy things go faster. Can their own data change that?",
+  "cast_version": 2,
+  "cast": {
+    "talia_dominator": {
+      "role": "anxious",
+      "target_label": "Praise her method, not how smart she is",
+      "opening_line": "I think I measured it wrong. I got three different numbers.",
+      "win_line": "Okay... so measuring three times and taking the average is a good way. I can do that.",
+      "connect_line": "Like at club? We weigh the cans twice, 'cause the scale jumps around. ...I still don't know which number is right, though."
+    },
+    "noah_g5_fractions": {
+      "role": "dominator",
+      "target_label": "Revoice, then share the turn",
+      "opening_line": "I'll do all the pushing AND the recording AND the talking!",
+      "win_line": "Fine, I'll push. Sam can write it down. Everybody gets a job.",
+      "connect_line": "Like when I split the snacks? I'm really fair about it! ...So can I still do the pushing?"
+    },
+    "meilin_anxious": {
+      "role": "needs_time",
+      "target_label": "Wait, then revoice her force idea",
+      "opening_line": "I know why it went farther. Hang on, I want to explain it right.",
+      "win_line": "It's force. A push or a pull. Bigger push, it goes farther. That's what I meant.",
+      "connect_line": "Can I draw it first? ...Small push, short line. Big push, long line. More force, it goes farther."
+    },
+    "diego_ell": {
+      "role": "explodes",
+      "target_label": "Calm him first, then back to the ramp",
+      "opening_line": "(shoves the ramp) It's rolled off the side three times, and we're almost out of time!",
+      "win_line": "...okay. Let me think it through in Spanish first. ...This side of the ramp is lower. I'll fix that.",
+      "connect_line": "Like when I help my cousins? I'm patient with them. ...I'm not patient with this ramp. It fell off three times!"
+    },
+    "deshawn_offtask": {
+      "role": "off_task",
+      "target_label": "Quietest redirect that works",
+      "opening_line": "(spinning the wheel) I'm supposed to be timing the cart. But look how long this spins!",
+      "win_line": "Okay, okay. I'll time the next one and write it down.",
+      "connect_line": "You saw my maps? I figure out how long every bus takes. ...I bet this wheel would beat the bus."
+    },
+    "marcus_volatile": {
+      "role": "misconception",
+      "target_label": "Ask about Marcus's prediction, then push",
+      "opening_line": "Heavy stuff goes faster. Everybody knows that. Watch, I'll show you.",
+      "win_line": "Huh. The heavy one and the light one got there together. So it isn't the weight that makes it faster.",
+      "connect_line": "Like baking? You can't just say it's done, you have to check. ...Okay, I checked. The heavy cart and the light cart got there together. So it isn't the weight.",
+      "misconception": "heavier things go faster and get there first"
+    },
+    "priya_quiet": {
+      "role": "withdrawn",
+      "target_label": "Warm wait, then elicit",
+      "opening_line": "(standing a step back from the ramp, watching)",
+      "win_line": "Maybe... a smoother ramp lets it roll farther?",
+      "connect_line": "You read my review? ...I did notice something. It slows down on the bumpy part. Maybe a smoother ramp lets it roll farther?"
+    },
+    "sam_withdrawn": {
+      "role": "quiet_knower",
+      "target_label": "Ask Sam for his data",
+      "opening_line": "(has the cleanest data table in the group, and nobody has asked for it)",
+      "win_line": "Um, ours went farther every time we pushed harder. I wrote the numbers down.",
+      "connect_line": "You saw my drawings? ...I drew a chart, too. It's got all our pushes on it. Nobody's looked at it yet."
+    }
+  }
 }

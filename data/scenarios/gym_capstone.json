@@ -68,5 +68,34 @@
       ]
     }
   },
-  "story_hook": "The projector's dead, a chair's on the floor, and four kids need you at once. Pick who goes first."
+  "story_hook": "The projector's dead, a chair's on the floor, and four kids need you at once. Pick who goes first.",
+  "cast_version": 2,
+  "cast": {
+    "noah_g5_fractions": {
+      "role": "explodes",
+      "target_label": "Calm him first: revoice, then wait",
+      "opening_line": "(pushes the paper away) The problem was on the screen, and I was halfway. Now it's gone. I'm done.",
+      "win_line": "...okay. I remember the first step. I'll write that down."
+    },
+    "deshawn_offtask": {
+      "role": "misconception",
+      "target_label": "Elicit, then extend his thinking",
+      "opening_line": "I picked one eighth over one fourth, 'cause eight's bigger. The screen went dark before we checked it, but I'm pretty sure.",
+      "win_line": "Ohhh. Wait. Eight pieces means smaller pieces. One fourth is bigger. I had it backwards!",
+      "connect_line": "You saw my maps? If I cut one block into eight lots, they come out tiny. ...Oh. One eighth is the small one. One fourth is bigger.",
+      "misconception": "the fraction with the larger denominator is larger (1/8 > 1/4)"
+    },
+    "marcus_volatile": {
+      "role": "quiet_knower",
+      "target_label": "Invite him by name, then wait",
+      "opening_line": "(has it worked out in his notebook, but three people are talking at once)",
+      "win_line": "Yeah, I had that one. It's one fourth. ...Thanks for asking me."
+    },
+    "priya_quiet": {
+      "role": "off_task",
+      "target_label": "Quiet redirect, then specific praise",
+      "opening_line": "(turned around, laughing with the next table) The screen's dead. So are we done, or what?",
+      "win_line": "Okay. I'm back on it."
+    }
+  }
 }

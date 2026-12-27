@@ -1,9 +1,10 @@
 // /turn pipeline ported from tools/llm_backend/app.py so the deployed web game gets
 // real Gemini students (judge-before-generate + frozen-persona anti-sycophancy + adaptive
 // coach). OpenRouter key is a Worker secret (OPENROUTER_API_KEY); never reaches the client.
-import { RUBRIC, PERSONAS, STUDENT_PROMPT, COACH_PROMPT } from "./gamedata.js";
+import { RUBRIC, STUDENT_PROMPT, COACH_PROMPT } from "./gamedata.js";
+import { castPersona } from "./cast.js";
 import { UpstreamError, newDiag, callWithUpstreamRetry, includeRejected, finishDiag, truncateAtSentence, parseFirstJson, sentenceMarks } from "./diag.js";
-import { isKorean, personaFor, studentRulesKo, coachRulesKo, LEAK_PATTERNS_KO, CONTENT_LEAK_PATTERNS_KO,
+import { isKorean, studentRulesKo, coachRulesKo, LEAK_PATTERNS_KO, CONTENT_LEAK_PATTERNS_KO,
   CANNED_STUDENT_KO, COACH_TIPS_KO, heuristicClassifyKo, validateCoach } from "./locale.js";
 
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
@@ -123,7 +124,7 @@ function studentMessages(req, persona, verdict, ko = false) {
   const tail = (req.dialogue_tail || []).slice(-6).map((d) => `${d.speaker || "?"}: ${d.text || ""}`).join("\n") || "(start of conversation)";
   const repl = {
     "[[PERSONA_JSON]]": JSON.stringify({ display_name: persona.display_name, grade_band: persona.grade_band,
-      subject_context: persona.subject_context, traits: persona.traits, behavior_tendencies: bt }, null, 2),
+      subject_context: persona.subject_context, traits: persona.traits, behavior_tendencies: bt, strengths: persona.strengths }, null, 2),
     "[[FROZEN_MISCONCEPTION]]": String(ks.frozen_misconception || ""),
     "[[FACTS_KNOWN]]": lst(ks.correct_facts_known || []),
     "[[FACTS_NOT_KNOWN]]": lst(ks.facts_NOT_known || []),
@@ -162,7 +163,7 @@ const CONTENT_LEAK_PATTERNS = [
 ];
 // Is this persona's misconception about the fractions themselves? (Noah yes; Diego/민호, who
 // knows the answer but not how to say it, no.)
-const contentMisconception = (persona) =>
+const contentMisconception = (persona) => persona.content_misconception === true ||
   /(fraction|denominator|numerator|\d+\/\d+|분수|분모|분자|분의)/i.test(String((persona.knowledge_state || {}).frozen_misconception || ""));
 // The student's own previous line in the tail the client sent (the newest non-teacher line).
 // The student's own previous MODEL line (newest non-teacher line), never the scripted
@@ -439,7 +440,7 @@ export async function handleTurn(req, env) {
     understanding: row.understanding || 0.0, trust: row.trust || 0.0, engagement: row.engagement || 0.0,
     order: row.order || 0.0, composure: row.composure || 0.0,
   };
-  const persona = personaFor(body.active_persona_id, PERSONAS[body.active_persona_id] || body.frozen_persona || {}, ko);
+  const persona = castPersona(body, ko);
   const sd = newDiag();
   const cd = newDiag();
   const [student, coach] = await Promise.all([

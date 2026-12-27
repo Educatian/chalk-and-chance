@@ -1,6 +1,7 @@
 extends Control
 const NetGuard = preload("res://scripts/NetGuard.gd")
 const Content = preload("res://scripts/Content.gd")
+const Cast = preload("res://scripts/Cast.gd")
 const UiKit = preload("res://scripts/UiKit.gd")
 const CrisisStage = preload("res://scenes/encounter/CrisisStage.gd")
 const HubUi = preload("res://scenes/ui/HubUi.gd")
@@ -118,22 +119,21 @@ func setup(data: Dictionary) -> void:
 # --- data --------------------------------------------------------------------
 
 func _load_students() -> void:
-	var overrides: Dictionary = scenario.get("persona_overrides", {})
 	for entry in scenario.get("roster", []):
 		var pid: String = str(entry.get("id", ""))
-		var base := _read_json("res://data/persona_library/%s.json" % pid)
-		var ov: Dictionary = overrides.get(pid, {})
-		var legacy_wm: Array = ov.get("win_moves", base.get("win_moves", ["elicit", "extend"]))
+		var base := Cast.persona(scenario, pid)      # the child in this mission's role
+		var legacy_wm: Array = base.get("win_moves", ["elicit", "extend"])
 		var pj = PathJudge.for_persona(base, legacy_wm)
 		students.append({
 			"pj": pj,
 			"pid": pid,
+			"role_id": str(base.get("role_id", "")),
 			"name": str(entry.get("name", base.get("display_name", "Student"))),
 			"u": 0.15, "resolved": false, "restless": 0.0,
 			"win_moves": pj.all_moves() if base.has("paths") else legacy_wm,
-			"win_line": str(ov.get("win_line", base.get("win_line", "Oh! Okay, I get it."))),
-			"target_label": str(ov.get("target_label", base.get("target_label", ""))),
-			"opening_line": str(ov.get("opening_line", base.get("opening_line", ""))),
+			"win_line": str(base.get("win_line", "Oh! Okay, I get it.")),
+			"target_label": str(base.get("target_label", "")),
+			"opening_line": str(base.get("opening_line", "")),
 		})
 
 func _apply_adaptive_difficulty() -> void:
@@ -652,6 +652,7 @@ func _request_llm_turn(tag: String, wait_ms: int, wait_ok: bool, targets: bool, 
 		"scenario_context": _gym_scenario_context(student),
 		"target_behavior": str(student.get("target_label", "")),
 		"active_persona_id": str(student.get("pid", "")),
+		"role_id": str(student.get("role_id", "")),
 		"runtime_state": {
 			"understanding": float(student.get("u", 0.0)),
 			"engagement": 1.0 - float(student.get("restless", 0.0)),
@@ -707,7 +708,7 @@ func _on_llm_reply(result: int, code: int, _headers: PackedStringArray, body: Pa
 		)
 
 func _log_gym_turn(tag: String, input_mode: String, free_text: String, wait_ms: int, wait_ok: bool, targets: bool, student: Dictionary, resp: Dictionary, student_text: String) -> void:
-	Competency.observe(tag, str(student.get("pid", "")), student.get("win_moves", []),
+	Competency.observe(tag, str(student.get("role_id", "")), student.get("win_moves", []),
 		{"targets": targets, "wait_ok": wait_ok},
 		{"order": 1.0 if targets else -1.0, "trust": 1.0 if targets else -1.0})
 	Telemetry.log_event({

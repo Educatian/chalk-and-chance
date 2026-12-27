@@ -44,11 +44,11 @@
   ],
   "answer_flip_policy": "Do not snap to compliance from a harsh public reprimand (that makes you dig in). You only re-engage when redirected with a low-intrusion, respectful move.",
   "assets": [
-    "captains his rec basketball team",
-    "the kid everyone follows at recess"
+    "draws maps of cities he makes up",
+    "works out how long every route would take"
   ],
-  "asset_hint": "Deshawn's off task, and he's also the kid the others follow. Build the relationship and put that pull to work. Warm, and still hold the line.",
-  "connect_line": "Aight, aight. You get me. ...Fine. I'll do MY work first, then they'll do theirs.",
+  "asset_hint": "Deshawn's off task, and he's also the kid who will spend an hour on a map of a city he made up. He can stay with hard work. Build the relationship and use that. Warm, and still hold the line.",
+  "connect_line": "You saw my maps? ...Okay, okay. I'll do the first one, then I'll show you.",
   "connect_resolves": false,
   "paths": [
     {
@@ -93,5 +93,8 @@
       ],
       "why": "Give him a reason to care about the task. Then hold the line, calmly."
     }
-  ]
+  ],
+  "role": "off_task",
+  "asset_note": "Deshawn draws maps of cities he makes up, street by street.",
+  "connect_share": "You saw my maps?"
 }

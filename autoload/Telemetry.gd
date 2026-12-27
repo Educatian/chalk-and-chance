@@ -206,6 +206,7 @@ var _flush_in_flight := false
 
 ## Generic event line (session_start/resolve/fail/etc.).
 func log_event(d: Dictionary) -> void:
+	load("res://scripts/Cast.gd").stamp(d)   # cast_version, and role_id beside persona_id
 	d["session_id"] = session_id
 	d["t_ms"] = Time.get_ticks_msec()
 	d["unix"] = Time.get_unix_time_from_system()

@@ -157,7 +157,8 @@ func _on_reply(result: int, code: int, _h: PackedStringArray, body: PackedByteAr
 	_set_coach("Coach Vee: %s %s" % [str(resp.get("coach_tip", "")), next_hint])
 	_move_history.append({"turn": _move_history.size() + 1, "tag": tag, "targets": bool(j.get("targets", false)), "construct": str(j.get("construct", "")),
 		"reaction": str(u.get("text", "")), "meter": "Understanding %d%% | Participation %d%%" % [int(round(understanding * 100.0)), int(round(participation * 100.0))]})
-	Telemetry.log_event({"event": "group_turn", "move": tag, "construct_id": str(j.get("construct", "")),
+	Telemetry.log_event({"event": "group_turn", "scenario_id": _scenario_id(), "persona_ids": _pod("persona_id"), "role_ids": _pod("role_id"),
+		"move": tag, "construct_id": str(j.get("construct", "")),
 		"targets": bool(j.get("targets", false)), "understanding": understanding, "participation": participation,
 		"student_text": str(u.get("text", "")), "speaker": str(u.get("speaker", "Group")),
 		"emotion_shown": str(u.get("emotion_shown", ""))})
@@ -198,7 +199,8 @@ func _local_fallback(tag: String) -> void:
 	_set_coach("Coach Vee: %s" % _group_button_hint(tag, productive))
 	_move_history.append({"turn": _move_history.size() + 1, "tag": tag, "targets": productive, "construct": Competency.GROUP_TAG_SKILL.get(tag, ""),
 		"reaction": "(group keeps working)", "meter": "Understanding %d%% | Participation %d%%" % [int(round(understanding * 100.0)), int(round(participation * 100.0))]})
-	Telemetry.log_event({"event": "group_turn", "move": tag, "construct_id": Competency.GROUP_TAG_SKILL.get(tag, ""),
+	Telemetry.log_event({"event": "group_turn", "scenario_id": _scenario_id(), "persona_ids": _pod("persona_id"), "role_ids": _pod("role_id"),
+		"move": tag, "construct_id": Competency.GROUP_TAG_SKILL.get(tag, ""),
 		"targets": productive, "understanding": understanding, "participation": participation, "offline": true,
 		"student_text": "(group keeps working)"})
 	Competency.observe_group(tag, productive)
@@ -247,7 +249,7 @@ func _check_win() -> void:
 			"trace": Game.evidence_trace_from_moves(_move_history),
 			"trace_steps": Game.evidence_trace_steps_from_moves(_move_history),
 		})
-		Telemetry.log_event({"event": "group_resolve", "scenario_id": str(scenario_context.get("id", Game.current_scenario_id)),
+		Telemetry.log_event({"event": "group_resolve", "scenario_id": _scenario_id(), "persona_ids": _pod("persona_id"), "role_ids": _pod("role_id"),
 			"won": true, "understanding": understanding, "participation": participation})
 		Telemetry.upload_competency()
 		Telemetry.flush()
@@ -272,6 +274,13 @@ func _show_complete_panel(run_record: Dictionary, reward: Dictionary) -> void:
 
 func _group_score() -> int:
 	return int(round(understanding * 140.0 + participation * 120.0))
+
+func _scenario_id() -> String:
+	return str(scenario_context.get("id", Game.current_scenario_id))
+
+## One field of every student at this table, for the logs.
+func _pod(key: String) -> Array:
+	return members.map(func(m): return str((m as Dictionary).get(key, "")))
 
 func _scenario_title() -> String:
 	return str(scenario_context.get("title", shared_concept))

@@ -77,5 +77,57 @@
     }
   ],
   "badge": "balance",
-  "story_hook": "Four clusters, a pile of fraction strips, and a lot of noise. Some of it is math. Some of it isn't."
+  "story_hook": "Four clusters, a pile of fraction strips, and a lot of noise. Some of it is math. Some of it isn't.",
+  "cast_version": 2,
+  "cast": {
+    "talia_dominator": {
+      "role": "withdrawn",
+      "opening_line": "(quiet; the others started before she'd finished reading the card)",
+      "win_line": "Um... I think the eighths are smaller. I lined them up.",
+      "connect_line": "Like how I run the club? We line the bins up by size there. ...I lined these up too. The eighths are smaller."
+    },
+    "noah_g5_fractions": {
+      "role": "off_task",
+      "opening_line": "(building a tower out of the fraction strips)",
+      "win_line": "Okay. I'll take it apart. We need the fourths anyway.",
+      "connect_line": "Like when I split the snacks? ...Huh. These would make good snack bars. What are we doing with them, again?"
+    },
+    "meilin_anxious": {
+      "role": "quiet_knower",
+      "opening_line": "(has the strips lined up in order already, and nobody at the table has looked)",
+      "win_line": "I put them in order. The eighths are the shortest. See?",
+      "connect_line": "You saw how many times I redrew it? ...I moved these around a few times, too. They're in order now. Nobody's looked yet."
+    },
+    "diego_ell": {
+      "role": "misconception",
+      "opening_line": "One eighth is bigger, because eight is bigger than four.",
+      "win_line": "Ocho partes... eight parts, so each part is small. Okay. One fourth is bigger.",
+      "connect_line": "Like when I explain it to my cousins? Un cuarto, un octavo... one orange cut in four, one cut in eight. ...Oh. The eighths are the small ones. One fourth is bigger.",
+      "misconception": "the fraction with the larger denominator is larger (1/8 > 1/4)"
+    },
+    "deshawn_offtask": {
+      "role": "anxious",
+      "opening_line": "I wrote our answer down, but I don't think it's right. Maybe somebody else should write.",
+      "win_line": "So lining them up was a good way to check. Okay. I'll keep writing.",
+      "connect_line": "You saw my maps? I erase those a lot, too. ...I still don't think this one's right, though."
+    },
+    "marcus_volatile": {
+      "role": "dominator",
+      "opening_line": "I got it, I got it. One fourth. I'll write it, you guys just hand me the strips.",
+      "win_line": "Okay. I'll hand out the strips. Somebody else can write.",
+      "connect_line": "You remembered the baking? I do the measuring at home. ...So can I still do the writing?"
+    },
+    "priya_quiet": {
+      "role": "explodes",
+      "opening_line": "(pushes the strips away) They keep sliding, and every time I fix them somebody bumps the table!",
+      "win_line": "...okay. We'll tape them down first.",
+      "connect_line": "You read my review? ...Thanks. These strips are still making me mad, though."
+    },
+    "sam_withdrawn": {
+      "role": "needs_time",
+      "opening_line": "I know how it goes. I could draw it faster than I can say it.",
+      "win_line": "See? Same bar. Cut in four, cut in eight. The fourth is bigger.",
+      "connect_line": "You saw my drawings? Let me draw it. ...Same bar, cut in four, cut in eight. The fourth is bigger."
+    }
+  }
 }
