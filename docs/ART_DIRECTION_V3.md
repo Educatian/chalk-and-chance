@@ -49,7 +49,7 @@ log events. With the switch off none of their nodes exist.
 |---|---|---|
 | Classroom from above | `scenes/overworld/` | `tools/art/v3/paint.py`, `props.py`, `cast.py`, `seated.py` |
 | One-to-one conversation | `scenes/encounter/Encounter*.gd` | `closeup.py`, `stage.py` |
-| Lecture, group table | `scenes/encounter/ClassRow.gd`, `LessonRow.gd`, `LessonBoard.gd` | `classrow.py`, `closeup.py` |
+| Lecture, group table | `scenes/encounter/ClassRow.gd`, `LessonRow.gd`, `LessonBoard.gd` | `classrow.py`, `closeup.py`, `raised.py` |
 | Capstone | `scenes/encounter/CrisisStage.gd` | `capstone.py` |
 | Hands-on activities | `scenes/encounter/hands/`, `scripts/Hands.gd` | `hands.py` |
 | Hub menus as school objects | `scenes/ui/Hub.gd`, `HubUi.gd` | `school.py` |
@@ -57,6 +57,12 @@ log events. With the switch off none of their nodes exist.
 | Title | `scenes/ui/Login.gd` | `yard.py` |
 | Story frames, briefing thumbnails | `scenes/cinematic/` | `cinema.py` |
 | Panels, buttons, paper pages | `scripts/UiKit.gd`, `scenes/ui/HubUi.gd` | `ui.py` |
+
+Three drawing rules keep the pictures honest:
+
+- Chalk dust and flying paper are drawn behind the students (`Dust.burst(..., behind)`), so nothing lands on a face.
+- A raised hand is part of the student's own portrait (`raised.py`), never a separate prop beside them.
+- Door names hang below the hub menu at its measured height (`Hallway.hang_signs`), so a taller menu cannot cover them.
 
 Each script writes straight into `assets/v3/`. Rerun one with `python tools/art/v3/<name>.py`
 (Pillow and NumPy).

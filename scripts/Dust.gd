@@ -1,6 +1,7 @@
 extends Node2D
 ## A puff of chalk dust, with a few paper scraps when the moment deserves them. Cleans itself up.
-## Skipped entirely under reduced motion.
+## Skipped entirely under reduced motion. Over a class it is drawn behind the students (`behind` is
+## the first of them), so nothing ever lands on a face.
 const CHALK := Color(1.0, 0.97, 0.88)
 const SCRAPS := [Color("fdf8ea"), Color("fbdc82"), Color("9fd8d0"), Color("f3a28f"), Color("b9cdef")]
 var _p: Array = []
@@ -8,7 +9,7 @@ var _t := 0.0
 var _life := 0.6
 
 ## `spread` is how wide it starts; `lift` how hard it goes up.
-static func burst(parent: Node, at: Vector2, chalk: int, scraps: int = 0, spread := 60.0, lift := 150.0) -> void:
+static func burst(parent: Node, at: Vector2, chalk: int, scraps: int = 0, spread := 60.0, lift := 150.0, behind: Node = null) -> void:
 	if parent == null or not is_instance_valid(parent) or not Juice.motion_ok():
 		return
 	var d: Node2D = load("res://scripts/Dust.gd").new()
@@ -22,6 +23,9 @@ static func burst(parent: Node, at: Vector2, chalk: int, scraps: int = 0, spread
 			"c": SCRAPS[i % SCRAPS.size()] if paper else CHALK, "r": randf() * TAU, "w": randf_range(-7, 7), "paper": paper})
 	d._life = 1.15 if scraps > 0 else 0.6
 	parent.add_child(d)
+	if behind != null and behind.get_parent() == parent:
+		d.z_index = 0
+		parent.move_child(d, behind.get_index())
 
 func _process(delta: float) -> void:
 	_t += delta

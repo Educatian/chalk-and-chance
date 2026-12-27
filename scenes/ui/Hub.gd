@@ -128,6 +128,7 @@ func _build() -> void:
 		["Settings", _open_settings, "Audio, text size, motion, classroom look."],
 	]
 	var cx := vp.x - 4.0 - commands.size() * TAG_STEP
+	var menu_end := 0.0
 	for c in commands:
 		var b := Button.new()
 		b.position = Vector2(cx, 4)
@@ -157,9 +158,11 @@ func _build() -> void:
 			b.pressed.connect(c[1])
 		add_child(b)
 		b.size = Vector2(TAG_STEP - 2.0, HubUi.TAP)
+		menu_end = maxf(menu_end, b.position.y + b.get_combined_minimum_size().y)
 		cx += TAG_STEP
+	_hall.hang_signs(maxf(menu_end, 80.0) + 5.0)
 	if not GameState.equipped_item_ids().is_empty():
-		_draw_equipped_items(Vector2(vp.x - 250.0, 74))
+		_draw_equipped_items(Vector2(16, 53))      # under your own plate, clear of the room names
 
 	# Coach Vee walks with you: one line of advice, in the same place she speaks in a lesson.
 	var strip := UiKit.panel("plate")
@@ -860,7 +863,7 @@ func _open_notice(title_text: String, body_text: String, next_text: String) -> v
 
 	var panel := Panel.new()
 	panel.position = Vector2(210, 118)
-	panel.size = Vector2(540, 274)
+	panel.size = Vector2(540, 284)
 	overlay.add_child(panel)
 
 	var title := Label.new()
@@ -1078,7 +1081,7 @@ func _open_upgrades() -> void:
 
 	var title := Label.new()
 	title.text = "LEVEL UP REWARDS"
-	title.position = Vector2(196, 82)
+	title.position = Vector2(196, 84)
 	title.add_theme_font_override("font", load("res://ui/fonts/Galmuri11-Bold.ttf"))
 	title.add_theme_font_size_override("font_size", UiText.fs(17))
 	title.add_theme_color_override("font_color", Color(0.97, 0.95, 0.86))
@@ -1101,19 +1104,19 @@ func _open_upgrades() -> void:
 		b.position = Vector2(196, y)
 		b.size = Vector2(568, 68)
 		b.add_theme_font_size_override("font_size", UiText.fs(13))
-		HubUi.apply_button_style(b, rank < max_rank)
 		b.text = tr("%s  Rank %d/%d\n%s") % [tr(str(def.get("name", id))), rank, max_rank, tr(str(def.get("desc", "")))]
 		b.disabled = GameState.upgrade_points <= 0 or rank >= max_rank
+		HubUi.shelf_item(b, id)
 		b.pressed.connect(_choose_upgrade.bind(id, overlay))
 		overlay.add_child(b)
 		y += 92.0
 
 	var close := Button.new()
 	close.text = "Close"
-	close.position = Vector2(196, 428)
-	close.size = Vector2(568, HubUi.TAP)
+	close.position = Vector2(380, 424)
+	close.size = Vector2(200, HubUi.TAP)
 	close.add_theme_font_size_override("font_size", UiText.fs(14))
-	HubUi.apply_button_style(close, true)
+	HubUi.apply_button_style(close)
 	close.pressed.connect(func():
 		overlay.queue_free()
 		for child in get_children():
@@ -1777,9 +1780,15 @@ func _truncate(text: String, max_len: int) -> String:
 
 func _draw_equipped_items(pos: Vector2) -> void:
 	var fd := GameState.ui_font_delta()
+	var back := Panel.new()
+	back.add_theme_stylebox_override("panel", UiKit.plate())
+	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	back.position = pos + Vector2(-10, -6)
+	back.size = Vector2(106.0 + 38.0 * maxi(1, GameState.equipped_item_ids().size()), 38)
+	add_child(back)
 	var label := Label.new()
 	label.text = "Equipped"
-	label.position = pos
+	label.position = pos + Vector2(0, 4)
 	label.size = Vector2(90, 18)
 	label.add_theme_font_size_override("font_size", UiText.fs(11))
 	label.add_theme_color_override("font_color", Color(0.78, 0.86, 0.96))

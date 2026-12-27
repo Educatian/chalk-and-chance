@@ -93,6 +93,43 @@ def case():
     c.save('ui/obj_case.png')
 
 
+def shelf():
+    """What stands on the cabinet's shelves: the class bell, an hourglass and a framed class photo."""
+    g, w = R['gold'], R['wood']
+    c = C(42, 38, clear=True)                                             # steady presence: the desk bell
+    c.r(6, 31, 30, 7, INK); c.r(7, 32, 28, 5, w[3]); c.r(7, 32, 28, 1, w[5]); c.r(7, 36, 28, 1, w[1])
+    for i, (x, n) in enumerate(((17, 8), (13, 16), (11, 20), (9, 24), (8, 26), (7, 28), (7, 28))):
+        y = 10 + i * 3
+        c.r(x - 1, y - 1, n + 2, 5, INK)
+    for i, (x, n) in enumerate(((17, 8), (13, 16), (11, 20), (9, 24), (8, 26), (7, 28), (7, 28))):
+        y = 10 + i * 3
+        c.r(x, y, n, 3, g[3]); c.r(x + 2, y, max(2, n // 5), 3, g[5]); c.r(x + n - n // 4, y, n // 4, 3, g[2])
+    c.r(18, 4, 6, 6, INK); c.r(19, 5, 4, 4, g[4]); c.r(6, 28, 30, 3, INK); c.r(7, 28, 28, 2, g[2])
+    c.save('ui/shelf_steady_presence.png')
+    c = C(42, 38, clear=True)                                             # wait mastery: the hourglass
+    for y in (0, 32):
+        c.r(8, y, 26, 6, INK); c.r(9, y + 1, 24, 4, w[3]); c.r(9, y + 1, 24, 1, w[5])
+    for x in (10, 30):
+        c.r(x - 1, 5, 4, 28, INK); c.r(x, 6, 2, 26, w[4])
+    for i in range(26):
+        n = 14 - int(12 * (1 - abs(i - 12.5) / 12.5))
+        x = 21 - n // 2
+        c.r(x - 1, 6 + i, n + 2, 1, INK); c.r(x, 6 + i, n, 1, hx('#cfe6ee'))
+        if 5 <= i < 12 or i >= 19:
+            c.r(x + 1, 6 + i, max(1, n - 2), 1, g[4])
+    c.r(20, 18, 2, 10, g[4]); c.r(16, 8, 1, 5, hx('#ffffff')); c.r(16, 25, 1, 5, hx('#ffffff'))
+    c.save('ui/shelf_wait_mastery.png')
+    c = C(42, 38, clear=True)                                             # relationship sense: the class photo
+    c.r(1, 3, 40, 33, INK); c.r(2, 4, 38, 31, g[3]); c.r(2, 4, 38, 1, g[5]); c.r(2, 34, 38, 1, g[1]); c.r(5, 7, 32, 25, INK)
+    c.r(6, 8, 30, 23, R['sky'][4]); c.r(6, 22, 30, 9, R['leaf'][3])
+    kids = (('#e9b98a', '#5f3a26', 'coral'), ('#8a5a36', '#241a18', 'teal'), ('#f0c79c', '#a8672e', 'gold'), ('#c98f5c', '#1f1a20', 'plum'))
+    for i, (skin, hair, top) in enumerate(kids):
+        x = 7 + i * 7; y = 15 + (i % 2) * 2
+        c.r(x, y - 3, 7, 6, hx(hair)); c.r(x + 1, y, 5, 5, hx(skin)); c.r(x + 2, y + 2, 1, 1, INK); c.r(x + 4, y + 2, 1, 1, INK); c.r(x, y + 5, 7, 31 - y - 5, R[top][3])
+    c.r(8, 36, 6, 2, INK); c.r(28, 36, 6, 2, INK)
+    c.save('ui/shelf_relationship_sense.png')
+
+
 def panel():
     c = C(372, 240, clear=True)
     b = R['stone']
@@ -156,7 +193,7 @@ def tags():
 
 
 if __name__ == '__main__':
-    notebook(); locker(); cork(); case(); panel(); id_card(); tags()
+    notebook(); locker(); cork(); case(); shelf(); panel(); id_card(); tags()
     import numpy as np                                                    # tags are used as button icons: bake them at x2
     from PIL import Image
     from paint import OUT

@@ -9,8 +9,6 @@ const BOARD_AT := Vector2(322, 100)
 const CLOCK_AT := Vector2(592, 124)
 const SKIN := {"deshawn_offtask": "b46620", "diego_ell": "e69440", "jordan_skeptic": "e39946", "marcus_volatile": "d47f28", "meilin_anxious": "eeae64",
 	"noah_g5_fractions": "f9b969", "priya_quiet": "d17b2e", "riley_avoidant": "e19341", "sam_withdrawn": "efac62", "talia_dominator": "f0a85b"}
-const SLEEVE := {"deshawn_offtask": "4a5f26", "diego_ell": "861f13", "jordan_skeptic": "293528", "marcus_volatile": "cb4a01", "meilin_anxious": "1f6b67",
-	"noah_g5_fractions": "365f88", "priya_quiet": "232042", "riley_avoidant": "4e3269", "sam_withdrawn": "51535a", "talia_dominator": "79214d"}
 const INK := Color("221a2c")
 
 var board: Sprite2D
@@ -63,6 +61,7 @@ func _begin() -> void:
 		_props[i].position = Vector2.ZERO
 		(spots[i]["emote"] as Sprite2D).visible = false
 		(spots[i]["body"] as Node2D).position.x = 0.0
+		_arm_down(i)
 		var spr: Sprite2D = spots[i]["spr"]
 		spr.position.y = float(spots[i].get("rest_y", spr.position.y))
 		spots[i]["rest_y"] = spr.position.y
@@ -99,7 +98,7 @@ func ask(who: int) -> void:
 		return
 	Sfx.play("chair", -3.0)
 	var s: Dictionary = spots[who]
-	look_at_point(Vector2(float(s["x"]), float(s["foot"]) - 96.0), 1.34 if k % 2 == 1 else 1.22, 0.26, 0.95, 0.5)
+	look_at_point(Vector2(float(s["x"]), float(s["foot"]) - 96.0), 1.26 if k % 2 == 1 else 1.18, 0.26, 0.95, 0.5, 324.0)
 	var spr: Sprite2D = s["spr"]
 	if not Juice.motion_ok():
 		spr.position.y = float(s["rest_y"]) - 16.0
@@ -168,6 +167,7 @@ func repair() -> void:
 		var dust := Node2D.new()          # chalk dust where the old figure was
 		dust.position = BOARD_AT + board.focus() * 2.0
 		add_child(dust)
+		move_child(dust, back_row().get_index())
 		var bits := []
 		for i in 16:
 			bits.append(Vector2(fposmod(i * 37.0, 72.0) - 36.0, fposmod(i * 53.0, 44.0) - 22.0))
@@ -187,7 +187,10 @@ func show_answers(comprehension: float) -> void:
 	var n := _props.size()
 	for i in n:
 		var p: Node2D = _props[i]
-		p.set_meta("kind", k % 2)                       # answer cards, then a show of hands
+		if k % 2 == 0:                                  # answer cards, then a show of hands
+			_tw.tween_callback(_arm_up.bind(i)).set_delay(0.045 * [i, n - 1 - i, absi(i * 2 - n + 1) / 2][k % 3])
+			_tw.tween_callback(_arm_down.bind(i)).set_delay(1.95)
+			continue
 		p.set_meta("lines", clampi(int(ceilf(comprehension / 25.0)), 1, 4))
 		p.set_meta("tint", k % 3)
 		p.queue_redraw()
@@ -201,7 +204,37 @@ func show_answers(comprehension: float) -> void:
 		_tw.tween_property(p, "position:y", 0.0, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(d)
 		_tw.tween_property(p, "position:y", 52.0, 0.22).set_ease(Tween.EASE_IN).set_delay(1.75 + d)
 		_tw.tween_callback(p.hide).set_delay(1.98 + d)
-	look_at_point(Vector2([480, 300, 660][k % 3], 250), 1.12, 0.3, 1.0, 0.5)
+	look_at_point(Vector2([480, 300, 660][k % 3], 250), 1.12, 0.3, 1.0, 0.5, 324.0)
+
+## A new reaction from the scene takes the arm down first.
+func react(i: int, affect: String, emote_key: String = "") -> void:
+	if i >= 0 and i < spots.size():
+		_arm_down(i)
+	super.react(i, affect, emote_key)
+
+## A hand goes up: the same calm face for everyone, on their own body (tools/art/v3/raised.py).
+func _arm_up(i: int) -> void:
+	var t: Texture2D = Art.tex(V3 + "raised_%s.png" % str(spots[i]["pid"]))
+	var spr: Sprite2D = spots[i]["spr"]
+	if t == null or spots[i].has("was"):
+		return
+	spots[i]["was"] = spr.texture
+	spr.texture = t
+	(spots[i]["emote"] as Sprite2D).visible = false
+	spots[i]["head"] = -20.0                            # the picture has room above for the hand
+	spr.offset.y += -20.0
+	if Juice.motion_ok():
+		var b: Node2D = spots[i]["body"]
+		b.position.y = 9.0
+		b.create_tween().tween_property(b, "position:y", 0.0, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+func _arm_down(i: int) -> void:
+	if spots[i].has("was"):
+		var spr: Sprite2D = spots[i]["spr"]
+		spr.texture = spots[i]["was"]
+		spr.offset.y -= float(spots[i]["head"])
+		spots[i].erase("was")
+		spots[i]["head"] = 0.0
 
 ## Low attention reads in how they sit: the same number as the bar, never a new one.
 func posture(attention: float) -> void:
@@ -214,7 +247,7 @@ func _process(delta: float) -> void:
 	super._process(delta)
 	for s in spots:
 		var spr: Sprite2D = s["spr"]
-		spr.offset.y = lerpf(spr.offset.y, float((s["body"] as Node2D).get_meta("slump", 0.0)), minf(1.0, delta * 3.0))
+		spr.offset.y = lerpf(spr.offset.y, float((s["body"] as Node2D).get_meta("slump", 0.0)) + float(s.get("head", 0.0)), minf(1.0, delta * 3.0))
 
 # --- drawing ------------------------------------------------------------------------------------
 
@@ -231,23 +264,13 @@ func _draw_clock() -> void:
 func _draw_prop(p: Node2D) -> void:
 	var pid := str(spots[int(p.get_meta("i"))]["pid"])
 	var skin := Color(str(SKIN.get(pid, "e0a060")))
-	if int(p.get_meta("kind", 0)) == 1:                 # an answer card held in both hands
-		var face: Color = [Color("fdf8ea"), Color("fff1bd"), Color("d9f0f8")][int(p.get_meta("tint", 0))]
-		p.draw_rect(Rect2(-26, -78, 52, 40), INK)
-		p.draw_rect(Rect2(-24, -76, 48, 36), face)
-		p.draw_rect(Rect2(-24, -44, 48, 4), face.darkened(0.16))
-		for r in int(p.get_meta("lines", 1)):
-			p.draw_rect(Rect2(-18, -70 + r * 7, 36 - (r * 13 + int(p.get_meta("i")) * 7) % 16, 3), Color("31437a"))
-		for x in [-30, 22]:
-			p.draw_rect(Rect2(x, -58, 10, 14), INK)
-			p.draw_rect(Rect2(x + 2, -56, 6, 10), skin)
-	else:                                               # a hand up, sleeve and all
-		var sleeve := Color(str(SLEEVE.get(pid, "4b64a4")))
-		var x := 34 if int(p.get_meta("i")) % 2 == 0 else -50
-		p.draw_rect(Rect2(x, -112, 16, 66), INK)
-		p.draw_rect(Rect2(x + 2, -98, 12, 52), sleeve)
-		p.draw_rect(Rect2(x + 2, -112, 12, 14), skin)
-		p.draw_rect(Rect2(x - 2, -134, 20, 24), INK)
-		p.draw_rect(Rect2(x, -124, 16, 14), skin)
-		for f in 4:
-			p.draw_rect(Rect2(x + f * 4, -132, 3, 9), skin)
+	# An answer card held up in both hands, below the chin.
+	var face: Color = [Color("fdf8ea"), Color("fff1bd"), Color("d9f0f8")][int(p.get_meta("tint", 0))]
+	p.draw_rect(Rect2(-26, -62, 52, 36), INK)
+	p.draw_rect(Rect2(-24, -60, 48, 32), face)
+	p.draw_rect(Rect2(-24, -32, 48, 4), face.darkened(0.16))
+	for r in int(p.get_meta("lines", 1)):
+		p.draw_rect(Rect2(-18, -55 + r * 6, 36 - (r * 13 + int(p.get_meta("i")) * 7) % 16, 3), Color("31437a"))
+	for x in [-30, 22]:
+		p.draw_rect(Rect2(x, -48, 10, 14), INK)
+		p.draw_rect(Rect2(x + 2, -46, 6, 10), skin)

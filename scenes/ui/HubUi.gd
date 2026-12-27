@@ -84,6 +84,52 @@ static func _cover(dim: ColorRect) -> void:
 	dim.position = Vector2.ZERO
 	dim.size = dim.get_viewport_rect().size
 
+## Something on a cabinet shelf: the thing itself, and its brass plate with the words. The whole
+## stretch of shelf is the button.
+static func shelf_item(b: Button, id: String) -> void:
+	for state in ["normal", "hover", "pressed", "disabled"]:
+		var empty := StyleBoxEmpty.new()
+		empty.content_margin_left = 112
+		empty.content_margin_right = 14
+		b.add_theme_stylebox_override(state, empty)
+	b.add_theme_stylebox_override("focus", UiKit.button("focus"))
+	var ink := Color("2a2030")
+	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		b.add_theme_color_override(c, ink)
+	b.add_theme_color_override("font_disabled_color", Color("3f3a4a"))
+	var plate := Panel.new()
+	plate.show_behind_parent = true
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plate.position = Vector2(100, 5)
+	plate.size = b.size - Vector2(104, 10)
+	var brass := StyleBoxFlat.new()
+	brass.bg_color = Color("a8a095") if b.disabled else Color("ecd08a")
+	brass.border_color = ink
+	brass.set_border_width_all(2)
+	brass.shadow_color = Color(0, 0, 0, 0.35)
+	brass.shadow_size = 1
+	brass.shadow_offset = Vector2(0, 3)
+	plate.add_theme_stylebox_override("panel", brass)
+	b.add_child(plate)
+	for x in [5.0, plate.size.x - 11.0]:              # the two screws
+		var dot := ColorRect.new()
+		dot.color = Color("6f5a34")
+		dot.size = Vector2(5, 5)
+		dot.position = Vector2(x + 1.0, plate.size.y * 0.5 - 2.0)
+		dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		plate.add_child(dot)
+	var pic := TextureRect.new()
+	pic.texture = load("res://assets/v3/ui/shelf_%s.png" % id)
+	pic.position = Vector2(8, b.size.y + 4.0 - 76.0)       # its foot on the glass
+	pic.size = Vector2(84, 76)
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	load("res://scripts/Crisp.gd").on(pic)
+	b.add_child(pic)
+	if not b.disabled:
+		b.mouse_entered.connect(func(): brass.bg_color = Color("fbe6ad"); pic.position.y -= 3.0)
+		b.mouse_exited.connect(func(): brass.bg_color = Color("ecd08a"); pic.position.y += 3.0)
+
 ## Smallest tap target on a page: 62 units is 44 px or more on an 844x390 phone.
 const TAP := 62.0
 

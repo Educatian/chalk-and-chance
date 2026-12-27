@@ -200,7 +200,7 @@ func _hop(from: Vector2, to: Vector2, secs: float, high: float) -> void:
 
 func _land(who: int) -> void:
 	_take(who, 1.0)
-	Dust.burst(get_parent(), _seat(who) + Vector2(0, 16), 10, 0, 26.0, 110.0)
+	Dust.burst(get_parent(), _seat(who) + Vector2(0, 18), 10, 0, 30.0, 45.0)      # on the tabletop, never up at a chin
 	passed.emit(who)
 
 func _take(who: int, pitch: float) -> void:

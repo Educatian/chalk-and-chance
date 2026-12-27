@@ -263,7 +263,7 @@ func hit(kind: String) -> void:
 	_kick = how[2]
 	_hold = how[3]
 	if int(how[4]) > 0:
-		Dust.burst(_chalk, Vector2(480, 214), int(how[4]) * 2, int(how[5]), 170.0, 170.0)
+		Dust.burst(_world, Vector2(480, 214), int(how[4]) * 2, int(how[5]), 170.0, 170.0, _actor)
 
 func _move_world(delta: float) -> void:
 	if _kick == Vector3.ZERO:
@@ -291,7 +291,7 @@ func open_up() -> void:
 	_kick = Vector3(0, 8, 0.05)
 	_hold = 0.12
 	Sfx.play("knock", 2.0)
-	Dust.burst(_chalk, Vector2(480, 210), 40, 22, 190.0, 300.0)
+	Dust.burst(_world, Vector2(480, 210), 40, 22, 190.0, 300.0, _actor)
 	_push(1.10, 0.9)
 	var tw := create_tween()
 	tw.tween_interval(0.10)

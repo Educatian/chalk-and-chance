@@ -149,22 +149,27 @@ func _add_door(p: Dictionary, x: float) -> void:
 	# The room's name on a plate over the door, with its badge once that is on your lanyard.
 	var plate := UiKit.panel("plate")
 	plate.scale = Vector2(0.5, 0.5)
-	plate.size = Vector2(196, 24)
-	plate.position = Vector2(x + 3, 27)
 	_world.add_child(plate)
 	var l := Label.new()
 	l.text = str(p["title"])
 	l.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	l.clip_text = true
-	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART      # a long name takes a second line, never dots
+	l.clip_text = true                                    # (or an unsized label asks for a letter per line)
+	l.add_theme_constant_override("line_spacing", -3)
 	l.add_theme_font_size_override("font_size", UiText.fs(13))
-	l.add_theme_color_override("font_color", {"next": Color("ffd34e"), "cleared": Color("9fe3b0"), "locked": Color("a9b3bd")}.get(state, Color("f2eedd")))
+	l.add_theme_color_override("font_color", {"next": Color("ffd34e"), "cleared": Color("9fe3b0"), "locked": Color("c6ced3")}.get(state, Color("f2eedd")))
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	plate.add_child(l)
-	l.position = Vector2(8, 1)
-	l.size = Vector2(180, 22)
+	l.position = Vector2(6, 1)
+	l.custom_minimum_size = Vector2(184, 22)
+	var f := l.get_theme_font("font")
+	var fs := l.get_theme_font_size("font_size")
+	var lines := 1 if f.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x <= 182.0 else 2
+	l.size = Vector2(184, maxf(22.0, lines * f.get_height(fs) + 1.0))
+	plate.size = Vector2(196, l.size.y + 2.0)
+	plate.position = Vector2(x + 3, 35)
 	_signs.append(plate)
 	var badge := str(p.get("badge", ""))
 	if state == "cleared" and badge != "":
@@ -172,16 +177,21 @@ func _add_door(p: Dictionary, x: float) -> void:
 		b.texture = Art.tex("res://assets/ui/badge_%s.png" % badge)
 		if b.texture != null:
 			b.scale = Vector2.ONE * (18.0 / b.texture.get_width())
-			b.position = Vector2(x + 52, 64)
+			b.position = Vector2(x + 52, 70)
 			b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 			_world.add_child(b)
 	if state == "next":
 		_arrow = Node2D.new()
-		_arrow.position = Vector2(x + BAY * 0.5, 50)
+		_arrow.position = Vector2(x + BAY * 0.5, 62)
 		_arrow.draw.connect(func():
 			_arrow.draw_colored_polygon(PackedVector2Array([Vector2(-8, -6), Vector2(8, -6), Vector2(0, 5)]), Color("221a2c"))
 			_arrow.draw_colored_polygon(PackedVector2Array([Vector2(-5, -4.5), Vector2(5, -4.5), Vector2(0, 2)]), Color("ffd34e")))
 		_world.add_child(_arrow)
+
+## Names and signs hang just below the menus, however tall those come out (text size, language).
+func hang_signs(y: float) -> void:
+	for s: Control in _signs:
+		s.position.y = (y - _world.position.y) / Z
 
 ## Warm light from a lit classroom falls across the floor.
 func _light_pool(cx: float, a: float) -> void:
@@ -273,7 +283,7 @@ func _process(delta: float) -> void:
 	_cam = lerpf(_cam, g, 1.0 - exp(-4.5 * delta)) if Juice.motion_ok() else g
 	_place_world()
 	if _arrow != null and Juice.motion_ok():
-		_arrow.position.y = 50.0 + sin(_t * 4.0) * 2.0
+		_arrow.position.y = 62.0 + sin(_t * 4.0) * 2.0
 	if Juice.motion_ok():
 		_next_passer -= delta
 		if _next_passer <= 0.0:

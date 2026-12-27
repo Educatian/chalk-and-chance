@@ -81,12 +81,15 @@ func build(kind: String, pids: Array, rect: Rect2, view: String = "window") -> v
 
 ## Lean in on a point of the 960 page, stay, and come back. A new call takes over from wherever the
 ## view is, so it never holds anything up. Reduced motion keeps the view still.
-func look_at_point(at: Vector2, zoom: float, go: float, stay: float, back: float) -> void:
+## `floor_y` keeps that height still, so desk fronts and their names are not pushed under the page's text.
+func look_at_point(at: Vector2, zoom: float, go: float, stay: float, back: float, floor_y: float = 0.0) -> void:
 	if not Juice.motion_ok() or not is_inside_tree():
 		return
 	if _cam_tw != null and _cam_tw.is_valid():
 		_cam_tw.kill()
 	var to := at.lerp(Vector2(480, 208), 0.45) - at * zoom
+	if floor_y > 0.0:
+		to.y = minf(to.y, floor_y * (1.0 - zoom))
 	_cam_tw = create_tween()
 	_cam_tw.tween_method(_set_cam, _cam, Vector3(to.x, to.y, zoom), go).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	if stay >= 0.0:
@@ -101,6 +104,9 @@ func _set_cam(v: Vector3) -> void:
 	if follow != null:
 		follow.position = Vector2(v.x, v.y)
 		follow.scale = scale
+		for c in follow.get_children():               # leaning right in on the board leaves no half names behind
+			if c is Label:
+				c.modulate.a = clampf((1.36 - _cam.z) / 0.1, 0.0, 1.0)
 
 func _kicked() -> Vector3:
 	var dz := _cam.z * _kick.z
@@ -121,7 +127,15 @@ func hit(kind: String, who: int = -1) -> void:
 			continue
 		var n := int(how[4]) if who >= 0 else ceili(int(how[4]) / 3.0)
 		if n > 0:
-			Dust.burst(self, Vector2(float(spots[i]["x"]), float(spots[i]["foot"]) - 40.0 * _zoom), n, int(how[5]) if who >= 0 else int(how[5]) / 3, 44.0, 150.0)
+			Dust.burst(self, Vector2(float(spots[i]["x"]), float(spots[i]["foot"]) - 40.0 * _zoom), n, int(how[5]) if who >= 0 else int(how[5]) / 3, 44.0, 150.0, back_row())
+
+## The first student drawn: anything placed before it is behind everybody.
+func back_row() -> Node:
+	var first: Node = null
+	for s in spots:
+		if first == null or (s["holder"] as Node).get_index() < first.get_index():
+			first = s["holder"]
+	return first
 
 const Dust = preload("res://scripts/Dust.gd")
 ## cue, volume, nudge (x, y, zoom), seconds held, chalk, paper scraps

@@ -17,7 +17,8 @@ var _rain: Node2D
 var _edge: Node2D                 # the room closing in as composure goes
 var _screen: Sprite2D
 var _chair: Sprite2D
-var _papers: Node2D
+var _papers: Node2D               # what has settled on the floor
+var _loose: Node2D                # what is still in the air, behind everyone
 var _bits: Array = []             # loose paper: {p, v, a}
 var _rain_snd: AudioStreamPlayer
 var _tension := 0.0
@@ -94,6 +95,10 @@ func build(_kind: String, pids: Array, rect: Rect2, _view: String = "") -> void:
 	_papers = Node2D.new()
 	_papers.draw.connect(_draw_papers)
 	add_child(_papers)
+	_loose = Node2D.new()
+	_loose.draw.connect(_draw_loose)
+	add_child(_loose)
+	move_child(_loose, back_row().get_index())
 	for i in 7:
 		_bits.append({"p": Vector2(436 + (i * 47) % 92, 300 + (i * 31) % 26), "v": Vector2.ZERO, "a": i * 0.9})
 	_edge = Node2D.new()
@@ -224,6 +229,7 @@ func _process(delta: float) -> void:
 		var live := _bits.any(func(b): return b["v"] != Vector2.ZERO) or (not _over and _rest.any(func(r): return float(r) >= 0.45))
 		if live or _papers_live:                  # once more after the last one settles
 			_papers.queue_redraw()
+			_loose.queue_redraw()
 		_papers_live = live
 
 func _set_cam(v: Vector3) -> void:
@@ -339,6 +345,7 @@ func _right_the_room() -> void:
 	_set_chair_up()
 	_bits.clear()
 	_papers.queue_redraw()
+	_loose.queue_redraw()
 	Sfx.play("look")
 	if Juice.motion_ok():
 		var tw := _screen.create_tween()
@@ -417,13 +424,24 @@ func _draw_rain() -> void:
 	if pts.size() > 1:
 		_rain.draw_multiline(pts, Color(0.74, 0.80, 0.96, lerpf(0.34, 0.62, amount) * k), 2.0)
 
+func _draw_loose() -> void:
+	_draw_bits(_loose, true)
+
 func _draw_papers() -> void:
+	_draw_bits(_papers, false)
+	_draw_chatter()
+
+func _draw_bits(on: Node2D, flying: bool) -> void:
 	for b in _bits:
+		if (b["v"] != Vector2.ZERO) != flying:
+			continue
 		var turn := cos(float(b["a"]))
 		var w := 9.0 * maxf(0.25, absf(turn)) if b["v"] != Vector2.ZERO else 9.0
 		var p: Vector2 = b["p"]
 		var quad := PackedVector2Array([p + Vector2(-w, -4), p + Vector2(w * 0.8, -6), p + Vector2(w, 4), p + Vector2(-w * 0.8, 6)])
-		_papers.draw_colored_polygon(quad, Color("d9d3e6") if not _over else Color("fdf8ea"))
+		on.draw_colored_polygon(quad, Color("d9d3e6") if not _over else Color("fdf8ea"))
+
+func _draw_chatter() -> void:
 	for i in spots.size():                        # chatter over a table, as high as its red bar
 		var r: float = _rest[i]
 		if r < 0.45 or _over:
