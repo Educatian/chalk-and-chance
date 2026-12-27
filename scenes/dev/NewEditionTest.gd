@@ -39,6 +39,8 @@ func _ok(what: String, good: bool, more = "") -> void:
 func _ready() -> void:
 	LLMClient.use_stub = true
 	TTSClient.enabled = false
+	if FileAccess.file_exists(Edition.SAVE_PATH):       # left by an earlier run: this is a first start
+		DirAccess.remove_absolute(Edition.SAVE_PATH)
 	_link()
 	var old := _old_save()
 	Edition.force(true)
