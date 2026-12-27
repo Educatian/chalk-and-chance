@@ -12,6 +12,7 @@ var _probe_buttons: Array = []
 
 func _ready() -> void:
 	GameState.load_game()
+	Music.apply_settings()   # Music started before the save was read
 	load("res://scenes/ui/BadgeMoment.gd").take_news()   # what the save already holds is not news
 	GameState.apply_language()
 	UiText.apply_text_scale()

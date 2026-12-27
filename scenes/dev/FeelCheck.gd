@@ -42,6 +42,7 @@ func _ready() -> void:
 	_check_roster_safe_lines()
 	_check_net_guard()
 	_check_korean_catalogue()
+	_check_language_default()
 	await _check_objectives_toggle()
 	await _check_instructor_panels()
 	print("FEEL %s" % ("PASS" if fails == 0 else "FAIL %d" % fails))
@@ -163,6 +164,22 @@ func _check_korean_catalogue() -> void:
 	TranslationServer.remove_translation(T)
 	var C = load("res://scripts/Content.gd")
 	_ok("overlay merge keeps English where Korean is null", C.merge({"l": [{"t": "a", "k": 1}, {"t": "b"}]}, {"l": [null, {"t": "나"}]}) == {"l": [{"t": "a", "k": 1}, {"t": "나"}]})
+
+## English for everyone until they pick; a picked language and classroom look are kept.
+func _check_language_default() -> void:
+	var keep := GameState.settings
+	var after := func(saved: Dictionary) -> Array:
+		GameState.settings = GameState.DEFAULT_SETTINGS.duplicate()
+		GameState.settings.merge(saved, true)
+		GameState.apply_language()
+		return [TranslationServer.get_locale(), GameState.settings["korean_classroom"]]
+	_ok("first visit is English", after.call({}) == ["en", false])
+	_ok("Korean set by the browser goes back to English", after.call({"language": "ko", "korean_classroom": true}) == ["en", false])
+	_ok("picked Korean stays", after.call({"language": "ko", "language_chosen": true, "korean_classroom": true}) == ["ko", true])
+	_ok("picked English stays", after.call({"language": "en", "language_chosen": true}) == ["en", false])
+	_ok("Korean classroom picked in English stays", after.call({"korean_classroom": true}) == ["en", true])
+	GameState.settings = keep
+	GameState.apply_language()
 
 func _check_hotkeys() -> void:
 	_ok("1 maps to move 0", InputFeel.hotkey_index(_key(KEY_1)) == 0)

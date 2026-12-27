@@ -126,11 +126,11 @@ func set_language(lang: String) -> void:
 	apply_language()
 
 func apply_language() -> void:
-	# Until the player picks, follow the system/browser language (Korean or English).
-	# Headless runs (the dev suites) stay English so test text is deterministic.
-	if not bool(get_setting("language_chosen", false)) and DisplayServer.get_name() != "headless":
-		settings["language"] = "ko" if OS.get_locale_language() == "ko" else "en"
-		settings["korean_classroom"] = settings["language"] == "ko" or bool(get_setting("korean_classroom", false))
+	# English until the player picks. Older versions followed the browser and saved Korean,
+	# with the Korean classroom, for players who never picked: put both back.
+	if not bool(get_setting("language_chosen", false)) and str(get_setting("language", "en")) != "en":
+		settings["language"] = "en"
+		settings["korean_classroom"] = false
 	var lang := str(get_setting("language", "en"))
 	# Catalogue first, then the locale: set_locale re-translates every label right away.
 	if lang != "en" and not _catalogues.has(lang):
