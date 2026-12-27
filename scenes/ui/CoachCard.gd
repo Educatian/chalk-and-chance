@@ -212,6 +212,8 @@ static func focus_line(fb: Dictionary) -> String:
 		return str(focus.get("text", ""))
 	if (fb.get("glow", {}) as Dictionary).is_empty():
 		return "Ask one student how they got their answer, then wait."
+	if str(fb.get("summary", "")).contains("every one was") and load("res://scripts/Edition.gd").on():
+		return "Use a second kind of move next time, right after the first one lands."
 	return "Do what worked again, on purpose."
 
 ## Sections slide in one after another so the feedback reads like a conversation.

@@ -48,6 +48,21 @@ func reset_estimates() -> void:
 		theta[s] = 0.0
 		n[s] = 0.0
 
+## The whole estimate as plain data, for the new edition's save (the usual edition keeps it in memory only).
+func snapshot() -> Dictionary:
+	return {"theta": theta.duplicate(), "n": n.duplicate(), "beta": beta.duplicate(), "nb": nb.duplicate()}
+
+func restore(d) -> void:
+	reset_estimates()
+	if typeof(d) != TYPE_DICTIONARY:
+		return
+	for key in ["theta", "n", "beta", "nb"]:
+		var from = d.get(key, {})
+		if typeof(from) == TYPE_DICTIONARY:
+			for k in from:
+				if key in ["beta", "nb"] or str(k) in SKILLS:
+					(get(key) as Dictionary)[str(k)] = float(from[k])
+
 func load_cloud_summary(rows: Array) -> void:
 	reset_estimates()
 	for row in rows:

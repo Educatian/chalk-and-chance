@@ -1,5 +1,6 @@
 extends Node
 const Tuning = preload("res://scripts/Tuning.gd")
+const Edition = preload("res://scripts/Edition.gd")
 ## Single source of truth for save data: earned badges and per-student progress.
 ## See GAME_CONCEPT.md section 9.2.
 
@@ -353,6 +354,8 @@ func record_leaderboard(entry: Dictionary) -> Dictionary:
 		"evidence_trace_steps": entry.get("trace_steps", []),
 		"unix": Time.get_unix_time_from_system(),
 	}
+	if Edition.on():
+		rec["edition"] = Edition.ID
 	leaderboard_records.append(rec)
 	leaderboard_records.sort_custom(func(a, b): return int(a.get("score", 0)) > int(b.get("score", 0)))
 	while leaderboard_records.size() > 30:
@@ -515,17 +518,44 @@ func save_game() -> void:
 		"reflections": reflections,
 		"course_baseline_classes": course_baseline_classes,
 	}
-	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if Edition.on():        # its own file, with the skill record in it
+		data["edition"] = Edition.ID
+		data["competency"] = Competency.snapshot()
+		data["talk_tries"] = talk_tries
+		data["replays"] = replays
+	var f := FileAccess.open(Edition.save_path(SAVE_PATH), FileAccess.WRITE)
 	if f == null:
 		push_error("GameState: could not open save file for writing")
 		return
 	f.store_string(JSON.stringify(data, "\t"))
 	f.close()
 
+## New edition only. "scenario:child" -> how many talks, and every moment played again beside its first try.
+var talk_tries: Dictionary = {}
+var replays: Array = []
+
+## Back to a fresh start in memory; the save files are left alone.
+func start_over() -> void:
+	var fresh: Node = load("res://autoload/GameState.gd").new()
+	for p in fresh.get_property_list():
+		if int(p["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE and str(p["name"]) != "_catalogues":
+			set(p["name"], fresh.get(p["name"]))
+	fresh.free()
+	ensure_item_defaults()
+
+## First start of the new edition: language and comfort settings come over from the usual save.
+func _borrow_settings() -> void:
+	var usual = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH)) if FileAccess.file_exists(SAVE_PATH) else null
+	if typeof(usual) == TYPE_DICTIONARY and typeof(usual.get("settings", null)) == TYPE_DICTIONARY:
+		settings.merge(usual["settings"], true)
+
 func load_game() -> void:
-	if not FileAccess.file_exists(SAVE_PATH):
+	var path := Edition.save_path(SAVE_PATH)
+	if not FileAccess.file_exists(path):
+		if Edition.on():
+			_borrow_settings()
 		return
-	var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	var f := FileAccess.open(path, FileAccess.READ)
 	if f == null:
 		return
 	var txt := f.get_as_text()
@@ -590,3 +620,9 @@ func load_game() -> void:
 	reflections = _ref if typeof(_ref) == TYPE_ARRAY else []
 	var _cbc = parsed.get("course_baseline_classes", [])
 	course_baseline_classes = _cbc if typeof(_cbc) == TYPE_ARRAY else []
+	if Edition.on():
+		Competency.restore(parsed.get("competency", {}))
+		var _tt = parsed.get("talk_tries", {})
+		talk_tries = _tt if typeof(_tt) == TYPE_DICTIONARY else {}
+		var _rp = parsed.get("replays", [])
+		replays = _rp if typeof(_rp) == TYPE_ARRAY else []

@@ -17,6 +17,9 @@ var paths: Array = []
 var progress: Dictionary = {}   # path id -> step index reached
 var _last_tag := ""
 var _streak := 0
+## New edition: a move that has just landed does nothing the second time, until another one lands.
+var strict := false
+var _landed := ""
 
 static func for_persona(persona: Dictionary, win_moves_fallback: Array = []) -> RefCounted:
 	var pj = load("res://scripts/PathJudge.gd").new()
@@ -57,6 +60,10 @@ func evaluate(tag: String, wait_ok: bool = true, cut: bool = false) -> Dictionar
 		elif tag == "wait":
 			res["note"] = "the pause was under three seconds"
 		return res
+	if strict and tag == _landed:
+		res["note"] = "the same move again right away, so nothing new happened"
+		res["spent"] = true
+		return res
 	# The student's stage is the furthest step reached on ANY path: once their thinking
 	# is surfaced, every path's moves up to that stage fit. Moves that only belong to
 	# later steps are "early" (right idea, wrong moment).
@@ -80,6 +87,7 @@ func evaluate(tag: String, wait_ok: bool = true, cut: bool = false) -> Dictionar
 		var n_steps := (p["steps"] as Array).size()
 		progress[pid] = mini(maxi(int(progress[pid]), best_step + 1), n_steps)
 		res["fit"] = "advance"
+		_landed = tag
 		res["credit"] = CREDIT * (0.5 if _streak >= 1 else 1.0)
 		res["path_id"] = pid
 		res["path_label"] = str(p.get("label", pid))

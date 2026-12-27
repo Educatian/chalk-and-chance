@@ -55,6 +55,7 @@ func _build() -> void:
 	_hall.used.connect(_use_station)
 
 	# Readouts hang over the hallway ceiling: who you are on the left, the menus on the right.
+	load("res://scripts/Edition.gd").add_sign(self, Vector2(10, 52), "New edition")
 	var plate := UiKit.panel("plate")
 	plate.position = Vector2(6, 4)
 	plate.size = Vector2(330, 46)
@@ -801,7 +802,7 @@ func _mission_meta(cfg: Dictionary) -> String:
 	var mode := str(cfg.get("mode", "overworld"))
 	var format := tr(str(cfg.get("format", "discussion")).replace("_", " ").capitalize())
 	var roster: Array = cfg.get("roster", [])
-	var seconds := int(cfg.get("period_seconds", 0))
+	var seconds := int(load("res://scripts/Edition.gd").period(float(cfg.get("period_seconds", 0))))
 	var time_text := "%d:%02d" % [seconds / 60, seconds % 60] if seconds > 0 else tr("boss")
 	var badge := str(cfg.get("badge", ""))
 	var badge_text := tr("Badge: %s") % _badge_name(badge) if badge != "" else tr("No badge")

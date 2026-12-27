@@ -1,0 +1,1608 @@
+{
+ "discussion_fractions": {
+  "task": {
+   "en": "Which is bigger, 1/8 or 1/4? Show how you know.",
+   "ko": "1/8과 1/4 중 어느 것이 더 큰가요? 어떻게 아는지 보여 주세요."
+  },
+  "en": {
+   "talia_dominator": {
+    "draw": [
+     {
+      "kind": "bar",
+      "n": 8,
+      "fill": 1,
+      "w": 1.0,
+      "label": "1/8"
+     },
+     {
+      "kind": "bar",
+      "n": 4,
+      "fill": 1,
+      "w": 1.0,
+      "label": "1/4"
+     }
+    ],
+    "write": [
+     "I know this one! I always know it!"
+    ],
+    "answer": "1/4",
+    "then": {
+     "write": [
+      "Somebody else can say why."
+     ],
+     "cross": false
+    }
+   },
+   "sam_withdrawn": {
+    "draw": [
+     {
+      "kind": "bar",
+      "n": 4,
+      "fill": 0,
+      "w": 1.0,
+      "label": ""
+     }
+    ],
+    "write": [
+     "?"
+    ],
+    "answer": "",
+    "then": {
+     "write": [
+      "the pieces are bigger?"
+     ],
+     "cross": true,
+     "answer": "1/4",
+     "draw": [
+      {
+       "kind": "bar",
+       "n": 8,
+       "fill": 1,
+       "w": 1.0,
+       "label": "1/8"
+      },
+      {
+       "kind": "bar",
+       "n": 4,
+       "fill": 1,
+       "w": 1.0,
+       "label": "1/4"
+      }
+     ]
+    }
+   },
+   "diego_ell": {
+    "draw": [
+     {
+      "kind": "bar",
+      "n": 8,
+      "fill": 1,
+      "w": 1.0,
+      "label": "1/8"
+     },
+     {
+      "kind": "bar",
+      "n": 4,
+      "fill": 1,
+      "w": 1.0,
+      "label": "1/4"
+     }
+    ],
+    "write": [
+     "You can just look at it."
+    ],
+    "answer": "1/4",
+    "then": {
+     "write": [
+      "If you can't see both, you have to explain it."
+     ],
+     "cross": true
+    }
+   },
+   "jordan_skeptic": {
+    "draw": [
+     {
+      "kind": "bar",
+      "n": 8,
+      "fill": 1,
+      "w": 1.0,
+      "label": "1/8"
+     },
+     {
+      "kind": "bar",
+      "n": 4,
+      "fill": 1,
+      "w": 1.0,
+      "label": "1/4"
+     }
+    ],
+    "write": [],
+    "answer": "1/4",
+    "then": {
+     "write": [
+      "Lined them up."
+     ],
+     "cross": false
+    }
+   },
+   "priya_quiet": {
+    "draw": [
+     {
+      "kind": "bar",
+      "n": 8,
+      "fill": 1,
+      "w": 1.0,
+      "label": "1/8"
+     },
+     {
+      "kind": "bar",
+      "n": 4,
+      "fill": 1,
+      "w": 1.0,
+      "label": "1/4"
+     }
+    ],
+    "write": [
+     {
+      "t": "Because it's more"
+     },
+     "Because the pieces"
+    ],
+    "answer": "1/4",
+    "then": {
+     "write": [
+      "Same whole. More pieces means smaller pieces."
+     ],
+     "cross": true
+    }
+   },
+   "noah_g5_fractions": {
+    "draw": [
+     {
+      "kind": "bar",
+      "n": 8,
+      "fill": 1,
+      "w": 1.0,
+      "label": "1/8"
+     },
+     {
+      "kind": "bar",
+      "n": 4,
+      "fill": 1,
+      "w": 0.5,
+      "label": "1/4"
+     }
+    ],
+    "write": [
+     "8 is more than 4"
+    ],
+    "answer": "1/8",
+    "then": {
+     "write": [
+      "More pieces, so each piece is smaller."
+     ],
+     "cross": true,
+     "answer": "1/4",
+     "draw": [
+      {
+       "kind": "bar",
+       "n": 8,
+       "fill": 1,
+       "w": 1.0,
+       "label": "1/8"
+      },
+      {
+       "kind": "bar",
+       "n": 4,
+       "fill": 1,
+       "w": 1.0,
+       "label": "1/4"
+      }
+     ]
+    }
+   }
+  },
+  "ko": {
+   "talia_dominator": {
+    "draw": [
+     {
+      "kind": "bar",
+      "n": 8,
+      "fill": 1,
+      "w": 1.0,
+      "label": "1/8"
+     },
+     {
+      "kind": "bar",
+      "n": 4,
+      "fill": 1,
+      "w": 1.0,
+      "label": "1/4"
+     }
+    ],
+    "write": [
+     "저 이거 알아요! 쉬워요!"
+    ],
+    "answer": "1/4",
+    "then": {
+     "write": [
+      "왜 그런지는 다른 애가 말하기"
+     ],
+     "cross": false
+    }
+   },
+   "sam_withdrawn": {
+    "draw": [
+     {
+      "kind": "bar",
+      "n": 4,
+      "fill": 0,
+      "w": 1.0,
+      "label": ""
+     }
+    ],
+    "write": [
+     "?"
+    ],
+    "answer": "",
+    "then": {
+     "write": [
+      "아래 숫자가 더 작은 거?"
+     ],
+     "cross": true,
+     "answer": "1/4"
+    }
+   },
+   "diego_ell": {
+    "draw": [
+     {
+      "kind": "bar",
+      "n": 8,
+      "fill": 1,
+      "w": 1.0,
+      "label": "1/8"
+     },
+     {
+      "kind": "bar",
+      "n": 4,
+      "fill": 1,
+      "w": 1.0,
+      "label": "1/4"
+     }
+    ],
+    "write": [
+     "한국어로 어떻게 써요?"
+    ],
+    "answer": "1/4",
+    "then": {
+     "write": [
+      "네 개로 자르면 조각이 더 커요."
+     ],
+     "cross": true
+    }
+   },
+   "jordan_skeptic": {
+    "draw": [],
+    "write": [
+     "분수를 어디다 써요?"
+    ],
+    "answer": "",
+    "then": {
+     "write": [
+      "돈 나눠 낼 때, 요리할 때"
+     ],
+     "cross": true
+    }
+   },
+   "priya_quiet": {
+    "draw": [
+     {
+      "kind": "bar",
+      "n": 8,
+      "fill": 1,
+      "w": 1.0,
+      "label": "1/8"
+     },
+     {
+      "kind": "bar",
+      "n": 4,
+      "fill": 1,
+      "w": 1.0,
+      "label": "1/4"
+     }
+    ],
+    "write": [
+     "조각 수가 적으면 한 조각이 더 크다."
+    ],
+    "answer": "1/4",
+    "then": {
+     "write": [
+      "물어봐 주셔서 말했다."
+     ],
+     "cross": false
+    }
+   },
+   "noah_g5_fractions": {
+    "draw": [
+     {
+      "kind": "bar",
+      "n": 8,
+      "fill": 1,
+      "w": 1.0,
+      "label": "1/8"
+     },
+     {
+      "kind": "bar",
+      "n": 4,
+      "fill": 1,
+      "w": 0.5,
+      "label": "1/4"
+     }
+    ],
+    "write": [
+     "8이 4보다 크다"
+    ],
+    "answer": "1/8",
+    "then": {
+     "write": [
+      "많이 나눌수록 한 조각이 작아진다."
+     ],
+     "cross": true,
+     "answer": "1/4",
+     "draw": [
+      {
+       "kind": "bar",
+       "n": 8,
+       "fill": 1,
+       "w": 1.0,
+       "label": "1/8"
+      },
+      {
+       "kind": "bar",
+       "n": 4,
+       "fill": 1,
+       "w": 1.0,
+       "label": "1/4"
+      }
+     ]
+    }
+   }
+  }
+ },
+ "independent_fractions": {
+  "task": {
+   "en": "Practice set. 1) Which is bigger, 1/8 or 1/4?",
+   "ko": "연습 문제. 1) 1/8과 1/4 중 어느 것이 더 큰가요?"
+  },
+  "en": {
+   "riley_avoidant": {
+    "draw": [
+     {
+      "kind": "bar",
+      "n": 8,
+      "fill": 1,
+      "w": 1.0,
+      "label": "1/8"
+     },
+     {
+      "kind": "bar",
+      "n": 4,
+      "fill": 1,
+      "w": 1.0,
+      "label": "1/4"
+     }
+    ],
+    "write": [
+     {
+      "t": "It's because"
+     },
+     {
+      "t": "The big one is"
+     }
+    ],
+    "answer": "",
+    "then": {
+     "write": [
+      "More pieces, so each one is smaller."
+     ],
+     "cross": false,
+     "answer": "1/4"
+    }
+   },
+   "marcus_volatile": {
+    "draw": [
+     {
+      "kind": "bar",
+      "n": 8,
+      "fill": 1,
+      "w": 1.0,
+      "label": "1/8"
+     },
+     {
+      "kind": "bar",
+      "n": 4,
+      "fill": 1,
+      "w": 1.0,
+      "label": "1/4"
+     }
+    ],
+    "write": [
+     {
+      "t": "1) 1/8"
+     },
+     "1) 1/4 ?",
+     {
+      "t": "2) 1/2"
+     },
+     {
+      "t": "2) 1/3"
+     },
+     "2) 1/2 ?"
+    ],
+    "answer": "",
+    "then": {
+     "write": [
+      "Draw both bars first. That worked."
+     ],
+     "cross": false
+    }
+   },
+   "deshawn_offtask": {
+    "draw": [
+     {
+      "kind": "bar",
+      "n": 8,
+      "fill": 1,
+      "w": 1.0,
+      "label": "1/8"
+     },
+     {
+      "kind": "bar",
+      "n": 4,
+      "fill": 1,
+      "w": 1.0,
+      "label": "1/4"
+     }
+    ],
+    "write": [
+     "Line the bars up and you can see it."
+    ],
+    "answer": "1/4",
+    "then": {
+     "write": [
+      "4) Drew it to scale."
+     ],
+     "cross": false
+    }
+   },
+   "noah_g5_fractions": {
+    "draw": [],
+    "write": [
+     "1) 1/4",
+     "2)"
+    ],
+    "answer": "",
+    "then": {
+     "write": [
+      "2) back on this one"
+     ],
+     "cross": false
+    }
+   },
+   "meilin_anxious": {
+    "draw": [
+     {
+      "kind": "bar",
+      "n": 8,
+      "fill": 1,
+      "w": 1.0,
+      "label": "1/8"
+     },
+     {
+      "kind": "bar",
+      "n": 4,
+      "fill": 1,
+      "w": 0.5,
+      "label": "1/4"
+     }
+    ],
+    "write": [
+     "8 is bigger than 4. Checked twice."
+    ],
+    "answer": "1/8",
+    "then": {
+     "write": [
+      "8 pieces means every piece is smaller."
+     ],
+     "cross": true,
+     "answer": "1/4",
+     "draw": [
+      {
+       "kind": "bar",
+       "n": 8,
+       "fill": 1,
+       "w": 1.0,
+       "label": "1/8"
+      },
+      {
+       "kind": "bar",
+       "n": 4,
+       "fill": 1,
+       "w": 1.0,
+       "label": "1/4"
+      }
+     ]
+    }
+   },
+   "sam_withdrawn": {
+    "draw": [
+     {
+      "kind": "smudge"
+     }
+    ],
+    "write": [
+     {
+      "t": "1/8"
+     },
+     {
+      "t": "1/4"
+     },
+     {
+      "t": "1/8"
+     },
+     "1/4 ???"
+    ],
+    "answer": "",
+    "then": {
+     "write": [
+      "Just this line first."
+     ],
+     "cross": false
+    }
+   },
+   "diego_ell": {
+    "draw": [
+     {
+      "kind": "smudge"
+     }
+    ],
+    "write": [
+     "1/"
+    ],
+    "answer": "",
+    "then": {
+     "write": [
+      "Un cuarto. The pieces are bigger."
+     ],
+     "cross": true,
+     "answer": "1/4"
+    }
+   },
+   "priya_quiet": {
+    "draw": [],
+    "write": [
+     "1) 1/4",
+     "2) 1/3",
+     "3) 2/8 or 3/4 ..."
+    ],
+    "answer": "",
+    "then": {
+     "write": [
+      "3) Start here: the top numbers changed."
+     ],
+     "cross": false
+    }
+   }
+  },
+  "ko": {
+   "riley_avoidant": {
+    "draw": [],
+    "write": [
+     "1)",
+     "2)"
+    ],
+    "answer": "",
+    "then": {
+     "write": [
+      "1)번부터 모르겠다."
+     ],
+     "cross": false
+    },
+    "back": true,
+    "back_note": "학습지를 밀어 놓았다. 뒷면만 보인다."
+   },
+   "marcus_volatile": {
+    "draw": [
+     {
+      "kind": "smudge"
+     }
+    ],
+    "write": [
+     {
+      "t": "1/8"
+     },
+     {
+      "t": "1/4"
+     },
+     "말도 안 됨"
+    ],
+    "answer": "",
+    "then": {
+     "write": [
+      "첫 단계만 해 보기"
+     ],
+     "cross": true
+    }
+   },
+   "deshawn_offtask": {
+    "draw": [],
+    "write": [
+     "1)"
+    ],
+    "answer": "",
+    "then": {
+     "write": [
+      "1) 1/4"
+     ],
+     "cross": true
+    }
+   },
+   "noah_g5_fractions": {
+    "draw": [
+     {
+      "kind": "bar",
+      "n": 8,
+      "fill": 1,
+      "w": 1.0,
+      "label": "1/8"
+     },
+     {
+      "kind": "bar",
+      "n": 4,
+      "fill": 1,
+      "w": 0.5,
+      "label": "1/4"
+     }
+    ],
+    "write": [
+     "8이 4보다 크다"
+    ],
+    "answer": "1/8",
+    "then": {
+     "write": [
+      "많이 나눌수록 한 조각이 작아진다."
+     ],
+     "cross": true,
+     "answer": "1/4",
+     "draw": [
+      {
+       "kind": "bar",
+       "n": 8,
+       "fill": 1,
+       "w": 1.0,
+       "label": "1/8"
+      },
+      {
+       "kind": "bar",
+       "n": 4,
+       "fill": 1,
+       "w": 1.0,
+       "label": "1/4"
+      }
+     ]
+    }
+   },
+   "meilin_anxious": {
+    "draw": [
+     {
+      "kind": "bar",
+      "n": 8,
+      "fill": 1,
+      "w": 1.0,
+      "label": "1/8"
+     },
+     {
+      "kind": "bar",
+      "n": 4,
+      "fill": 1,
+      "w": 1.0,
+      "label": "1/4"
+     }
+    ],
+    "write": [
+     {
+      "t": "1) 1/8"
+     },
+     "1) 1/4 ?",
+     {
+      "t": "2) 1/2"
+     },
+     "2) 1/3 ?"
+    ],
+    "answer": "",
+    "then": {
+     "write": [
+      "그림을 먼저 그려 봤더니 됐다."
+     ],
+     "cross": false
+    }
+   },
+   "sam_withdrawn": {
+    "draw": [
+     {
+      "kind": "bar",
+      "n": 4,
+      "fill": 0,
+      "w": 1.0,
+      "label": ""
+     }
+    ],
+    "write": [
+     "?"
+    ],
+    "answer": "",
+    "then": {
+     "write": [
+      "아래 숫자가 더 작은 거?"
+     ],
+     "cross": true,
+     "answer": "1/4"
+    }
+   },
+   "diego_ell": {
+    "draw": [
+     {
+      "kind": "bar",
+      "n": 8,
+      "fill": 1,
+      "w": 1.0,
+      "label": "1/8"
+     },
+     {
+      "kind": "bar",
+      "n": 4,
+      "fill": 1,
+      "w": 1.0,
+      "label": "1/4"
+     }
+    ],
+    "write": [
+     "한국어로 어떻게 써요?"
+    ],
+    "answer": "1/4",
+    "then": {
+     "write": [
+      "네 개로 자르면 조각이 더 커요."
+     ],
+     "cross": true
+    }
+   },
+   "priya_quiet": {
+    "draw": [
+     {
+      "kind": "bar",
+      "n": 8,
+      "fill": 1,
+      "w": 1.0,
+      "label": "1/8"
+     },
+     {
+      "kind": "bar",
+      "n": 4,
+      "fill": 1,
+      "w": 1.0,
+      "label": "1/4"
+     }
+    ],
+    "write": [
+     "조각 수가 적으면 한 조각이 더 크다."
+    ],
+    "answer": "1/4",
+    "then": {
+     "write": [
+      "2)번도 다 풀었다."
+     ],
+     "cross": false
+    }
+   }
+  }
+ },
+ "culturally_responsive_intro": {
+  "task": {
+   "en": "1/8 or 1/4: which is more? Use something you know.",
+   "ko": "1/8과 1/4 중 어느 쪽이 더 많을까요? 내가 아는 것으로 보여 주세요."
+  },
+  "en": {
+   "jordan_skeptic": {
+    "draw": [
+     {
+      "kind": "pies",
+      "of": [
+       [
+        8,
+        1,
+        "1/8"
+       ],
+       [
+        4,
+        1,
+        "1/4"
+       ]
+      ]
+     }
+    ],
+    "write": [
+     "8 is the bigger number"
+    ],
+    "answer": "1/8",
+    "then": {
+     "write": [
+      "8 stops in one turn, so each one is a smaller turn."
+     ],
+     "cross": true,
+     "answer": "1/4"
+    }
+   },
+   "diego_ell": {
+    "draw": [
+     {
+      "kind": "pies",
+      "of": [
+       [
+        8,
+        1,
+        "1/8"
+       ],
+       [
+        4,
+        1,
+        "1/4"
+       ]
+      ]
+     }
+    ],
+    "write": [
+     "Un cuarto es..."
+    ],
+    "answer": "1/4",
+    "then": {
+     "write": [
+      "Cut in 4, the pieces are bigger than cut in 8."
+     ],
+     "cross": true
+    }
+   },
+   "riley_avoidant": {
+    "draw": [
+     {
+      "kind": "door"
+     }
+    ],
+    "write": [
+     "torch goes here"
+    ],
+    "answer": "",
+    "then": {
+     "write": [
+      "OK. The question:"
+     ],
+     "cross": false,
+     "answer": "1/4"
+    }
+   },
+   "sam_withdrawn": {
+    "draw": [
+     {
+      "kind": "pies",
+      "of": [
+       [
+        8,
+        1,
+        "octopus arms"
+       ]
+      ]
+     }
+    ],
+    "write": [
+     "1 arm = ?"
+    ],
+    "answer": "",
+    "then": {
+     "write": [
+      "1 arm is 1/8 of the arms"
+     ],
+     "cross": true
+    },
+    "back": true,
+    "back_note": "Face down on the desk. You can't see it yet."
+   },
+   "deshawn_offtask": {
+    "draw": [
+     {
+      "kind": "uneven",
+      "parts": [
+       3,
+       5,
+       2,
+       6
+      ]
+     }
+    ],
+    "write": [
+     "Nobody measures a sandwich."
+    ],
+    "answer": "",
+    "then": {
+     "write": [
+      "Not equal, so you can't call it 1/4."
+     ],
+     "cross": true
+    }
+   },
+   "noah_g5_fractions": {
+    "draw": [
+     {
+      "kind": "smudge"
+     }
+    ],
+    "write": [],
+    "answer": "",
+    "then": {
+     "write": [
+      "me and my sister: 1/2 each"
+     ],
+     "cross": false,
+     "draw": [
+      {
+       "kind": "bar",
+       "n": 2,
+       "fill": 1,
+       "w": 1.0,
+       "label": "1/2"
+      }
+     ]
+    }
+   }
+  },
+  "ko": {
+   "jordan_skeptic": {
+    "draw": [],
+    "write": [
+     "분수를 어디다 써요?"
+    ],
+    "answer": "",
+    "then": {
+     "write": [
+      "돈 나눠 낼 때, 요리할 때"
+     ],
+     "cross": true
+    }
+   },
+   "diego_ell": {
+    "draw": [
+     {
+      "kind": "pies",
+      "of": [
+       [
+        8,
+        1,
+        "1/8"
+       ],
+       [
+        4,
+        1,
+        "1/4"
+       ]
+      ]
+     }
+    ],
+    "write": [
+     "Un cuarto es..."
+    ],
+    "answer": "1/4",
+    "then": {
+     "write": [
+      "네 개로 자르면 조각이 더 커요."
+     ],
+     "cross": true
+    }
+   },
+   "riley_avoidant": {
+    "draw": [],
+    "write": [
+     "1)"
+    ],
+    "answer": "",
+    "then": {
+     "write": [
+      "첫 번째 거부터 모르겠다."
+     ],
+     "cross": true
+    },
+    "back": true,
+    "back_note": "학습지를 밀어 놓았다. 뒷면만 보인다."
+   },
+   "sam_withdrawn": {
+    "draw": [
+     {
+      "kind": "bar",
+      "n": 4,
+      "fill": 0,
+      "w": 1.0,
+      "label": ""
+     }
+    ],
+    "write": [
+     "?"
+    ],
+    "answer": "",
+    "then": {
+     "write": [
+      "아래 숫자가 더 작은 거?"
+     ],
+     "cross": true,
+     "answer": "1/4"
+    }
+   },
+   "deshawn_offtask": {
+    "draw": [],
+    "write": [
+     "이름: 준서"
+    ],
+    "answer": "",
+    "then": {
+     "write": [
+      "1) 시작함"
+     ],
+     "cross": false
+    }
+   },
+   "noah_g5_fractions": {
+    "draw": [
+     {
+      "kind": "pies",
+      "of": [
+       [
+        8,
+        1,
+        "1/8"
+       ],
+       [
+        4,
+        1,
+        "1/4"
+       ]
+      ]
+     }
+    ],
+    "write": [
+     "8이 4보다 크다"
+    ],
+    "answer": "1/8",
+    "then": {
+     "write": [
+      "많이 나눌수록 한 조각이 작아진다."
+     ],
+     "cross": true,
+     "answer": "1/4"
+    }
+   }
+  }
+ },
+ "custom_comparing_decimals": {
+  "task": {
+   "en": "Which is bigger, 0.45 or 0.5?",
+   "ko": "0.45와 0.5 중 어느 것이 더 큰가요?"
+  },
+  "en": {
+   "talia_dominator": {
+    "draw": [
+     {
+      "kind": "line",
+      "marks": [
+       [
+        "0.45",
+        0.47
+       ],
+       [
+        "0.5",
+        0.62
+       ]
+      ]
+     }
+    ],
+    "write": [
+     "Practically the same. Who has to pick?"
+    ],
+    "answer": "",
+    "then": {
+     "write": [
+      "Money: $0.50 beats $0.45"
+     ],
+     "cross": true,
+     "answer": "0.5"
+    }
+   },
+   "sam_withdrawn": {
+    "draw": [
+     {
+      "kind": "chart",
+      "rows": [
+       [
+        "0",
+        "4",
+        "5"
+       ],
+       [
+        "0",
+        "5",
+        ""
+       ]
+      ]
+     }
+    ],
+    "write": [],
+    "answer": "0.5",
+    "then": {
+     "write": [
+      "five tenths. 0.45 is only four tenths and five hundredths."
+     ],
+     "cross": false
+    }
+   },
+   "diego_ell": {
+    "draw": [],
+    "write": [
+     {
+      "t": "tenths is"
+     },
+     "tenths... hundredths..."
+    ],
+    "answer": "0.5",
+    "then": {
+     "write": [
+      "0.5 = 50 hundredths. 50 is more than 45."
+     ],
+     "cross": true
+    }
+   },
+   "jordan_skeptic": {
+    "draw": [
+     {
+      "kind": "chart",
+      "rows": [
+       [
+        "0",
+        "4",
+        "5"
+       ],
+       [
+        "0",
+        "5",
+        ""
+       ]
+      ]
+     }
+    ],
+    "write": [
+     "I can explain the whole thing!"
+    ],
+    "answer": "0.5",
+    "then": {
+     "write": [
+      "Said mine. Somebody else can say why."
+     ],
+     "cross": false
+    }
+   },
+   "priya_quiet": {
+    "draw": [],
+    "write": [
+     "0.45     0.5"
+    ],
+    "answer": "",
+    "then": {
+     "write": [
+      "0.5 = 0.50, so 0.50 is more than 0.45?"
+     ],
+     "cross": false,
+     "answer": "0.5"
+    }
+   },
+   "noah_g5_fractions": {
+    "draw": [
+     {
+      "kind": "line",
+      "marks": [
+       [
+        "0.45",
+        0.7
+       ],
+       [
+        "0.5",
+        0.2
+       ]
+      ]
+     }
+    ],
+    "write": [
+     "45 is more than 5"
+    ],
+    "answer": "0.45",
+    "then": {
+     "write": [
+      "0.5 = 0.50. 50 is more than 45."
+     ],
+     "cross": true,
+     "answer": "0.5",
+     "draw": [
+      {
+       "kind": "line",
+       "marks": [
+        [
+         "0.45",
+         0.45
+        ],
+        [
+         "0.5",
+         0.6
+        ]
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "ko": {
+   "talia_dominator": {
+    "draw": [
+     {
+      "kind": "line",
+      "marks": [
+       [
+        "0.45",
+        0.7
+       ],
+       [
+        "0.5",
+        0.2
+       ]
+      ]
+     }
+    ],
+    "write": [
+     "45가 5보다 훨씬 크다! 쉬움!"
+    ],
+    "answer": "0.45",
+    "then": {
+     "write": [
+      "0.5 = 0.50. 0.1이 5개니까 더 크다."
+     ],
+     "cross": true,
+     "answer": "0.5",
+     "draw": [
+      {
+       "kind": "line",
+       "marks": [
+        [
+         "0.45",
+         0.45
+        ],
+        [
+         "0.5",
+         0.6
+        ]
+       ]
+      }
+     ]
+    }
+   },
+   "sam_withdrawn": {
+    "draw": [],
+    "write": [
+     "0.45가 숫자가 더 많다?"
+    ],
+    "answer": "0.45",
+    "then": {
+     "write": [
+      "0을 붙이면 0.50. 0.50 > 0.45?"
+     ],
+     "cross": true,
+     "answer": "0.5"
+    }
+   },
+   "diego_ell": {
+    "draw": [
+     {
+      "kind": "chart",
+      "rows": [
+       [
+        "0",
+        "4",
+        "5"
+       ],
+       [
+        "0",
+        "5",
+        ""
+       ]
+      ]
+     }
+    ],
+    "write": [
+     "45 > 5. 근데 자리가 같지 않아요."
+    ],
+    "answer": "0.45",
+    "then": {
+     "write": [
+      "0.5는 0.01이 50개. 50 > 45"
+     ],
+     "cross": true,
+     "answer": "0.5"
+    }
+   },
+   "jordan_skeptic": {
+    "draw": [],
+    "write": [
+     "45가 5보다 큼. 함정 문제?"
+    ],
+    "answer": "0.45",
+    "then": {
+     "write": [
+      "1000원의 0.5는 500원, 0.45는 450원"
+     ],
+     "cross": true,
+     "answer": "0.5"
+    }
+   },
+   "priya_quiet": {
+    "draw": [
+     {
+      "kind": "chart",
+      "rows": [
+       [
+        "0",
+        "4",
+        "5"
+       ],
+       [
+        "0",
+        "5",
+        ""
+       ]
+      ]
+     }
+    ],
+    "write": [
+     "틀리게 말할까 봐 안 말함"
+    ],
+    "answer": "0.5",
+    "then": {
+     "write": [
+      "0.45는 0.1이 4개, 0.01이 5개밖에 안 된다."
+     ],
+     "cross": true
+    }
+   },
+   "noah_g5_fractions": {
+    "draw": [
+     {
+      "kind": "line",
+      "marks": [
+       [
+        "0.45",
+        0.7
+       ],
+       [
+        "0.5",
+        0.2
+       ]
+      ]
+     }
+    ],
+    "write": [
+     "45가 5보다 크다"
+    ],
+    "answer": "0.45",
+    "then": {
+     "write": [
+      "0.5 = 0.50. 50이 45보다 크다."
+     ],
+     "cross": true,
+     "answer": "0.5",
+     "draw": [
+      {
+       "kind": "line",
+       "marks": [
+        [
+         "0.45",
+         0.45
+        ],
+        [
+         "0.5",
+         0.6
+        ]
+       ]
+      }
+     ]
+    }
+   }
+  }
+ },
+ "reading_main_idea": {
+  "task": {
+   "en": "Read the honeybee article. What is the main idea? Write one sentence.",
+   "ko": "꿀벌 글을 읽고 중심 생각을 한 문장으로 쓰세요."
+  },
+  "en": {
+   "talia_dominator": {
+    "draw": [],
+    "write": [
+     "I usually know it. I don't know this one."
+    ],
+    "answer": "",
+    "then": {
+     "write": [
+      "Mostly about how bees help flowers make seeds?"
+     ],
+     "cross": true
+    }
+   },
+   "sam_withdrawn": {
+    "draw": [],
+    "write": [
+     "I copied the first sentence. It comes first, so it's the main idea."
+    ],
+    "answer": "",
+    "then": {
+     "write": [
+      "That was one detail. The whole article is about how bees help plants."
+     ],
+     "cross": true
+    }
+   },
+   "diego_ell": {
+    "draw": [],
+    "write": [
+     "Las abejas y las flores se necesitan.",
+     "Bees and flowers need each other."
+    ],
+    "answer": "",
+    "then": {
+     "write": [
+      "Spanish first, so I knew it was what I meant."
+     ],
+     "cross": false
+    }
+   },
+   "jordan_skeptic": {
+    "draw": [],
+    "write": [
+     "I read it. Why does it need a main idea?"
+    ],
+    "answer": "",
+    "then": {
+     "write": [
+      "It's like the headline. Tells you the point fast."
+     ],
+     "cross": true
+    }
+   },
+   "priya_quiet": {
+    "draw": [],
+    "write": [
+     "1) Bees help plants.",
+     "2) Flowers need bees.",
+     "3) Bees matter to the garden."
+    ],
+    "answer": "",
+    "then": {
+     "write": [
+      "I'll say one. Somebody can check if it fits."
+     ],
+     "cross": false
+    }
+   },
+   "noah_g5_fractions": {
+    "draw": [],
+    "write": [
+     {
+      "t": "It's about bees and also flowers and"
+     },
+     {
+      "t": "Bees go to flowers and then"
+     }
+    ],
+    "answer": "",
+    "then": {
+     "write": [
+      "Bees matter because they help plants make seeds."
+     ],
+     "cross": false
+    }
+   }
+  },
+  "ko": {
+   "talia_dominator": {
+    "draw": [],
+    "write": [
+     "벌 얘기!!! 벌!!!"
+    ],
+    "answer": "",
+    "then": {
+     "write": [
+      "왜 그게 중심 생각인지는 다른 애가 말하기"
+     ],
+     "cross": false
+    }
+   },
+   "sam_withdrawn": {
+    "draw": [
+     {
+      "kind": "smudge"
+     }
+    ],
+    "write": [],
+    "answer": "",
+    "then": {
+     "write": [
+      "벌이 꽃 자라는 걸 도와주는 이야기?"
+     ],
+     "cross": false
+    }
+   },
+   "diego_ell": {
+    "draw": [],
+    "write": [
+     "중심 생각 = 제일 큰 거?"
+    ],
+    "answer": "",
+    "then": {
+     "write": [
+      "전부 합친 것. 벌이 식물 돕는 이야기."
+     ],
+     "cross": true
+    }
+   },
+   "jordan_skeptic": {
+    "draw": [],
+    "write": [
+     "그냥 읽으면 되는데 왜 찾아요?"
+    ],
+    "answer": "",
+    "then": {
+     "write": [
+      "뉴스 제목 같은 것. 요점을 빨리 알려 준다."
+     ],
+     "cross": true
+    }
+   },
+   "priya_quiet": {
+    "draw": [],
+    "write": [
+     "벌하고 꽃은 살아가려면 서로가 필요하다."
+    ],
+    "answer": "",
+    "then": {
+     "write": [
+      "물어봐 주셔서 말했다."
+     ],
+     "cross": false
+    }
+   },
+   "noah_g5_fractions": {
+    "draw": [],
+    "write": [
+     "첫 문장을 그대로 옮겨 씀. 제일 먼저 나오니까."
+    ],
+    "answer": "",
+    "then": {
+     "write": [
+      "첫 문장은 세부 내용 하나. 글 전체가 하는 말을 찾기."
+     ],
+     "cross": true
+    }
+   }
+  }
+ }
+}

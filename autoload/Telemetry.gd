@@ -15,6 +15,7 @@ var _last_mouse_motion_ms := 0
 var _last_mouse_pos := Vector2.INF
 var _last_flush_ms := 0
 const InputFeel = preload("res://scripts/InputFeel.gd")
+const Edition = preload("res://scripts/Edition.gd")
 const AUTO_FLUSH_MS := 12000  ## push buffered events to the cloud at least this often
 var anon_id: String = ""      ## stable per-browser id for un-logged-in (demo) play
 var _session_start_ms := 0
@@ -33,7 +34,7 @@ const CONVERSATION_EVENT_TYPES := {
 
 func _ready() -> void:
 	_net = DisplayServer.get_name() != "headless"
-	session_id = "sess_%d_%d" % [int(Time.get_unix_time_from_system()), (Time.get_ticks_usec() % 100000)]
+	session_id = Edition.session_id("sess_%d_%d" % [int(Time.get_unix_time_from_system()), (Time.get_ticks_usec() % 100000)])
 	anon_id = _load_or_make_anon_id()
 	_session_start_ms = Time.get_ticks_msec()
 	DirAccess.make_dir_recursive_absolute("user://telemetry")
@@ -49,6 +50,11 @@ func _ready() -> void:
 	# the first half-second after a scene loads still records its button label (the periodic
 	# scan is a backstop). Raw mouse events capture the click either way.
 	get_tree().node_added.connect(_on_node_added)
+
+## Leaving the new edition (a class sign-in): nothing of it may run on under the class session.
+func start_new_session() -> void:
+	session_id = "sess_%d_%d" % [int(Time.get_unix_time_from_system()), (Time.get_ticks_usec() % 100000)]
+	_conversation_events.clear()
 
 func _on_node_added(n: Node) -> void:
 	if n is Button:
@@ -220,6 +226,8 @@ func log_event(d: Dictionary) -> void:
 		d["class_code"] = Auth.class_code
 	else:
 		d["anon_id"] = anon_id
+	if Edition.on():
+		d["edition"] = Edition.ID
 	_capture_conversation_event(d)
 	_write(d)
 	# Always buffer for cloud upload (signed-in OR anonymous demo). Buffering does not
@@ -465,6 +473,9 @@ func flush() -> void:
 
 ## Push the current ECD competency estimate to the learner's account.
 func upload_competency() -> void:
+	if Edition.on():
+		GameState.save_game()      # the skill record lives in its own save; it is never uploaded
+		return
 	if not _net or not Auth.signed_in():
 		return
 	var skills: Array = []

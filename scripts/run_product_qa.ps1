@@ -20,7 +20,8 @@ $scenes = @(
   @{ Name = "Telemetry/xAPI"; Args = @("--headless", "--path", ".", "--scene", "res://scenes/dev/TelemetryTest.tscn"); Expect = "TELEMETRY TEST: PASS" },
   @{ Name = "Overworld ecology"; Args = @("--headless", "--path", ".", "--scene", "res://scenes/dev/OverworldTest.tscn"); Expect = "OVERWORLD OK" },
   @{ Name = "Multi-path judge + coaching"; Args = @("--headless", "--path", ".", "--scene", "res://scenes/dev/PathJudgeTest.tscn"); Expect = "PATHJUDGE PASS" },
-  @{ Name = "Main game fixes"; Args = @("--headless", "--path", ".", "--scene", "res://scenes/dev/MainGameFixTest.tscn"); Expect = "MAIN GAME FIX TEST: PASS" }
+  @{ Name = "Main game fixes"; Args = @("--headless", "--path", ".", "--scene", "res://scenes/dev/MainGameFixTest.tscn"); Expect = "MAIN GAME FIX TEST: PASS" },
+  @{ Name = "New edition"; Args = @("--headless", "--path", ".", "--scene", "res://scenes/dev/NewEditionTest.tscn"); Expect = "NEW EDITION TEST: PASS" }
 )
 
 if (-not (Test-Path $GodotPath)) {

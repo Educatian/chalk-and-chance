@@ -24,6 +24,7 @@ const ThinkRing = preload("res://scripts/ThinkRing.gd")
 const ResultsCard = preload("res://scripts/ResultsCard.gd")
 const EncounterStage = preload("res://scenes/encounter/EncounterStage.gd")
 const TalkLayout = preload("res://scenes/encounter/TalkLayout.gd")
+const Edition = preload("res://scripts/Edition.gd")
 const METER_W := 84.0            # authored width of a meter bar
 ## v2 layout (480x270 authored = 1 unit per texel): portrait panel left, meters and the
 ## student's line in chalkboard panels right, verdict + coach line, move buttons below.
@@ -165,6 +166,7 @@ var _meters_live := false      # false while building: bars snap; true after: ba
 var _meter_delay := 0.0
 var _meter_nodes: Array = []
 var _result_card: Control = null
+var _ed: Node = null              # NewTalk: all of the new edition here; null in the usual one
 
 func _ready() -> void:
 	_apply_upgrade_baselines()
@@ -194,6 +196,8 @@ func setup(data: Dictionary) -> void:
 	_scaffold = Scaffold.level_for(Scaffold.skills_for_moves(win_moves))
 	_apply_scaffold()
 	_refresh_praise_hint()
+	if _ed != null:
+		_ed.begin()
 	_maybe_prompt_notice()   # B2: the strip names this student
 
 ## Warm demander / care ethic: a relationship built in earlier periods carries over and
@@ -322,7 +326,7 @@ func _apply_scaffold() -> void:
 				_set_coach("")
 
 func _refresh_intro() -> void:
-	var show_need := _support_level() >= Scaffold.PARTIAL
+	var show_need := _support_level() >= Scaffold.PARTIAL and _ed == null   # the new edition tells it afterwards
 	if _name_label != null:
 		_name_label.text = ("ENCOUNTER  -  %s  (%s)" % [display_name, target_concept]) if show_need else "ENCOUNTER  -  %s" % display_name
 	if _need_label != null:
@@ -572,6 +576,10 @@ func _build_ui() -> void:
 	_talk.setup({"speech": _plates[2], "strip": _plates[3], "tab": _plates[4], "need": _need_label,
 		"bubble": _layer.get_node("DialogueBubble"), "dialogue": _dialogue, "coach": _coach, "result": _result,
 		"chip": _outcome_chip, "vee": vee, "stage": _stage, "has_items": not _item_buttons.is_empty()})
+	if Edition.on():
+		_ed = load("res://scenes/new_edition/NewTalk.gd").new()
+		add_child(_ed)
+		_ed.build(self)
 
 # --- hands on: pieces on the desk (optional, unscored) ------------------------------------------
 
@@ -597,7 +605,7 @@ func _open_mat() -> void:
 	if _pieces_btn == null or _resolved or (_mat != null and _mat.visible) or (_notice_panel != null and _notice_panel.visible):
 		return
 	if _mat == null:
-		_mat = PieceMat.new()
+		_mat = PieceMat.new() if _ed == null else _ed.make_mat(_piece_kind)
 		_mat.setup(_piece_kind)
 		_layer.add_child(_mat)
 		_mat.position = Vector2(16, 388)
@@ -914,7 +922,8 @@ func _on_move(tag: String) -> void:
 	# Connect is handled locally: it is deterministic asset/relationship state, not an
 	# LLM round-trip. First press NOTICES the asset (attend/interpret); the next CONNECTS.
 	if tag == "connect":
-		_do_connect()
+		if _ed == null or not _ed.connect_move():
+			_do_connect()
 		return
 	_dispatch_move(tag, "")
 
@@ -1078,6 +1087,8 @@ func _praise_specific() -> bool:
 	return _pj != null and _pj.fits_now("praise")
 
 func _on_reply(resp: Dictionary) -> void:
+	if _ed != null:
+		_ed.before(resp)
 	var ptags: Array = resp.get("judge", {}).get("move_tags", [])
 	if ptags.size() > 0 and str(ptags[0]) == "praise":
 		var pj: Dictionary = resp.get("judge", {})
@@ -1172,6 +1183,8 @@ func _on_reply(resp: Dictionary) -> void:
 	# Live ECD competency estimate (in-engine multivariate Elo over the same evidence).
 	Competency.observe(tag0, role_id, win_moves, judge, deltas)
 
+	if _ed != null:
+		_ed.after(resp, tag0, fit)
 	# Judgment, scoring and logging are done. Game state continues immediately (same
 	# timing as before); only the presentation is staged by the beat.
 	_play_turn_beat(kind, before)
@@ -1212,6 +1225,8 @@ func _do_connect() -> void:
 		else:
 			_set_coach("Coach Vee: %s  Press Connect again to tie the lesson to it." % hint)
 		_update_portrait("thinking")
+		if _ed != null:
+			_ed.connected(true)
 		_play_turn_beat(TurnBeat.NEUTRAL, before)
 		_arm_turn()
 		return
@@ -1238,6 +1253,8 @@ func _do_connect() -> void:
 		"reaction": line, "meter": "Rapport up | Engagement up", "student": display_name,
 		"fit": str(cfit.get("fit", "")), "path": str(cfit.get("path_label", ""))})
 	_update_portrait("excited" if connect_resolves else "thinking")
+	if _ed != null:
+		_ed.connected(false)
 	var ckind := TurnBeat.RIGHT if (connect_resolves or connect_advances) else TurnBeat.NEUTRAL
 	_play_turn_beat(ckind, before)
 	if connect_resolves and understanding >= WIN_UNDERSTANDING:
@@ -1268,7 +1285,7 @@ func _update_contingency(targets: bool, tag: String) -> void:
 		if _pj != null and not _pj.paths.is_empty():
 			var p: Dictionary = _pj.paths[0]
 			way = " One way in: %s (start with %s)." % [str(p.get("label", "")), str((p["steps"] as Array)[0][0]).capitalize()]
-		_set_coach("Coach Vee steps in: %s needs %s.%s" % [display_name, target_concept.to_lower(), way])
+		_set_coach("Coach Vee steps in: %s needs %s.%s" % [display_name, target_concept.to_lower(), way] if _ed == null else _ed.step_in_line(way))
 		Telemetry.log_event({"event": "scaffold_step_in", "persona_id": persona_id, "scenario_id": str(Game.current_scenario_id), "level": int(_scaffold["level"])})
 
 func _check_win(targets: bool, tags: Array) -> bool:
@@ -1290,19 +1307,22 @@ func _win(route: String = "reasoning") -> void:
 	_resolved = true
 	_busy = true
 	_disable_moves()
+	if _ed != null:
+		_ed.won()
+	var earned := target_badge if _ed == null or _ed.clears() else ""   # new edition: a D finishes the talk without the badge
 	Telemetry.log_event({"event": "resolve", "scenario_id": str(Game.current_scenario_id), "persona_id": persona_id, "route": route,
-		"turns": _turns, "understanding": understanding, "badge": target_badge,
+		"turns": _turns, "understanding": understanding, "badge": earned,
 		"bond": GameState.bond(persona_id)})
 	Telemetry.upload_competency()
 	Telemetry.flush()   # push this lesson's events to the learner's cloud account
-	var reward := GameState.award_badge(target_badge)
+	var reward := GameState.award_badge(earned) if earned != "" else {}
 	if _practice_goal_active:
 		GameState.add_teacher_xp(35, "practice_goal:%s" % str(Game.current_scenario_id))
 	var run_record := GameState.record_leaderboard({
 		"scenario_id": str(Game.current_scenario_id),
 		"title": str(_scenario_context.get("title", display_name)),
 		"mode": "1:1 Encounter",
-		"badge": target_badge,
+		"badge": earned,
 		"score": int(round(understanding * 100.0)) + maxi(0, 42 - _turns * 4) + int(round(GameState.bond(persona_id) * 30.0)),
 		"detail": "%s reached in %d turns; bond %d%%" % [display_name, _turns, int(round(GameState.bond(persona_id) * 100.0))],
 		"level_up": bool(reward.get("level_up", false)),
@@ -1373,7 +1393,7 @@ func _show_session_complete_panel(badge_id: String, reward: Dictionary, run_reco
 	var parts := _result_parts()
 	var weak := ResultsCard.weakest(parts)
 	var rank := str(run_record.get("rank", "-"))
-	var card := ResultsCard.build(_layer, {
+	var data := {
 		"title": "Done with %s  ·  score %d" % [display_name, int(run_record.get("score", 0))],
 		"rank": rank,
 		"verdict": ResultsCard.verdict(rank, str(parts[weak]["label"])),
@@ -1396,7 +1416,8 @@ func _show_session_complete_panel(badge_id: String, reward: Dictionary, run_reco
 			Music.duck(false),
 		"buttons": [{"label": "Return to room", "primary": true,
 			"cb": func(): SceneRouter.change_scene("res://scenes/overworld/Overworld.tscn")}],
-	})
+	}
+	var card := ResultsCard.build(_layer, data if _ed == null else _ed.card(data))
 	card.name = "SessionComplete"
 	_result_card = card
 	for b in card.find_children("*", "Button", true, false):

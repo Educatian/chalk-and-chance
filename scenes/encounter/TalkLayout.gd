@@ -25,6 +25,8 @@ var chip: Label
 var vee: Control
 var stage: Control
 var has_items := false
+var strip_top := 0.0           # new edition: the coach strip stops growing here, so the paper beside it keeps its room
+var on_fit := Callable()
 var _sizes := {}
 var _home := {}
 
@@ -43,10 +45,11 @@ func fit() -> void:
 	var said := _height(dialogue)
 	var tip := _height(coach)
 	for i in 12:
-		if FLOOR - COACH_ONE - _extra(tip) - GAP - _page(said) >= top:
+		var tall := FLOOR - COACH_ONE - _extra(tip) < strip_top
+		if not tall and FLOOR - COACH_ONE - _extra(tip) - GAP - _page(said) >= top:
 			break
 		# whichever takes more room gives a pixel
-		var l := dialogue if said > tip else coach
+		var l := dialogue if said > tip and not tall else coach
 		l.add_theme_font_size_override("font_size", maxi(12, l.get_theme_font_size("font_size") - 1))
 		said = _height(dialogue)
 		tip = _height(coach)
@@ -68,6 +71,8 @@ func fit() -> void:
 	var half := func(r: Rect2) -> Rect2: return Rect2(r.position * 0.5, r.size * 0.5)
 	dialogue.set_meta("qa_container_rect", half.call(Rect2(bubble.position, bubble.size)))
 	dialogue.set_meta("qa_text_rect", half.call(Rect2(dialogue.position, dialogue.size)))
+	if on_fit.is_valid():
+		on_fit.call()
 
 func _page(said: float) -> float:
 	return maxf(54.0, said + PAD.x + PAD.y)

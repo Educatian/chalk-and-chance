@@ -1,5 +1,6 @@
 extends Control
 const NetGuard = preload("res://scripts/NetGuard.gd")
+const Edition = preload("res://scripts/Edition.gd")
 const Content = preload("res://scripts/Content.gd")
 const Cast = preload("res://scripts/Cast.gd")
 const UiKit = preload("res://scripts/UiKit.gd")
@@ -716,16 +717,25 @@ func _on_move(tag: String) -> void:
 			_result.text = "Whole-class check  |  Comprehension %s  |  everyone answers" % _signed(int(round(comprehension - old_comp3)))
 			_coach.text = "Coach Vee: everybody answered. Now you know where the room is."
 			_react_many("thinking", "exclaim", students.size())
+	# New edition: the same check or pause twice in a row finds out nothing new.
+	var spent := Edition.on() and tag in ["wait", "poll", "reexplain"] and not _move_history.is_empty() and str(_move_history[-1]["tag"]) == tag
+	if spent:
+		comprehension = before[1]
+		attention = before[2]
+		composure = before[3]
+		_result.text = "The same move again did nothing new. Try another one."
+		_coach.text = "Coach Vee: you just did that. Teach the next part, or ask someone."
 	if tag == "ask":
 		_row.ask(sel)
 	elif tag == "poll":
 		_row.show_answers(comprehension)
-	_observe_lecture_competency(tag, wait_ok, gap)
-	var productive := _lecture_move_productive(tag, wait_ok, gap)
+	if not spent:
+		_observe_lecture_competency(tag, wait_ok, gap)
+	var productive := _lecture_move_productive(tag, wait_ok, gap) and not spent
 	_move_history.append({"turn": _move_history.size() + 1, "tag": tag, "targets": productive,
 		"construct": _lecture_construct(tag), "reaction": _dialogue.text, "meter": _result.text,
 		"student": str(students[sel]["name"]) if tag == "ask" and sel >= 0 and sel < students.size() else "",
-		"note": "" if productive else _lecture_miss_note(tag, wait_ok, gap), "scaffold": int(_scaffold["level"])})
+		"note": "" if productive else "the same move again right away, so nothing new happened" if spent else _lecture_miss_note(tag, wait_ok, gap), "scaffold": int(_scaffold["level"])})
 	_last_evidence = {
 		"attempt_id": _attempt_id,
 		"scenario_attempt": _scenario_attempt,
@@ -734,7 +744,7 @@ func _on_move(tag: String) -> void:
 		"opportunity_present": opportunity != "none",
 		"opportunity_type": opportunity,
 		"productive_move": productive,
-		"miss_reason": "" if productive else _lecture_miss_note(tag, wait_ok, gap),
+		"miss_reason": "" if productive else "repeated" if spent else _lecture_miss_note(tag, wait_ok, gap),
 		"evidence_rule_version": EVIDENCE_RULE_VERSION,
 		"state_before": state_before,
 		"state_after": _lecture_state(),
@@ -989,7 +999,8 @@ func _finish(won: bool) -> void:
 	if won:
 		var badge := str(scenario.get("badge", ""))
 		var reward := {}
-		if badge != "":
+		var cleared := not Edition.on() or Edition.clears(GameState._rank_for_score(int(round(comprehension + attention + composure * 0.5 + progress * 0.5))))
+		if badge != "" and cleared:
 			reward = GameState.award_badge(badge)
 			if bool(reward.get("level_up", false)):
 				_result.text = "Level %d reached. Upgrade point earned." % int(reward.get("level_after", GameState.teacher_level))
@@ -1011,7 +1022,9 @@ func _finish(won: bool) -> void:
 		_coach.text = "Coach Vee: you got through it and kept them with you. Comprehension %d%%. Good pacing." % int(comprehension)
 		for i in range(students.size()):
 			_react(i, "excited", "exclaim")
-		_show_complete_panel(true, reward, run_record)
+		if not cleared:
+			_coach.text = "Coach Vee: you finished, but a D doesn't clear the mission. Check in with them more on the next try."
+		_show_complete_panel(cleared, reward, run_record)
 	else:
 		Sfx.play("turn_wrong")
 		if attention <= 0.0:

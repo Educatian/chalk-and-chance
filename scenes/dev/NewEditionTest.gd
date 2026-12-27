@@ -1,0 +1,495 @@
+extends Node
+## Headless checks for the new edition: off unless a link asks, never with a class, its own save, every
+## record labelled, and each thing it adds. The usual edition is covered by the other tests.
+##   godot --headless --path . --scene res://scenes/dev/NewEditionTest.tscn
+const Edition = preload("res://scripts/Edition.gd")
+const Cast = preload("res://scripts/Cast.gd")
+const UiText = preload("res://scripts/UiText.gd")
+const PathJudge = preload("res://scripts/PathJudge.gd")
+const MoveLabel = preload("res://scripts/MoveLabel.gd")
+const StudentPaper = preload("res://scenes/new_edition/StudentPaper.gd")
+const VoiceTurn = preload("res://scenes/new_edition/VoiceTurn.gd")
+const OLD := "user://save_1.json"
+const TALKS := ["discussion_fractions", "independent_fractions", "culturally_responsive_intro", "custom_comparing_decimals", "reading_main_idea"]
+
+var _bad := 0
+var _n := 0
+
+class FakeEar:
+	var supported := true
+	var phase := "off"
+	var text := ""
+	var error := ""
+	var lang := ""
+	func start(l: String) -> void:
+		lang = l
+		phase = "asking"
+	func stop() -> void:
+		phase = "done"
+	func read() -> Dictionary:
+		return {"phase": phase, "text": text, "error": error}
+
+func _ok(what: String, good: bool, more = "") -> void:
+	_n += 1
+	print("NEW | [%s] %s %s" % ["OK " if good else "BAD", what, "" if good else str(more)])
+	if not good:
+		_bad += 1
+
+func _ready() -> void:
+	LLMClient.use_stub = true
+	TTSClient.enabled = false
+	_link()
+	var old := _old_save()
+	Edition.force(true)
+	Telemetry.start_new_session()
+	Telemetry.session_id = Edition.session_id(Telemetry.session_id)
+	GameState.start_over()
+	GameState.load_game()
+	_ok("comfort settings come over from the usual save", bool(GameState.get_setting("large_text", false)))
+	_ok("progress does not", GameState.badges.is_empty(), GameState.badges)
+	for s in [["cinematics", false], ["text_reveal", "instant"], ["reduced_motion", true], ["large_text", false]]:
+		GameState.settings[s[0]] = s[1]
+	UiText.apply_text_scale()
+	_labels()
+	_rules()
+	for loc in ["en", "ko"]:
+		GameState.set_language(loc)
+		for big in [false, true]:
+			GameState.settings["large_text"] = big
+			UiText.apply_text_scale()
+			_papers(loc, big)
+	GameState.settings["large_text"] = false
+	UiText.apply_text_scale()
+	for loc in ["en", "ko"]:
+		GameState.set_language(loc)
+		await _whole_talk(loc)
+	GameState.set_language("en")
+	await _leave_and_return()
+	await _bell()
+	await _low_grade()
+	await _connect()
+	await _voice()
+	await _line()
+	await _room_modes()
+	_skill_record()
+	_sign_in(old)
+	print("NEW EDITION TEST: %s (%d checks)" % ["PASS" if _bad == 0 else "FAIL %d" % _bad, _n])
+	get_tree().quit(0 if _bad == 0 else 1)
+
+# --- the switch --------------------------------------------------------------------------------
+
+func _link() -> void:
+	_ok("off by default", not Edition.on() and Edition.save_path(OLD) == OLD and Edition.period(120.0) == 120.0 and Edition.clears("D"))
+	_ok("a link that asks", Edition.link_asks("?edition=new", "") and Edition.link_asks("", "#edition=new"))
+	for q in ["", "?edition=old", "?edition=", "?new=edition", "?edition=new&class_code=UA-CAT531-SUMMER26", "?class_code=X&edition=new", "?cat531=1&edition=new",
+			"?CLASS_CODE=x&edition=new", "?edition=new&cat100=1"]:
+		_ok("no new edition for '%s'" % q, not Edition.link_asks(q, ""))
+	_ok("a class in the hash counts too", not Edition.link_asks("?edition=new", "#class_code=UA-CAT100-SUMMER26"))
+	Edition.force(true)
+	Auth.token = "test"
+	Auth.user_id = "test"
+	_ok("signed in: always off", Auth.signed_in() and not Edition.on())
+	Auth.token = ""
+	Auth.user_id = ""
+	Edition.force(false)
+
+func _old_save() -> String:
+	GameState.start_over()
+	GameState.badges = ["echo"]
+	GameState.settings["large_text"] = true
+	GameState.teacher_xp = 321
+	GameState.save_game()
+	var t := FileAccess.get_file_as_string(OLD)
+	_ok("a usual save has no word of the edition", not t.contains("edition") and not t.contains("talk_tries") and not t.contains("competency"))
+	return t
+
+func _labels() -> void:
+	Telemetry.log_event({"event": "test_label"})
+	_ok("session id says which edition", Telemetry.session_id.begins_with("new-1-"), Telemetry.session_id)
+	_ok("every event carries the label", str(_events()[-1].get("edition", "")) == Edition.ID)
+	_ok("every AI request carries the label", str(LLMClient.stamp_ids({}).get("edition", "")) == Edition.ID)
+	var rec := GameState.record_leaderboard({"scenario_id": "x", "title": "x", "mode": "1:1 Encounter", "score": 50})
+	_ok("every score row carries the label", str(rec.get("edition", "")) == Edition.ID)
+	GameState.leaderboard_records.clear()
+
+func _events() -> Array:
+	return Telemetry._buffer
+
+func _since(n: int, event: String) -> Array:
+	return _events().slice(n).filter(func(e): return str(e.get("event", "")) == event)
+
+# --- one move alone, and more than one good way ---------------------------------------------------
+
+func _plays(persona: Dictionary, picks: Array) -> int:
+	var pj: RefCounted = PathJudge.for_persona(persona)
+	pj.strict = true
+	var u := 0.15
+	for i in 40:
+		var f: Dictionary = pj.evaluate(str(picks[i % picks.size()]), true)
+		u += float(f["credit"])
+		if u >= 0.85 and str(f["fit"]) == "advance":
+			return i + 1
+	return 0
+
+func _rules() -> void:
+	var tags := ["elicit", "extend", "revoice", "praise", "connect", "redirect", "wait", "tell"]
+	var seats := 0
+	for id in TALKS + ["science_force_motion", "gym_capstone"]:
+		var cfg: Dictionary = Cast.scenario(id)
+		for seat in cfg.get("roster", []):
+			var p: Dictionary = Cast.persona(cfg, str(seat["id"]))
+			if p.is_empty():
+				continue
+			seats += 1
+			var alone: Array = tags.filter(func(t): return _plays(p, [t]) > 0)
+			var pairs := 0
+			for a in tags.size():
+				for b in range(a + 1, tags.size()):
+					if _plays(p, [tags[a], tags[b]]) > 0 or _plays(p, [tags[b], tags[a]]) > 0:
+						pairs += 1
+			if not alone.is_empty() or pairs < 2:
+				_ok("%s / %s: no single move wins, two ways do" % [id, seat["id"]], false, "alone %s pairs %d" % [alone, pairs])
+	_ok("in all %d seats no single move wins and two or more ways do" % seats, seats > 20 and _bad == 0, seats)
+	_ok("menu moves are sure", MoveLabel.certainty("", "elicit")["sure"])
+	_ok("clear words are sure", MoveLabel.certainty("Can you walk me through how you got that?", "elicit")["sure"])
+	var mixed: Dictionary = MoveLabel.certainty("Good job, how did you get that?", "elicit")
+	_ok("two moves in one line: not sure, and says which", not mixed["sure"] and mixed["also"] == "praise", mixed)
+	_ok("no known words: not sure", not MoveLabel.certainty("Hmm, eighths.", "elicit")["sure"])
+
+func _papers(loc: String, big: bool) -> void:
+	var made := 0
+	var cut: Array = []
+	for id in TALKS:
+		var cfg: Dictionary = Cast.scenario(id)
+		for seat in cfg.get("roster", []):
+			var pid := str(seat["id"])
+			var p := StudentPaper.new()
+			add_child(p)
+			p.show_work(StudentPaper.for_child(id, pid, Cast.persona(cfg, pid)), Rect2(12, 126, 288, 212))
+			made += 1
+			p.turn_over()
+			if p._box.get_child_count() < 2:
+				cut.append(pid + " empty")
+			p.fit(156.0 if big else 170.0)
+			if p._box.scale.x < 0.72:
+				cut.append("%s/%s %.2f" % [id, pid, p._box.scale.x])
+			p.show_then()
+			p.free()
+	_ok("%s%s: all %d papers have something on them and stay readable" % [loc, " large text" if big else "", made], cut.is_empty() and made > 20, cut)
+
+# --- a talk --------------------------------------------------------------------------------------
+
+func _talk(scenario: String, pid := "", fresh := true) -> Control:
+	Game.current_scenario_id = scenario
+	if fresh:
+		Game.start_lesson(scenario, Edition.period(120.0))
+	if pid == "":
+		pid = str(Cast.scenario(scenario)["roster"][0]["id"])
+	var e: Control = load("res://scenes/encounter/Encounter.tscn").instantiate()
+	add_child(e)
+	e.setup({"persona_id": pid, "display_name": pid})
+	await get_tree().process_frame
+	return e
+
+func _move(e: Control, tag: String, typed := "") -> void:
+	Juice.skip_beats(e)
+	if e._notice_panel != null and e._notice_panel.visible:
+		e._on_notice("confused")
+	e._ready_at_ms = Time.get_ticks_msec() - 5000
+	if typed != "":
+		e._on_type_submit(typed)
+	else:
+		e._on_move(tag)
+	for i in 6:
+		await get_tree().process_frame
+	if e._thinking:
+		e._think_t0 -= 60000
+		await get_tree().process_frame
+	Juice.skip_beats(e)
+
+func _text(n: Node) -> String:
+	var t := ""
+	for c in n.find_children("*", "", true, false):
+		if (c is Label or c is Button) and (not c is Control or c.is_visible_in_tree()):
+			t += tr(str(c.text)) + "\n"
+	return t
+
+func _whole_talk(loc: String) -> void:
+	var n0 := _events().size()
+	var e := await _talk("discussion_fractions")
+	var ed: Node = e._ed
+	_ok(loc + ": the need is not on the screen", not _text(e).contains(e.target_concept), e.target_concept)
+	_ok(loc + ": the paper is, from the start", ed.paper.is_visible_in_tree() and ed.paper.words().strip_edges().length() > 5)
+	var used: Array = []
+	for i in 14:
+		if e._resolved:
+			break
+		var pick := "elicit"
+		for t in ["elicit", "extend", "revoice", "wait", "praise"]:
+			if e._pj.fits_now(t) and t != e._pj._landed:
+				pick = t
+				break
+		await _move(e, pick)
+		used.append(pick)
+		if i == 1:
+			_ok(loc + ": still no need after two turns", not _text(e).contains(e.target_concept))
+			var spent: String = e._pj._landed
+			var u: float = e.understanding
+			await _move(e, spent)
+			_ok(loc + ": the same move again moves nothing", is_equal_approx(u, e.understanding) and ed.turns[-1]["spent"], [u, e.understanding, ed.turns[-1]])
+	_ok(loc + ": the talk can be finished %s" % str(used), e._resolved)
+	_ok(loc + ": every turn is in the list", ed.turns.size() == used.size() + 1, ed.turns.size())
+	_ok(loc + ": and in the log, once", _since(n0, "turn_detail").size() == ed.turns.size() and _since(n0, "talk_start").size() == 1 and _since(n0, "talk_end").size() == 1)
+	_ok(loc + ": every event of it is labelled", _events().slice(n0).all(func(x): return str(x.get("edition", "")) == Edition.ID))
+	# the review
+	ed.open_review(false)
+	await get_tree().process_frame
+	var r: Control = e._layer.get_node("TalkReview")
+	var t := _text(r)
+	_ok(loc + ": the review shows the need", t.contains(e.target_concept))
+	_ok(loc + ": and each turn's move, words and answer", ed.turns.all(func(x): return t.contains(tr(str(x["tag"]).capitalize())) and t.contains(str(x["said"]))), t)
+	_ok(loc + ": and one pattern", str(ed.pattern()["id"]) == "repeat" and t.contains(str(ed.pattern()["text"])), ed.pattern())
+	if loc == "ko":
+		var latin := RegEx.create_from_string("[A-Za-z]{3,}")
+		var left: Array = Array(t.split("\n")).filter(func(l): return latin.search(l) != null)
+		_ok("ko: no English left in the review", left.is_empty(), left)
+	# the same moment again
+	var before := [e.understanding, GameState.bond(e.persona_id), GameState.teacher_xp, JSON.stringify(Competency.snapshot()), JSON.stringify(Game.lesson), GameState.leaderboard_records.size(), JSON.stringify(ed.turns)]
+	n0 = _events().size()
+	r.replay(2)          # the wasted one
+	await get_tree().process_frame
+	var m: Control = r._replay
+	var other := "extend" if ed.turns[2]["tag"] != "extend" else "elicit"
+	m.choose(other, "")
+	for i in 6:
+		await get_tree().process_frame
+	t = _text(m)
+	_ok(loc + ": both tries stand side by side", m.tried == 1 and t.contains(tr("First try")) and t.contains(tr("This try")) and t.contains(m.difference()), t)
+	m._ask()
+	m.choose("", "What if you cut it into more pieces?" if loc == "en" else "만약 더 잘게 자르면 어떻게 될까?")
+	for i in 6:
+		await get_tree().process_frame
+	var logged := _since(n0, "moment_replay")
+	_ok(loc + ": tries are numbered and kept apart from the first", logged.size() == 2 and int(logged[1]["replay_try"]) == 2 and logged[0].has("first") and logged[0].has("again") and _since(n0, "turn").is_empty() and _since(n0, "turn_detail").is_empty())
+	_ok(loc + ": they change nothing else", before == [e.understanding, GameState.bond(e.persona_id), GameState.teacher_xp, JSON.stringify(Competency.snapshot()), JSON.stringify(Game.lesson), GameState.leaderboard_records.size(), JSON.stringify(ed.turns)])
+	e.queue_free()
+	await get_tree().process_frame
+
+func _leave_and_return() -> void:
+	var e := await _talk("discussion_fractions", "noah_g5_fractions")
+	await _move(e, "elicit")
+	await _move(e, "extend")
+	var u: float = e.understanding
+	var tries: int = e._ed.tries
+	e._ed.leave()
+	await get_tree().process_frame
+	_ok("leaving opens the review", e._layer.has_node("TalkReview"))
+	e.queue_free()
+	await get_tree().process_frame
+	e = await _talk("discussion_fractions", "noah_g5_fractions", false)
+	_ok("they still have what you worked out", e.understanding >= u - 0.001 and e._ed.tries == tries + 1, [u, e.understanding, e._ed.tries])
+	e.queue_free()
+	await get_tree().process_frame
+
+func _bell() -> void:
+	var e := await _talk("discussion_fractions")
+	var other := "someone_else"
+	Game.lesson["offtask"] = {other: 10.0, e.persona_id: 30.0}
+	var left := float(Game.lesson["period_left"])
+	e._ed.clock.tick(5.0)
+	_ok("class time runs during a talk", is_equal_approx(float(Game.lesson["period_left"]), left - 5.0))
+	_ok("the others drift, this one does not", float(Game.lesson["offtask"][other]) > 10.0 and float(Game.lesson["offtask"][e.persona_id]) < 30.0)
+	await _move(e, "elicit")
+	e._ed.clock.tick(9999.0)
+	await get_tree().process_frame
+	var card: Node = e._layer.get_node_or_null("BellCard")
+	_ok("the bell ends it", card != null and float(Game.lesson["period_left"]) == 0.0)
+	if card != null:
+		card.find_children("*", "Button", true, false)[0].pressed.emit()
+	await get_tree().process_frame
+	_ok("and the review follows", e._layer.has_node("TalkReview"))
+	e.queue_free()
+	await get_tree().process_frame
+
+func _low_grade() -> void:
+	GameState.badges.clear()
+	GameState.relationships.clear()
+	var e := await _talk("discussion_fractions")
+	e._turns = 30                       # far too slow for more than a D
+	e.understanding = 0.72
+	var n0 := _events().size()
+	await _move(e, "elicit")
+	if not e._resolved:
+		await _move(e, "extend")
+	if not e._resolved:
+		await _move(e, "revoice")
+	_ok("a slow finish is a D", e._resolved and not e._ed.clears(), e._ed.score())
+	_ok("a D gives no badge", GameState.badges.is_empty(), GameState.badges)
+	var res := _since(n0, "resolve")
+	_ok("and the log says so", res.size() == 1 and str(res[0]["badge"]) == "")
+	e.queue_free()
+	await get_tree().process_frame
+
+func _connect() -> void:
+	for id in TALKS:
+		for seat in Cast.scenario(id)["roster"]:
+			var p := Cast.persona(Cast.scenario(id), str(seat["id"]))
+			if not bool(p.get("connect_resolves", false)):
+				continue
+			var e := await _talk(id, str(seat["id"]))
+			for i in 5:
+				await _move(e, "connect")
+			_ok("%s: Connect alone does not finish it" % seat["id"], not e._resolved)
+			var warm: float = e.rapport
+			await _move(e, "connect")
+			_ok("%s: nor does pressing it again add trust" % seat["id"], is_equal_approx(warm, e.rapport))
+			var k := 0
+			while k < 10 and e._ed._landed_moves() < 2:
+				for t in ["elicit", "extend", "revoice", "wait", "praise"]:
+					if e._pj.fits_now(t) and t != e._pj._landed:
+						await _move(e, t)
+						break
+				k += 1
+			if not e._resolved:
+				await _move(e, "connect")
+			_ok("%s: after their thinking is out, it does" % seat["id"], e._resolved, [k, e._ed.turns.map(func(x): return x["tag"])])
+			e.queue_free()
+			await get_tree().process_frame
+			return
+	_ok("a child whom Connect can win over exists", false)
+
+# --- voice -------------------------------------------------------------------------------------
+
+func _voice() -> void:
+	var e := await _talk("discussion_fractions")
+	Juice.skip_beats(e)
+	if e._notice_panel.visible:
+		e._on_notice("confused")
+	e._toggle_input_mode()
+	await get_tree().process_frame
+	var v: Node = e._ed.voice
+	var ear := FakeEar.new()
+	v.ear.fake = ear
+	GameState.settings.erase(VoiceTurn.CONSENT)
+	v._press()
+	_ok("the first press asks, and opens no mic", v.asking() and ear.phase == "off")
+	await get_tree().process_frame
+	_ok("class time waits while it asks", not e._ed.clock.running)
+	v._answer(false)
+	_ok("no: nothing is on, typing is there", ear.phase == "off" and e._text_input.is_visible_in_tree() and not VoiceTurn.agreed())
+	v._press()
+	v._answer(true)
+	v._press()
+	_ok("yes: the browser is asked", ear.phase == "asking" and v.ear.state == "asking" and ear.lang == "en-US")
+	ear.phase = "listening"
+	await get_tree().process_frame
+	_ok("the mic says it is on", v.ear.state == "listening" and v._says.text.begins_with("Mic on"))
+	v._down = Time.get_ticks_msec() - 2000
+	ear.text = "how did you get that answer"
+	v._let_go()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_ok("the words are in the box, and nothing was sent", e._text_input.text == ear.text and e._ed.turns.is_empty() and v.ear.state == "heard" and v._full.text == ear.text)
+	e._text_input.text += " Noah?"
+	v._preview()
+	var n0 := _events().size()
+	e._ready_at_ms = Time.get_ticks_msec() - 5000
+	await _move(e, "", e._text_input.text)
+	var turn: Dictionary = e._ed.turns[-1]
+	_ok("sent only when you say so, marked as spoken and changed", turn["via"] == "voice" and turn["edited"] and turn["said"].ends_with("Noah?"), turn)
+	for c in [["not-allowed", "denied"], ["audio-capture", "denied"], ["network", "offline"], ["no-speech", "silent"], ["boom", "failed"]]:
+		ear.phase = "off"
+		ear.text = ""
+		ear.error = ""
+		if e._notice_panel != null and e._notice_panel.visible:
+			e._on_notice("confused")
+		v._press()
+		ear.error = c[0]
+		ear.phase = "done"
+		await get_tree().process_frame
+		await get_tree().process_frame
+		_ok("%s: says what happened, typing still works" % c[0], v.ear.state == c[1] and v._says.text.contains("ype") and e._text_input.editable and e._text_input.is_visible_in_tree(), v.ear.state)
+	ear.supported = false
+	v._press()
+	_ok("no speech in this browser: says so", v.ear.state == "unsupported" and not v.asking())
+	_ok("a whole save holds no spoken words", not FileAccess.get_file_as_string(Edition.SAVE_PATH).contains("Noah?"))
+	v._off.pressed.emit()
+	_ok("the permission can be taken back", not VoiceTurn.agreed())
+	e.queue_free()
+	await get_tree().process_frame
+
+func _line() -> void:
+	var e := await _talk("custom_comparing_decimals")
+	Juice.skip_beats(e)
+	if e._notice_panel.visible:
+		e._on_notice("confused")
+	e._open_mat()
+	_ok("decimals get a number line", e._mat != null and str(e._mat.name) == "NumberLine")
+	e._mat.put(0, 0.45)
+	e._mat.put(1, 0.5)
+	e._mat.step(1)
+	_ok("it moves by hundredths", e._mat.shown(0) == "0.45" and e._mat.shown(1) == "0.51", e._mat.at)
+	e._mat.closed.emit()
+	_ok("and goes away again", not e._mat.visible and e._buttons[0].visible)
+	e.queue_free()
+	await get_tree().process_frame
+
+func _room_modes() -> void:
+	Game.current_scenario_id = "group_work_fractions"
+	Game.start_lesson("group_work_fractions", 300.0)
+	var g: Control = load("res://scenes/encounter/GroupCheckIn.tscn").instantiate()
+	add_child(g)
+	g._local_fallback("observe")
+	g._local_fallback("redistribute")
+	var p: float = g.participation
+	g._local_fallback("redistribute")
+	_ok("group: the same move again adds nothing", is_equal_approx(p, g.participation))
+	_ok("group: class time runs there too", g.has_node("RoomClock"))
+	g.queue_free()
+	Game.current_scenario_id = "lecture_fractions"
+	var l: Control = load("res://scenes/encounter/LectureScene.tscn").instantiate()
+	add_child(l)
+	l.setup({"scenario": Cast.scenario("lecture_fractions")})
+	await get_tree().process_frame
+	l._on_move("present")
+	l._on_move("poll")
+	var c: float = l.comprehension
+	l._on_move("poll")
+	_ok("lecture: the same check again finds nothing new", is_equal_approx(c, l.comprehension))
+	l.queue_free()
+	Game.current_scenario_id = "gym_capstone"
+	var y: Control = load("res://scenes/encounter/GymEncounter.tscn").instantiate()
+	add_child(y)
+	y.setup({"scenario": Cast.scenario("gym_capstone")})
+	await get_tree().process_frame
+	y._select(0)
+	_ok("gym: no need line during play", not _text(y).contains(str(y.students[0]["target_label"])) and not _text(y).contains("Need line"))
+	var list: Control = load("res://scenes/new_edition/NeedsList.gd").open(y._layer, y.students.map(func(s): return {"name": s["name"], "need": s["target_label"], "reached": false}))
+	_ok("gym: they are all in the list afterwards", y.students.all(func(s): return _text(list).contains(str(s["target_label"]))))
+	y.queue_free()
+	await get_tree().process_frame
+
+# --- what stays, and what a class sees --------------------------------------------------------------
+
+func _skill_record() -> void:
+	Competency.observe_skill("noticing", "x", true)
+	Competency.observe_skill("elicit_reasoning", "x", true)
+	GameState.save_game()
+	var was := JSON.stringify(Competency.snapshot())
+	Competency.reset_estimates()
+	GameState.start_over()
+	GameState.load_game()
+	_ok("the skill record is there after a reload", JSON.stringify(Competency.snapshot()) == was and was.length() > 40, [was, JSON.stringify(Competency.snapshot())])
+	_ok("so are the talk counts and the second tries", GameState.talk_tries.size() > 0 and GameState.replays.size() > 0)
+
+func _sign_in(old: String) -> void:
+	_ok("the usual save is byte for byte the same", FileAccess.get_file_as_string(OLD) == old)
+	var session := Telemetry.session_id
+	Edition.leave()                      # what Auth.login does on success
+	_ok("a class sign-in ends the new edition", not Edition.on() and Telemetry.session_id != session and not Telemetry.session_id.begins_with("new"))
+	_ok("the usual progress is back", GameState.teacher_xp == 321 and GameState.talk_tries.is_empty() and GameState.replays.is_empty())
+	var fresh := JSON.stringify(Competency.snapshot()["theta"])
+	Competency.reset_estimates()
+	_ok("no skill record comes along", fresh == JSON.stringify(Competency.snapshot()["theta"]))
+	Telemetry.log_event({"event": "test_after"})
+	_ok("events after it carry no label", not _events()[-1].has("edition"))

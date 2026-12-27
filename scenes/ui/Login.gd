@@ -59,6 +59,7 @@ func _ready() -> void:
 	_tagline.add_theme_font_size_override("font_size", UiText.fs(18))
 	_tagline.add_theme_color_override("font_color", Color("f2eedd"))
 	add_child(_tagline)
+	load("res://scripts/Edition.gd").add_sign(self, Vector2(vp.x - 470.0, vp.y - 38.0), "New edition. Its save is separate. A class sign-in opens the usual game.")
 
 	_menu = VBoxContainer.new()
 	_menu.position = Vector2(col_x, 184.0)
