@@ -119,8 +119,9 @@
     },
     "meilin_anxious": {
       "role": "explodes",
-      "opening_line": "(puts the pencil down hard) I've drawn it three times and the pieces never come out even. I'm done with this one!",
-      "win_line": "...okay. I'll fold the paper first. Then I'll draw it."
+      "opening_line": "(puts the pencil down hard) These pieces won't come out even, and I don't know how to make them. I'm done with this one!",
+      "win_line": "...okay. I'll fold the paper first. Then I'll draw it.",
+      "connect_line": "You saw my drawings? All the different ones? ...Yeah. I'm still kind of mad, though."
     },
     "deshawn_offtask": {
       "role": "needs_time",
