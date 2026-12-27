@@ -10,6 +10,7 @@ signal changed(state: String)
 signal heard(text: String)
 const CONSENT := "voice_consent"        # in the new edition's own save
 const LIMIT_MS := 45000                 # a forgotten button never leaves the microphone open
+const ANSWER_MS := 6000                 # a browser that never answers after "stop" does not hold you up
 
 var state := "off"
 var fake = null                         # tests: a stand-in for the browser, {supported, start(), stop(), read()}
@@ -69,6 +70,7 @@ func stop() -> void:
 		fake.stop()
 	else:
 		JavaScriptBridge.eval("window.__chalkTalk.stop()", true)
+	_t0 = Time.get_ticks_msec()
 	_to("working")
 
 ## Drop everything at once: leaving the screen, or going back to the menu.
@@ -106,6 +108,12 @@ func _process(_d: float) -> void:
 			_to(reason(err))
 	elif state == "listening" and Time.get_ticks_msec() - _t0 > LIMIT_MS:
 		stop()
+	elif state == "working" and Time.get_ticks_msec() - _t0 > ANSWER_MS:
+		var late := str(now.get("text", "")).strip_edges()
+		cancel()
+		if late != "":
+			heard.emit(late)
+		_to("heard" if late != "" else "silent")
 
 static func reason(err: String) -> String:
 	match err:

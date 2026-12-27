@@ -30,7 +30,7 @@ static func find(turns: Array, child: String) -> Dictionary:
 		return {"id": "range", "text": t.call("You changed moves as the talk changed. %d different moves worked.") % kinds.size(), "turns": landed.map(func(x): return int(x["n"]))}
 	var asked: Array = pick.call(func(x): return str(x["tag"]) in ["elicit", "extend"] and str(x.get("fit", "")) == "advance")
 	if asked.size() >= 2:
-		return {"id": "ask", "text": t.call("When you asked, %s did the explaining.") % child, "turns": asked}
+		return {"id": "ask", "text": t.call("Asking is what worked here. %d of your questions landed.") % asked.size(), "turns": asked}
 	if landed.is_empty():
 		return {"id": "none", "text": t.call("No move has landed yet. Start with what %s wrote, and ask about that.") % child, "turns": []}
 	return {"id": "few", "text": t.call("%d of %d turns landed. Look at what came right before them.") % [landed.size(), turns.size()],

@@ -409,6 +409,16 @@ func _voice() -> void:
 		await get_tree().process_frame
 		await get_tree().process_frame
 		_ok("%s: says what happened, typing still works" % c[0], v.ear.state == c[1] and v._says.text.contains("ype") and e._text_input.editable and e._text_input.is_visible_in_tree(), v.ear.state)
+	if e._notice_panel != null and e._notice_panel.visible:
+		e._on_notice("confused")
+	ear.phase = "off"
+	v._press()
+	v.ear.state = "working"
+	ear.phase = "listening"             # the browser never answers
+	v.ear._t0 = Time.get_ticks_msec() - 7000
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_ok("a browser that never answers does not hold you up", v.ear.state == "silent" and not v._btn.disabled, v.ear.state)
 	ear.supported = false
 	v._press()
 	_ok("no speech in this browser: says so", v.ear.state == "unsupported" and not v.asking())
