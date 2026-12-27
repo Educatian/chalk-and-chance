@@ -28,6 +28,7 @@ func _ready() -> void:
 	for loc in ["en", "ko"]:
 		for big in [false, true]:
 			await _talk(loc, big)
+	_path_names()
 	GameState.set_language("en")
 	GameState.settings["large_text"] = false
 	UiText.apply_text_scale()
@@ -48,6 +49,17 @@ func _coach_words() -> void:
 	_ok("nothing landed: never 'what worked'", CoachCard.focus_line(CoachFeedback.analyze(_mv("something_new", false, 2))) != again)
 	_ok("one move repeated is named", str(CoachFeedback.analyze(_mv("elicit", true, 8))["summary"]) == "8 of 8 moves landed, and every one was Elicit")
 	_ok("a varied round keeps its line", str(CoachFeedback.analyze(_mv("elicit", true, 2) + _mv("extend", true))["summary"]) == "3 of 3 moves landed")
+
+## Korean feedback names the way that worked in Korean ("On a path that works: ...").
+func _path_names() -> void:
+	var roles: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/roles.json"))
+	var left: Array = []
+	for id in roles:
+		if typeof(roles[id]) == TYPE_DICTIONARY:
+			for p in roles[id].get("paths", []):
+				if tr(str(p["label"])) == str(p["label"]):
+					left.append(p["label"])
+	_ok("every way in has a Korean name %s" % str(left), left.is_empty())
 
 func _all_text(n: Node) -> String:
 	var t := ""
