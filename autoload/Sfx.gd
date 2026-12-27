@@ -193,7 +193,7 @@ func _render(layers: Array) -> AudioStreamWAV:
 func _ensure_bus() -> void:
 	if AudioServer.get_bus_index(BUS) != -1:
 		return
-	AudioServer.add_bus()
+	AudioServer.bus_count += 1   # not add_bus(), see Music.gd
 	var idx := AudioServer.bus_count - 1
 	AudioServer.set_bus_name(idx, BUS)
 	AudioServer.set_bus_send(idx, "Master")
