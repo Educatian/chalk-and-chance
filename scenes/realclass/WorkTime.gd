@@ -13,6 +13,7 @@ var work: RefCounted
 var helping := ""                        # whose page lies in front of you
 var _praised := 0
 var _keyed := 0
+var _ticked := false
 var _pages := 0
 var _lent_n := -1
 var marks: Array = []                    # what is going on out of sight: {pid, what, at, to}
@@ -365,7 +366,7 @@ func _help(pid: String, asked := true) -> void:
 		_sheet.acted.connect(_on_page)
 		_sheet.finished.connect(_page_done)
 		_pages += 1
-		_sheet.note = Lines.say("h_hands") if _pages <= 2 else (Lines.say("h_free") if _pages == 3 else "")
+		_sheet.note = Lines.say("h_hands") if _pages <= 2 or not _ticked and _pages <= 6 else (Lines.say("h_free") if _pages <= 4 else "")
 		_sheet.grab_focus()
 		Sfx.play("cards", -6.0)
 		return
@@ -395,9 +396,10 @@ func _help(pid: String, asked := true) -> void:
 
 ## You did something of theirs: they say so, once.
 func _on_page(what: String) -> void:
+	_ticked = _ticked or what == "tick"
 	if work.desks[helping]["page"].over == 1 and what in ["line", "number", "shade"] and not work.desks[helping].has("told"):
 		work.desks[helping]["told"] = true
-		_say(helping, Lines.say("h_mine"), 2.4)
+		_say(helping, Lines.say("h_mine" + ("" if _pages % 2 == 1 else "_2")), 2.4)
 
 func _page_done() -> void:
 	var p: RefCounted = work.desks[helping]["page"]
@@ -408,7 +410,7 @@ func _page_done() -> void:
 	elif p.all_yours():
 		_shut = 1.6
 	else:
-		_say(helping, Lines.say("h_right" if p.ticked and p.over == 0 else "h_done_" + p.kind).format({"n": p.parts, "w": p.first}), 2.4)
+		_say(helping, Lines.say(("h_right" if p.ticked and p.over == 0 else "h_done_" + p.kind) + ("" if _pages % 4 < 2 or p.kind == "fine" and not p.ticked else "_2")).format({"n": p.parts, "w": p.first}), 2.4)
 
 func _praise() -> String:
 	_praised += 1
@@ -447,6 +449,8 @@ func _page_goes_on(dt: float) -> void:
 			_close_page()
 
 func _close_page() -> void:
+	if _hint.text == Lines.say("h_keys"):
+		_tell_hint("")
 	if _lent.is_empty():
 		if work.state(helping) == "with":
 			if work.desks[helping]["page"].is_done():

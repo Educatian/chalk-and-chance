@@ -141,7 +141,6 @@ func build(style: String, rules: RefCounted, cast: Dictionary) -> void:
 		_chalk.draw_line(Vector2(-40, y - 2), Vector2(-48, y - 7), Color("fdf8ea") if _style == "kr" else Color("cf5550"), 5.0))
 	teacher.add_child(_chalk)
 	_slip = Node2D.new()
-	_slip.z_index = 4
 	_slip.draw.connect(func():
 		_slip.draw_rect(Rect2(-13, -10, 26, 20), Color("221a2c"))
 		_slip.draw_rect(Rect2(-10, -7, 20, 14), Color("fffdf4"))

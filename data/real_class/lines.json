@@ -254,8 +254,8 @@
   "show_friend": {
    "from": "added",
    "where": "Ending",
-   "en": "{name} had something to tell {friend}, and kept looking over at the next desk.",
-   "ko": "{friend}와 놀고 싶었어요. 자꾸 옆자리를 봤어요."
+   "en": "{name} had something to tell {friend}, and kept turning that way.",
+   "ko": "{friend}와 놀고 싶었어요. 자꾸 그쪽을 봤어요."
   },
   "show_attention": {
    "from": "added",
@@ -1288,6 +1288,36 @@
    "where": "Ending",
    "en": "The page was fine. You did a bit that {name} could have done, then ticked it.",
    "ko": "종이는 맞게 되어 있었어요. {name}가 할 수 있는 부분을 조금 해 주고 확인 표시를 했어요."
+  },
+  "h_done_lines_2": {
+   "from": "added",
+   "where": "Student",
+   "en": "They match now.",
+   "ko": "이제 다 맞네요."
+  },
+  "h_done_count_2": {
+   "from": "added",
+   "where": "Student",
+   "en": "I counted wrong. It's {n}.",
+   "ko": "잘못 셌네요. {n}칸이에요."
+  },
+  "h_done_fine_2": {
+   "from": "added",
+   "where": "Student",
+   "en": "There. All done.",
+   "ko": "됐다. 다 했어요."
+  },
+  "h_right_2": {
+   "from": "added",
+   "where": "Student",
+   "en": "Good. I wasn't sure.",
+   "ko": "다행이다. 긴가민가했어요."
+  },
+  "h_mine_2": {
+   "from": "added",
+   "where": "Student",
+   "en": "I can do that bit.",
+   "ko": "그건 제가 할 수 있어요."
   }
  }
 }

@@ -77,7 +77,7 @@ func ready() -> bool:
 		"lines":
 			return yours > 0
 		"count":
-			return touched.size() >= 3           # past the ones they counted
+			return touched.size() >= 2
 	return ticked or over > 0
 
 ## A line under your finger; it never passes the ones beside it.

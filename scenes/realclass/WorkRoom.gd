@@ -261,13 +261,15 @@ func _draw_top(pid: String, n: Node2D) -> void:
 func _friend_free() -> bool:
 	return work == null or work.state(friend) == ""
 
-## Stopped in front of somebody, you do not hide their face.
-func _see_through(dt: float) -> void:
-	var over := false
+## Stopped in front of somebody: one step to the side, so you do not hide their face.
+func _step_aside() -> void:
+	if walking() or _vel != Vector2.ZERO or _still < 0.35 or _spots_on or out != "":
+		return
 	for pid in seats:
 		var d := teacher.position - seat_pos(pid)
-		over = over or d.y > 0.0 and d.y < 62.0 and absf(d.x) < 62.0
-	_tspr.modulate.a = move_toward(_tspr.modulate.a, 0.42 if over and _still > 0.12 and _vel == Vector2.ZERO else 1.0, dt * 4.0)
+		if d.y > 0.0 and d.y < 95.0 and absf(d.x) < 62.0:
+			walk_to(beside(pid))
+			return
 
 # --- what you hear --------------------------------------------------------------------------------------
 
@@ -295,9 +297,9 @@ func _noise(cue: String, db: float) -> void:
 ## Pencils and paper, here and there: a class at work is never silent.
 func _process(dt: float) -> void:
 	super(dt)
-	_see_through(dt)
 	if stage != "" or work == null:
 		return
+	_step_aside()
 	_murmur -= dt
 	if _murmur <= 0.0:
 		_murmur = randf_range(0.35, 1.1)

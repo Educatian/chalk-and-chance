@@ -573,10 +573,9 @@ func _check_pages() -> void:
 			bad += int(not p.is_done())
 			p = PageModel.new().setup("count", parts, look)
 			bad += int(p.is_done() or p.wrote == parts or p.wrote <= p.top or p.cells.size() != p.top)
-			for i in 2:
-				p.touch(i)
+			p.touch(0)
 			bad += int(p.ready())
-			p.touch(2)
+			p.touch(1)
 			looks["%s%s%d" % [p.by_hand, p.want, p.wrote]] = true
 			bad += int(not p.alone() or p.wrote != parts or p.over > 0)
 			p = PageModel.new().setup("fine", parts, look)

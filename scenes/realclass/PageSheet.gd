@@ -153,7 +153,7 @@ func _let_go() -> void:
 func _tap_part(i: int) -> void:
 	if i < 0:
 		return
-	if page.shade(i):
+	if page.touched.is_empty() and page.shade(i):        # once you are counting, a finger counts
 		Sfx.play("tock", 0.0, 0.95)
 		acted.emit("shade")
 	else:
