@@ -4,6 +4,7 @@
 
 import { llmTarget, llmFetch } from "./llm.js";
 import { isKorean, lectureRulesKo } from "./locale.js";
+import { interestsRuleById } from "./cast.js";
 import { UpstreamError, newDiag, callWithUpstreamRetry, includeRejected, finishDiag, parseFirstJson } from "./diag.js";
 
 const MOVE_DESC = {
@@ -90,7 +91,7 @@ function lectureMessages(body, tag) {
     "The player is learning how to begin a lesson, what each move does, and how lecture pacing becomes evidence of student thinking.",
     "Coach Vee should name the teaching concept in plain English: chunking, wait time, check-for-understanding, responsive re-explanation, or whole-class accountability.",
     "Rules: keep the reaction lesson-specific, do not teach or imply the final content answer, and do not change scores. If the teacher is over-presenting, make attention/comprehension concerns visible. If they check understanding well, show the class becoming more accountable. The student may repeat a starting misconception, hesitate, or describe confusion, but must not resolve the misconception for the player.",
-  ].join("\n") + (isKorean(body) ? lectureRulesKo() : "");
+  ].join("\n") + interestsRuleById(active.persona_id, isKorean(body)) + (isKorean(body) ? lectureRulesKo() : "");
   const user = active.name
     ? `Generate the next classroom reaction. If appropriate, let ${active.name} speak.`
     : "Generate the next classroom reaction.";
