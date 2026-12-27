@@ -33,7 +33,7 @@ func build(m: RefCounted) -> void:
 	_text(page, Lines.say("sum_showing"), Rect2(134, 66, 690, 20), 13, Color("9b3540"))
 	_text(page, Lines.say("show_" + str(m.cause)), Rect2(134, 86, 690, 44), 14, INK)
 	var line := Control.new()
-	line.position = Vector2(134, 142)
+	line.position = Vector2(134, 146)
 	line.size = Vector2(690, 44)
 	line.mouse_filter = MOUSE_FILTER_IGNORE
 	line.draw.connect(_draw_line.bind(line))
@@ -52,8 +52,16 @@ func build(m: RefCounted) -> void:
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 12)
 		box.add_child(h)
+		var mark := Control.new()                     # the same marks as on the strip above
+		mark.custom_minimum_size = Vector2(14, 20)
+		mark.draw.connect(func():
+			if r["noise"]:
+				mark.draw_rect(Rect2(1, 6, 11, 11), NOISE)
+			else:
+				mark.draw_colored_polygon(PackedVector2Array([Vector2(1, 16), Vector2(12, 16), Vector2(6.5, 7)]), DID))
+		h.add_child(mark)
 		_text(h, "%d:%02d" % [int(r["t"]) / 60, int(r["t"]) % 60], Rect2(0, 0, 44, 0), 14, Color("6a5a4a"))
-		_text(h, r["text"], Rect2(0, 0, 610, 0), 14, Color("54326b") if r["noise"] else INK)
+		_text(h, r["text"], Rect2(0, 0, 584, 0), 14, Color("54326b") if r["noise"] else INK)
 	if m.promised:
 		_text(box, Lines.say("promise"), Rect2(0, 0, 670, 0), 14, DID)
 	for d in [["again", 134.0, false, again], ["done", 596.0, true, closed]]:
@@ -101,7 +109,7 @@ func rows() -> Array:
 			t = Lines.say("r_say_again")
 		else:
 			t = Lines.say("r_" + w)
-		out.append({"t": e["t"], "text": t, "noise": w in ["start", "back", "talk_back"]})
+		out.append({"t": e["t"], "text": t, "noise": w in ["start", "back", "faded", "talk_back"]})
 	if out.is_empty():
 		out.append({"t": 0, "text": Lines.say("r_none"), "noise": false})
 	return out
@@ -122,7 +130,7 @@ func _draw_line(n: Control) -> void:
 	n.draw_rect(Rect2(0, 32, w, 3), Color("a8957a"))
 	var f := get_theme_default_font()
 	for m in int(span / 30.0) + 1:
-		n.draw_string(f, Vector2(m * 30.0 / span * w - (0.0 if m == 0 else 26.0), 9), "%d:%02d" % [m / 2, m % 2 * 30], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("8a7a66"))
+		n.draw_string(f, Vector2(m * 30.0 / span * w - (0.0 if m == 0 else 26.0), -2), "%d:%02d" % [m / 2, m % 2 * 30], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("8a7a66"))
 	var from := -1.0
 	var high := 0.0
 	for e in model.log + [{"t": model.t, "what": "end"}]:

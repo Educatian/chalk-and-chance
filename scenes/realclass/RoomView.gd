@@ -9,7 +9,7 @@ const Dust = preload("res://scripts/Dust.gd")
 const K := 2.5                          # px per texel for people and desks
 const D := "deshawn_offtask"
 const J := "jordan_skeptic"
-const FRONT := Vector2(95, 404)
+const FRONT := Vector2(134, 404)
 const FRONT_Y := 404.0
 const SPOTS := [Vector2(895, 376), Vector2(195, 236)]
 const SEATS := {"priya_quiet": Vector2(270, 376), "deshawn_offtask": Vector2(425, 376), "jordan_skeptic": Vector2(580, 376), "noah_g5_fractions": Vector2(735, 376),
@@ -37,6 +37,9 @@ var _hum := 0.0
 var _spots_on := false
 var _gaze := 1.0
 var _chalk: Node2D
+var _stand: Node2D
+var strip: Control                        # the close-up, for what is on the board
+var _nod := 0.0
 var _home: Vector2 = SEATS[D]            # where the desk stands when nobody is dragging it
 var _spot_layer: Node2D
 var _people: Node2D
@@ -70,15 +73,19 @@ func build(style: String, rules: RefCounted) -> void:
 	_tspr.region_enabled = true
 	teacher.add_child(_tspr)
 	_people.add_child(teacher)
-	_chalk = Node2D.new()                      # the hand that draws, on the edge of the board
+	var stand := Node2D.new()                  # the board you teach at; the strip under the room is its close-up
+	stand.position = Vector2(46, 398)
+	stand.draw.connect(_draw_board.bind(stand))
+	_people.add_child(stand)
+	_stand = stand
+	_chalk = Node2D.new()                      # the arm that draws on the board beside you
 	_chalk.draw.connect(func():
-		var x := 34.0 + (sin(_t * 11.0) * 7.0 if Juice.motion_ok() else 0.0)
-		var y := -32.0
-		_chalk.draw_line(Vector2(20, -58), Vector2(x, y), Color("221a2c"), 17.0)
-		_chalk.draw_line(Vector2(20, -58), Vector2(x, y), Color("c98a48"), 11.0)
-		_chalk.draw_rect(Rect2(x - 8, y - 6, 16, 14), Color("221a2c"))
-		_chalk.draw_rect(Rect2(x - 5, y - 3, 10, 8), Color("f0c39a"))
-		_chalk.draw_line(Vector2(x, y + 3), Vector2(x + 7, y + 13), Color("fdf8ea") if _style == "kr" else Color("cf5550"), 5.0))
+		var y := -92.0 + (sin(_t * 11.0) * 8.0 if Juice.motion_ok() else 0.0)
+		_chalk.draw_line(Vector2(-6, -62), Vector2(-32, y), Color("221a2c"), 16.0)
+		_chalk.draw_line(Vector2(-6, -62), Vector2(-32, y), Color("c98a48"), 10.0)
+		_chalk.draw_rect(Rect2(-42, y - 8, 15, 14), Color("221a2c"))
+		_chalk.draw_rect(Rect2(-39, y - 5, 9, 8), Color("f0c39a"))
+		_chalk.draw_line(Vector2(-40, y - 2), Vector2(-48, y - 7), Color("fdf8ea") if _style == "kr" else Color("cf5550"), 5.0))
 	teacher.add_child(_chalk)
 	_show_teacher(1)
 
@@ -192,7 +199,7 @@ func _walk(dt: float) -> void:
 		teacher.position = goal
 		_troute.pop_front()
 		if _troute.is_empty():
-			_row = 3 if at_front() else 2
+			_row = 2
 			_show_teacher(1)
 			arrived.emit()
 		return
@@ -254,13 +261,15 @@ func _process(dt: float) -> void:
 	_walk(dt)
 	near = teacher.position.distance_to(seat_pos(D)) < float(model.T["near"]["radius"]) and not out_of_seat
 	if at_front():
-		var row := 0 if writing else 3
+		var row := 1 if writing else 2             # left to the board, right to the class
 		if row != _row or true:
 			_row = row
 			_show_teacher((1 if int(_t * 5.0) % 2 == 0 else 0) if writing and Juice.motion_ok() else 1)
 	_gaze = move_toward(_gaze, 1.0 if at_front() and not writing else 0.0, dt * 5.0)
 	_chalk.visible = writing and at_front()
 	_chalk.queue_redraw()
+	_stand.queue_redraw()
+	_nod = maxf(0.0, _nod - dt)
 	_camera(dt)
 	copying = maxf(0.0, copying - dt)
 	for pid in seats:
@@ -281,6 +290,9 @@ func _pose(pid: String, dt: float) -> void:
 		f = _pose_d(s, dt)
 		if model.audible():
 			lift = -absf(sin(_t * 9.0)) * 5.0 * minf(1.0, float(model.strength))
+		elif _nod > 0.0:
+			f = 0
+			lift = sin(_nod * 13.0) * 5.0
 	elif model.audible() and pid == J and seat_pos(D).distance_to(seat_pos(J)) < 200.0 and model.cause != "attention":
 		f = [2, 2, 8, 2][int(_t * 2.2) % 4]
 	elif model.spreading() and seat_pos(pid).distance_to(seat_pos(D)) < 260.0:
@@ -381,7 +393,7 @@ func _draw_top(pid: String, n: Node2D) -> void:
 		n.draw_line(Vector2(x, 10), Vector2(x + 5, 5), Color("f0bd4a"), 1.2)
 		n.draw_rect(Rect2(x + 2, 8, 4, 4), ink)
 		n.draw_rect(Rect2(x + 3, 9, 3, 3), skin)
-	elif not (pid == D and out_of_seat):
+	elif not (pid == D and (out_of_seat or drumming())):
 		n.draw_line(Vector2(31, 5), Vector2(31, 13), ink, 2.4)
 		n.draw_line(Vector2(31, 5.6), Vector2(31, 12), Color("f0bd4a"), 1.2)
 	if s["bang"]:
@@ -396,6 +408,8 @@ func _draw_top(pid: String, n: Node2D) -> void:
 			var a := Vector2.from_angle(-2.7 + i * 0.55)
 			n.draw_line(Vector2(3, 3) + a * 6.0, Vector2(3, 3) + a * 14.0, ink, 3.4)
 			n.draw_line(Vector2(3, 3) + a * 6.6, Vector2(3, 3) + a * 13.4, Color("fbdc82"), 1.8)
+		n.draw_line(Vector2(6, 6 - up), Vector2(-6, 1 + up), ink, 3.6)          # a pencil, tapped on the desk
+		n.draw_line(Vector2(6, 6 - up), Vector2(-5, 1.4 + up), Color("f0bd4a"), 2.0)
 		n.draw_rect(Rect2(-1, 3 - up, 8, 6), ink)
 		n.draw_rect(Rect2(0, 4 - up, 6, 4), skin)
 	if model.audible():
@@ -422,6 +436,33 @@ func show_spots(on: bool) -> void:
 
 func free_spots() -> Array:
 	return SPOTS.filter(func(p): return _home.distance_to(p) > 30.0)
+
+func _draw_board(n: Node2D) -> void:
+	var ink := Color("221a2c")
+	var face := Color("2f6157") if _style == "kr" else Color("f4f4ee")
+	var line := Color("f7f1dd") if _style == "kr" else Color("31437a")
+	for x in [-32.0, 26.0]:
+		n.draw_rect(Rect2(x, -70, 8, 74), ink)
+		n.draw_rect(Rect2(x + 2, -70, 4, 72), Color("a0703f") if _style == "kr" else Color("9aa1ab"))
+	n.draw_rect(Rect2(-44, -152, 88, 92), ink)
+	n.draw_rect(Rect2(-41, -149, 82, 86), Color("a0703f") if _style == "kr" else Color("c3c8cf"))
+	n.draw_rect(Rect2(-36, -144, 72, 76), face)
+	if strip == null:
+		return
+	var w: float = 60.0 / strip.b
+	for i in strip.b:
+		if i in strip.done:
+			n.draw_rect(Rect2(-30 + w * i, -124, w, 36), Color("fbdc82") if _style == "kr" else Color("cf5550"))
+	n.draw_rect(Rect2(-30, -124, 60, 36), line, false, 3.0)
+	for i in range(1, int(strip.b)):
+		n.draw_rect(Rect2(-31 + w * i, -124, 2, 36), line)
+
+## A nod, when something is named. The same whatever the cause.
+func nod() -> void:
+	_nod = 0.9
+
+func working() -> bool:
+	return bool(seats[D]["busy"]) and not out_of_seat
 
 func _draw_spots() -> void:
 	if _gaze > 0.01:                           # what the teacher can see: the whole room, until they turn to the board

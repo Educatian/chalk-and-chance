@@ -101,6 +101,7 @@ func _build() -> void:
 	_board.size = Vector2(456, 112)
 	_page.add_child(_board)
 	_board.setup(FIGURES[0][0], FIGURES[0][1], false, _room._style == "kr")
+	_room.strip = _board
 	_board.touched.connect(_on_board)
 	_board.finished.connect(_on_figure)
 	_build_tray()
@@ -260,20 +261,20 @@ func _process(dt: float) -> void:
 	var note := ""
 	if not front and busy == "" and not _room.walking():
 		note = Lines.say("board_away")
-	elif _board.is_done() and front:
+	elif _board.is_done() and front and not model.spreading() and model.phase != "watched":
 		note = Lines.say("board_copy")
 	if note != _board.note:
 		_board.note = note
 		_board.queue_redraw()
 	var free: bool = busy == "" and model.phase in ["calm", "loud", "stopping"]
 	for id in _tray:
-		(_tray[id] as Button).disabled = not free or (id == "name" and not _nameable())
+		(_tray[id] as Button).disabled = not free
 	_place_bubbles()
 	if (model.t >= length and free and not _room.walking()) or model.t >= float(model.T["lesson"]["hard_stop"]):
 		_end()
 
 func _nameable() -> bool:
-	return model.can_name() and not _room.out_of_seat and (_job_done or float(_room.seats[D]["paper"]) >= _named + 0.9)
+	return model.can_name() and not _room.out_of_seat and (_job_done or (_room.working() and float(_room.seats[D]["paper"]) >= _named + 0.6))
 
 func _steer(dt: float) -> void:
 	if busy in ["job", "talk", "sheet"] or model.phase in ["answer", "watched"]:
@@ -333,7 +334,7 @@ func _gui_input(e: InputEvent) -> void:
 		_room.walk_to(_room.beside(who))
 	else:
 		var q: Vector2 = _room.to_room(p)
-		_room.walk_to(RoomView.FRONT if q.x < 215.0 else Vector2(clampf(q.x, 60.0, 860.0), RoomView.FRONT_Y))
+		_room.walk_to(RoomView.FRONT if q.x < 190.0 else Vector2(clampf(q.x, 60.0, 860.0), RoomView.FRONT_Y))
 
 # --- what you can do about it ----------------------------------------------------------------------------
 
@@ -397,10 +398,17 @@ func _use(id: String) -> void:
 		"say":
 			_tell()
 		"name":
+			if not _nameable():
+				_tell_hint(Lines.say("name_none"))
+				await _wait(1.8)
+				if _hint.text == Lines.say("name_none"):
+					_tell_hint("")
+				return
 			_say("teacher", Lines.say("name_job" if _job_done else "name_work"))
 			_job_done = false
 			_named = float(_room.seats[D]["paper"])          # next time there has to be something new to name
 			model.respond("name")
+			_room.nod()
 			_cheer()
 		"paper":
 			busy = "sheet"

@@ -80,8 +80,8 @@
   "intro_1": {
    "from": "added",
    "where": "Start card",
-   "en": "A fifth-grade fractions lesson, about two minutes. The board is at the bottom of the screen. While you shade a picture on it, your back is to the class.",
-   "ko": "5학년 분수 수업, 2분쯤 걸려요. 칠판은 화면 아래에 있어요. 그림을 색칠하는 동안에는 아이들을 등지게 돼요."
+   "en": "A fifth-grade fractions lesson, about two minutes. Shade each picture on the board. While you draw, your back is to the class.",
+   "ko": "5학년 분수 수업, 2분쯤 걸려요. 칠판의 그림을 색칠하면서 수업해요. 그리는 동안에는 아이들을 등지게 돼요."
   },
   "intro_2": {
    "from": "added",
@@ -159,7 +159,7 @@
    "from": "added",
    "where": "Tray",
    "en": "Good moment",
-   "ko": "잘한 점 짚기"
+   "ko": "잘한 점 말하기"
   },
   "say": {
    "from": "added",
@@ -412,6 +412,12 @@
    "where": "Ending",
    "en": "You promised Deshawn two minutes after class.",
    "ko": "수업 뒤에 준서와 2분 이야기하기로 했어요."
+  },
+  "name_none": {
+   "from": "added",
+   "where": "Floor",
+   "en": "Nothing to name right now.",
+   "ko": "지금은 짚어 줄 만한 게 없어요."
   }
  }
 }
