@@ -49,7 +49,7 @@ test("the prompt: Deshawn with a wrong idea is not told he is off task; Diego ke
   let seen = stub("The bigger number, I think.");
   await handleTurn(req(turn({ active_persona_id: "deshawn_offtask", role_id: "misconception", scenario_id: "gym_capstone" })), KEY);
   assert.match(seen[0], /Deshawn/);
-  assert.match(seen[0], /looks bigger is always/);
+  assert.match(seen[0], /larger denominator is larger/);
   assert.doesNotMatch(seen[0], /side-talk|redirect/);
   seen = stub("It rolled off again.");
   await handleTurn(req(turn({ active_persona_id: "diego_ell", role_id: "explodes", scenario_id: "science_force_motion" })), KEY);

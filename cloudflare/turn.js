@@ -3,7 +3,7 @@
 // coach). The provider and its key come from Worker settings (llm.js); no key reaches the client.
 import { llmTarget, llmFetch } from "./llm.js";
 import { RUBRIC, STUDENT_PROMPT, COACH_PROMPT } from "./gamedata.js";
-import { castPersona } from "./cast.js";
+import { castPersona, interestsOf, interestsRule, unlistedPastime } from "./cast.js";
 import { UpstreamError, newDiag, callWithUpstreamRetry, includeRejected, finishDiag, truncateAtSentence, parseFirstJson, sentenceMarks } from "./diag.js";
 import { isKorean, studentRulesKo, coachRulesKo, LEAK_PATTERNS_KO, CONTENT_LEAK_PATTERNS_KO,
   CANNED_STUDENT_KO, COACH_TIPS_KO, heuristicClassifyKo, validateCoach } from "./locale.js";
@@ -144,10 +144,12 @@ function studentMessages(req, persona, verdict, ko = false) {
   };
   let sys = STUDENT_PROMPT;
   for (const [k, v] of Object.entries(repl)) sys = sys.split(k).join(v);
+  sys += interestsRule(persona, ko);
   sys += `\n\n# SCENARIO-SPECIFIC LESSON CONTEXT\n${scenarioBrief(req)}\nUse this context to make your reply fit the current lesson. If misconception_resolved is false, stay inside your starting idea or behavior; do not reveal the final correct reasoning.`;
   if (ko) sys += "\n" + studentRulesKo(persona.display_name);
   return [{ role: "system", content: sys },
-    { role: "user", content: "Respond now as the student, in character. JSON only." }];
+    { role: "user", content: (tag === "connect" && interestsOf(persona, ko) ? "If the teacher asked about your life, use only your set facts. " : "") +
+      "Respond now as the student, in character. JSON only." }];
 }
 
 const LEAK_PATTERNS = [
@@ -276,7 +278,7 @@ function cannedStudent(verdict, name, req = {}, ko = false) {
   const m = { elicit: "Um... okay. Let me try to explain how I was thinking about it.",
     extend: "Wait... when you put it that way, I'm not so sure my first answer was right.",
     revoice: "Yeah... that's what I meant.", tell: "Oh. Okay, I guess.", praise: "...thanks.",
-    redirect: "Okay, sorry.", wait: verdict.wait_time_ok ? "...oh. Actually, maybe I had it backwards." : "..." };
+    redirect: "Okay, sorry.", connect: "Um... not a lot, really.", wait: verdict.wait_time_ok ? "...oh. Actually, maybe I had it backwards." : "..." };
   if (idea && (tag === "elicit" || tag === "revoice")) {
     m[tag] = `I was thinking: ${idea}`;
   }
@@ -313,6 +315,10 @@ async function generateStudent(req, persona, verdict, key, ko = false, d = newDi
       continue;
     }
     const j = judgeStudentReply(out.text, persona, resolved, grade, ko, prev);
+    const made = !ko && verdict.move_tags[0] === "connect" && unlistedPastime(out.text, persona,
+      [scenarioStartingIdea(req), ...(req.dialogue_tail || []).map((x) => x.text || "")].join(" "));
+    if (made && j.kind !== "hard") Object.assign(j, { kind: "hard", rule: "invented_pastime",
+      hint: `"${made}" is not true of you; answer only from your set facts (${interestsOf(persona)})` });
     if (j.repaired) d.repaired = j.repaired;
     if (j.kind === "ok") {
       d.source = (d.attempts > 1 || d.upstream_retries) ? "retry" : "model";
@@ -322,7 +328,7 @@ async function generateStudent(req, persona, verdict, key, ko = false, d = newDi
     d.rejected.push(out.text);
     logFallback("student_rejected", j.rule, { ko, temp, kind: j.kind });
     if (j.kind === "soft") keep = { text: j.text, emotion_shown: out.emotion_shown };
-    const hint = SOFT_HINT[j.rule] || `that reply was rejected (${j.rule})`;
+    const hint = j.hint || SOFT_HINT[j.rule] || `that reply was rejected (${j.rule})`;
     messages = [...messages, { role: "system", content: `Try again: ${hint}. Stay in your misconception, grade-band, 1-2 short sentences.${ko ? " Natural Korean 해요체 only." : ""} JSON only.` }];
   }
   if (keep) {   // soft problems only: the model's line beats a fixed one
