@@ -262,7 +262,9 @@ func _process(dt: float) -> void:
 	var front: bool = _room.at_front()
 	_board.open = front and model.phase != "watched" and busy == ""
 	var note := ""
-	if not front and busy == "" and not _room.walking():
+	if _cards != null:
+		pass                                     # the cards lie over the ledge
+	elif not front and busy == "" and not _room.walking():
 		note = Lines.say("board_away")
 	elif _board.is_done() and front and not model.spreading() and model.phase != "watched":
 		note = Lines.say("board_copy")

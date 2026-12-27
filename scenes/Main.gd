@@ -102,6 +102,9 @@ func _dev_room_hook() -> bool:
 	if retry != "":
 		Game.retry_focus = {"scenario_id": room, "metric": retry}
 	var screen := str(JavaScriptBridge.eval(q + ".get('dev_screen') || ''", true)).strip_edges()
+	for s in [["dev_large", "large_text"], ["dev_still", "reduced_motion"]]:
+		if str(JavaScriptBridge.eval(q + ".get('%s') || ''" % s[0], true)) == "1":
+			GameState.settings[s[1]] = true
 	if screen == "realclass":      # dev_case=a|b|c picks a cause without naming it
 		var c := ["a", "b", "c"].find(str(JavaScriptBridge.eval(q + ".get('dev_case') || ''", true)))
 		SceneRouter.change_scene("res://scenes/realclass/RealClass.tscn", {"cause": ["friend", "attention", "hard"][c] if c >= 0 else "",
