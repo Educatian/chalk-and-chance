@@ -72,3 +72,24 @@ without the Worker change).
 ## Durable server logs
 
 Every API request also writes one `server_log` row (diag, status, latency, version; no secrets or typed text). Apply `migrations/0001_server_log.sql` once. The R2 archive and the off-Cloudflare export are described in `docs/ops/server-logging.md`.
+
+## Azure Foundry instead of OpenRouter (optional, off by default)
+
+`/turn`, `/group_turn` and `/lecture_turn` use OpenRouter unless `LLM_PROVIDER` is `foundry` (`cloudflare/llm.js`). Deploying this code alone changes nothing: the OpenRouter request stays the same. Scores still come from `judge_rubric.json`; the model only labels typed teacher lines and writes the student and coach text. A different model can label some typed lines differently, so check that before switching a class.
+
+**Switch (owner).** Set `LLM_PROVIDER` last; nothing uses the other values before that.
+```bash
+cd cloudflare
+wrangler deploy                          # code only; still OpenRouter
+wrangler secret put FOUNDRY_ENDPOINT     # https://<resource>.openai.azure.com/openai/v1/
+wrangler secret put FOUNDRY_DEPLOYMENT   # gpt-4.1-mini
+wrangler secret put FOUNDRY_API_KEY      # paste the key at the prompt, never on the command line
+wrangler secret put LLM_PROVIDER         # foundry
+```
+Then play one typed turn and check that `diag.student.source` in the response is `model`. `no_key` means a Foundry value is missing or invalid; the game then shows scripted lines and does not send anything to OpenRouter.
+
+**Go back.** `wrangler secret delete LLM_PROVIDER`. Keep `OPENROUTER_API_KEY` set so this works at once.
+
+`FOUNDRY_REASONING_EFFORT` is only for reasoning deployments (`none` for gpt-6-luna). Leave it unset for gpt-4.1-mini. Azure retires gpt-4.1-mini on 2027-04-14 ([schedule](https://learn.microsoft.com/en-us/azure/foundry/openai/concepts/model-retirement-schedule)) and can upgrade the deployment to gpt-6-luna by itself if auto-update is on. When that happens, set the value to `none`: at its default effort the 20-token typed-line label can be cut off.
+
+**On this PC.** `node tools/llm_backend/worker_local.mjs` runs the same three routes on `127.0.0.1:8008`, the desktop game's default address, with Foundry settings from `.local/foundry.json` (or `FOUNDRY_CONFIG_FILE`). It has no database. While it runs, any desktop game or test on this PC that uses port 8008 makes paid calls.

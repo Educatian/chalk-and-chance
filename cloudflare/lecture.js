@@ -2,10 +2,9 @@
 // Scoring stays in Godot; this endpoint only generates the visible class/student
 // reaction and Coach Vee's pacing feedback.
 
+import { llmTarget, llmFetch } from "./llm.js";
 import { isKorean, lectureRulesKo } from "./locale.js";
 import { UpstreamError, newDiag, callWithUpstreamRetry, includeRejected, finishDiag, parseFirstJson } from "./diag.js";
-
-const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 
 const MOVE_DESC = {
   present: "presented the next chunk of content",
@@ -46,22 +45,13 @@ function scenarioBrief(body) {
 }
 
 async function callOpenRouter(messages, key) {
-  const r = await fetch(OPENROUTER_URL, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${key}`,
-      "Content-Type": "application/json",
-      "HTTP-Referer": "https://chalk-and-chance.pages.dev",
-      "X-Title": "Chalk & Chance",
-    },
-    body: JSON.stringify({
-      model: "google/gemini-2.5-flash-lite",
-      messages,
-      temperature: 0.55,
-      max_tokens: 220,
-      response_format: { type: "json_object" },
-    }),
-  });
+  const r = await llmFetch(key, {
+    model: "google/gemini-2.5-flash-lite",
+    messages,
+    temperature: 0.55,
+    max_tokens: 220,
+    response_format: { type: "json_object" },
+  }, { "HTTP-Referer": "https://chalk-and-chance.pages.dev", "X-Title": "Chalk & Chance" });
   if (!r.ok) throw new UpstreamError(r.status);
   return (await r.json()).choices[0].message.content;
 }
@@ -167,7 +157,7 @@ export async function handleLectureTurn(req, env) {
   const body = await req.json();
   const tag = String((body.teacher_move || {}).menu_tag || "").trim();
   const fallback = cannedLecture(body, tag);
-  const key = (env.OPENROUTER_API_KEY || "").trim();
+  const key = llmTarget(env);
   const d = newDiag();
   const texts = includeRejected(req);
   const done = (out) => ({ session_id: body.session_id || "lecture", ...out, diag: { reaction: finishDiag(d, texts) } });
