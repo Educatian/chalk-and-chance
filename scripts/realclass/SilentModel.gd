@@ -2,11 +2,12 @@ extends RefCounted
 ## The question nobody answers: who puts a hand up, who freezes, who has something to say, and what
 ## the class ends up hearing. Nothing here is right or wrong, and nothing is scored. Pure rules, no
 ## chance in them; the numbers are the "question" part of data/real_class/tuning.json (design guesses).
-const FAST := "talia_dominator"           # always ready, always first
-const TALKERS := ["priya_quiet", "noah_g5_fractions", "meilin_anxious"]      # worth listening in on
-const SLOWER := ["noah_g5_fractions", "diego_ell", "marcus_volatile", "deshawn_offtask", "jordan_skeptic", "meilin_anxious"]
 const ENOUGH := 3                         # different students the lesson hopes to hear from
 
+var first := ""                           # always ready, always first; drawn for each play
+var talkers_: Array = []                  # worth listening in on, one from each of three pairs
+var slower: Array = []                    # who raises a hand when you wait, in this order
+var thinks := {}                          # which idea each pupil has (Casting.question)
 var T: Dictionary = {}
 var t := 0.0
 var phase := "quiet"                      # quiet, waiting, talk (with a partner), done
@@ -24,8 +25,12 @@ var _quick := false                       # the talking piece has been practised
 var _next: Array = []
 var _idle := 0.0
 
-func setup(tuning: Dictionary, agreed: Array) -> RefCounted:
+func setup(tuning: Dictionary, agreed: Array, roles: Dictionary) -> RefCounted:
 	T = tuning
+	first = roles["first"]
+	talkers_ = roles["talkers"]
+	slower = roles["slower"]
+	thinks = roles["ideas"]
 	_quick = "token" in agreed
 	return self
 
@@ -39,7 +44,7 @@ func said(pid: String) -> bool:
 	return ideas.any(func(i): return i["who"] == pid)
 
 func talkers() -> Array:
-	return TALKERS.filter(func(p): return not said(p))
+	return talkers_.filter(func(p): return not said(p))
 
 func can_act() -> bool:
 	return phase in ["quiet", "waiting"] and not settled
@@ -94,7 +99,7 @@ func wait() -> void:
 	phase = "waiting"
 	waited = 0.0
 	_idle = 0.0
-	_next = SLOWER.filter(func(p): return not said(p) and not ready.has(p) and not p in hands)
+	_next = slower.filter(func(p): return not said(p) and not ready.has(p) and not p in hands)
 	_note("wait", {"who": []})
 
 func anyone() -> void:
@@ -102,7 +107,7 @@ func anyone() -> void:
 		return
 	phase = "quiet"
 	_idle = 0.0
-	hands = [FAST]
+	hands = [first]
 	_note("anyone")
 
 ## A quiet word first: time to think before being asked.
@@ -146,7 +151,7 @@ func call_on(pid: String) -> String:
 		return ""
 	_idle = 0.0
 	var how := ""
-	if pid == FAST and not talked and not ready.has(pid):
+	if pid == first and not talked and not ready.has(pid):
 		how = "fast"
 	elif talked:
 		how = "pair"
@@ -159,7 +164,7 @@ func call_on(pid: String) -> String:
 		if not ready.has(pid):                    # you said you would come back; asking again early costs nothing
 			ready[pid] = float(T["come_back"])
 		return "frozen"
-	ideas.append({"who": pid, "how": how})
+	ideas.append({"who": pid, "how": how, "idea": thinks[pid]})
 	_note("idea", {"who": pid, "how": how})
 	hands.erase(pid)
 	cards.erase(pid)

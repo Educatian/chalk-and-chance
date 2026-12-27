@@ -4,6 +4,7 @@ extends Control
 signal again
 signal closed
 const Lines = preload("res://scripts/realclass/Lines.gd")
+const Casting = preload("res://scripts/realclass/Casting.gd")
 const Hands = preload("res://scripts/Hands.gd")
 const UiKit = preload("res://scripts/UiKit.gd")
 const UiText = preload("res://scripts/UiText.gd")
@@ -14,75 +15,134 @@ const NOISE := Color("a072b5")
 const DID := Color("2b8288")
 
 var model: RefCounted
+var talker := ""
 var _quiz: RefCounted                   # the question nobody answered, when the class got that far
 var _page: Control
+var _todo: Array = []                   # lines still to be shown: what does not fit goes on the next page, never under the edge
+var _at_quiz := false
+var _y := 0.0
 var _held: Array = []
 var _opens := HOLD
 
-func build(m: RefCounted, quiz: RefCounted = null) -> void:
+const LEFT := 114.0
+const WIDE := 732.0
+const FLOOR := 436.0
+
+func build(m: RefCounted, who: String, quiz: RefCounted = null) -> void:
 	model = m
+	talker = who
 	_quiz = quiz
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	var dim := ColorRect.new()
 	dim.color = Color(0.06, 0.05, 0.12, 0.66)
 	dim.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	add_child(dim)
-	var page := Control.new()
-	page.size = UiText.DESIGN
-	page.mouse_filter = MOUSE_FILTER_IGNORE
-	add_child(page)
-	_page = page
-	UiText.keep_centered(page)
-	var card := UiKit.panel("paper")
-	card.position = Vector2(100, 14)
-	card.size = Vector2(760, 512)
-	page.add_child(card)
-	_text(page, Lines.say("sum_head"), Rect2(134, 32, 690, 26), 18, INK).add_theme_font_override("font", UiKit.pixel_font())
-	_text(page, Lines.say("sum_showing"), Rect2(134, 66, 690, 20), 13, Color("9b3540"))
-	_text(page, Lines.say("show_" + str(m.cause)), Rect2(134, 86, 690, 44), 14, INK)
-	var line := Control.new()
-	line.position = Vector2(134, 146)
-	line.size = Vector2(690, 44)
-	line.mouse_filter = MOUSE_FILTER_IGNORE
-	line.draw.connect(_draw_line.bind(line))
-	page.add_child(line)
-	if m.agreed.is_empty():
-		_text(page, Lines.say("sum_you"), Rect2(134, 190, 690, 20), 13, Color("9b3540"))
-	var sc := ScrollContainer.new()
-	var up := 0.0 if m.agreed.is_empty() else 16.0
-	sc.position = Vector2(134, 212 - up)
-	sc.size = Vector2(700, 222 + up)
-	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	page.add_child(sc)
-	var box := VBoxContainer.new()
-	box.custom_minimum_size = Vector2(680, 0)
-	box.add_theme_constant_override("separation", 3)
-	sc.add_child(box)
+	_page = Control.new()
+	_page.size = UiText.DESIGN
+	_page.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(_page)
+	UiText.keep_centered(_page)
 	if not m.agreed.is_empty():
-		_text(box, Lines.say("sum_open"), Rect2(0, 0, 670, 0), 13, Color("9b3540"))
+		_todo.append({"head": Lines.say("sum_open")})
 		var began: bool = m.log.any(func(e): return e["what"] == "start")
 		for k in m.agreed:
-			_text(box, Lines.say("o_door_late" if k == "door" and began else "o_" + k), Rect2(0, 0, 670, 0), 14, INK)
-		_text(box, Lines.say("sum_you"), Rect2(0, 0, 670, 0), 13, Color("9b3540"))
-	for r in rows():
-		var h := HBoxContainer.new()
-		h.add_theme_constant_override("separation", 12)
-		box.add_child(h)
-		var mark := Control.new()                     # the same marks as on the strip above
-		mark.custom_minimum_size = Vector2(14, 20)
-		mark.draw.connect(func():
-			if r["noise"]:
-				mark.draw_rect(Rect2(1, 6, 11, 11), NOISE)
-			else:
-				mark.draw_colored_polygon(PackedVector2Array([Vector2(1, 16), Vector2(12, 16), Vector2(6.5, 7)]), DID))
-		h.add_child(mark)
-		_text(h, "%d:%02d" % [int(r["t"]) / 60, int(r["t"]) % 60], Rect2(0, 0, 44, 0), 14, Color("6a5a4a"))
-		_text(h, r["text"], Rect2(0, 0, 584, 0), 14, Color("54326b") if r["noise"] else INK)
+			_todo.append({"text": Lines.say("o_door_late" if k == "door" and began else "o_" + k)})
+	_todo.append({"head": Lines.say("sum_you")})
+	_todo += rows()
 	if m.promised:
-		_text(box, Lines.say("promise"), Rect2(0, 0, 670, 0), 14, DID)
-	_buttons([["again", 134.0, false, again.emit], ["done", 596.0, true, closed.emit] if quiz == null else ["start", 596.0, true, _second.call_deferred]])
+		_todo.append({"text": Lines.about("promise", talker), "color": DID})
+	_sheet("sum_head")
+	_text(_page, Lines.about("sum_showing", talker), Rect2(LEFT, 62, WIDE, 20), 13, Color("9b3540"))
+	_text(_page, Lines.about("show_" + str(m.cause), talker, Casting.friend_of(talker)), Rect2(LEFT, 82, WIDE, 40), 14, INK)
+	var tall := _tall(Lines.about("show_" + str(m.cause), talker, Casting.friend_of(talker)), WIDE, 14)
+	var line := Control.new()
+	line.position = Vector2(LEFT, 82 + tall + 18)
+	line.size = Vector2(WIDE, 44)
+	line.mouse_filter = MOUSE_FILTER_IGNORE
+	line.draw.connect(_draw_line.bind(line))
+	_page.add_child(line)
+	_y = line.position.y + 50.0
+	_fill()
+
+func _sheet(head: String) -> void:
+	for c in _page.get_children():
+		_page.remove_child(c)
+		c.queue_free()
+	var card := UiKit.panel("paper")
+	card.position = Vector2(80, 8)
+	card.size = Vector2(800, 524)
+	_page.add_child(card)
+	_text(_page, Lines.say(head), Rect2(LEFT, 26, WIDE, 26), 18, INK).add_theme_font_override("font", UiKit.pixel_font())
+	_y = 62.0
+
+func _tall(t: String, w: float, px: int) -> float:
+	return get_theme_default_font().get_multiline_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, w, UiText.fs(px)).y
+
+## As many lines as fit on this page, then the buttons.
+func _fill() -> void:
+	while not _todo.is_empty():
+		var d: Dictionary = _todo[0]
+		var x := LEFT
+		if d.has("t"):
+			x += 76.0
+		elif d.has("face"):
+			x += 140.0
+		var t := str(d.get("head", d.get("text", "")))
+		var tall := _tall(t, LEFT + WIDE - x, 13 if d.has("head") else 14)
+		if d.has("face"):
+			tall = maxf(tall, 44.0)
+		var need := tall + (30.0 if d.has("head") else 0.0)          # a heading never stands alone at the bottom
+		if _y + need > FLOOR:
+			break
+		_todo.pop_front()
+		if d.has("head"):
+			_text(_page, t, Rect2(LEFT, _y + 2.0, WIDE, tall), 13, Color("9b3540"))
+			_y += tall + 3.0
+			continue
+		if d.has("t"):
+			var mark := Control.new()                     # the same marks as on the strip above
+			mark.position = Vector2(LEFT, _y)
+			mark.draw.connect(func():
+				if d["noise"]:
+					mark.draw_rect(Rect2(1, 6, 11, 11), NOISE)
+				else:
+					mark.draw_colored_polygon(PackedVector2Array([Vector2(1, 16), Vector2(12, 16), Vector2(6.5, 7)]), DID))
+			_page.add_child(mark)
+			_text(_page, "%d:%02d" % [int(d["t"]) / 60, int(d["t"]) % 60], Rect2(LEFT + 24, _y, 50, 0), 14, Color("6a5a4a"))
+		elif d.has("face"):
+			var face := TextureRect.new()
+			var a := AtlasTexture.new()
+			a.atlas = load("res://assets/v3/cast/%s_seat.png" % d["face"])
+			a.region = Rect2(4, 2, 32, 36)                # hair to collar
+			face.texture = a
+			face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			face.mouse_filter = MOUSE_FILTER_IGNORE
+			_page.add_child(face)
+			face.position = Vector2(LEFT, _y + (tall - 42.0) * 0.5)
+			face.size = Vector2(38, 42)
+			var mid := (tall - _tall("A", 90.0, 14)) * 0.5
+			_text(_page, Lines.who(d["face"]), Rect2(LEFT + 48, _y + mid, 90, 0), 14, DID)
+			_text(_page, t, Rect2(x, _y + (tall - _tall(t, LEFT + WIDE - x, 14)) * 0.5, LEFT + WIDE - x, 0), 14, INK)
+			_y += tall + 4.0
+			continue
+		_text(_page, t, Rect2(x, _y, LEFT + WIDE - x, tall), 14, d.get("color", INK))
+		_y += tall + 3.0
+	if not _todo.is_empty():
+		_buttons([["again", 114.0, false, again.emit], ["more", 618.0, true, _more.call_deferred]])
+	elif _quiz != null and not _at_quiz:
+		_buttons([["again", 114.0, false, again.emit], ["start", 618.0, true, _second.call_deferred]])
+	else:
+		_buttons([["again", 114.0, false, again.emit], ["done", 618.0, true, closed.emit]])
+
+func _more() -> void:
+	_sheet("k_head" if _at_quiz else "sum_head")
+	_fill()
+	_opens = QUIET
 
 func _buttons(what: Array) -> void:
+	_held = []
 	for d in what:
 		var b := Hands.unlogged(Button.new())
 		b.text = Lines.say(d[0])
@@ -94,57 +154,24 @@ func _buttons(what: Array) -> void:
 			UiKit.style_button(b, UiText.fs(14))
 		b.pressed.connect(d[3])
 		_page.add_child(b)
-		b.position = Vector2(d[1], 446)
+		b.position = Vector2(d[1], 448)
 		b.size = Vector2(228, 62)
 		b.disabled = true                               # a last tap on the board must not skip this page
 		_held.append(b)
 
-## The second page: the question, what the class heard, and what you tried. Same rule as the first:
+## The next page: the question, what the class heard, and what you tried. Same rule as the first:
 ## what happened, and nothing about what should have.
 func _second() -> void:
-	for c in _page.get_children():
-		_page.remove_child(c)
-		c.queue_free()
-	var card := UiKit.panel("paper")
-	card.position = Vector2(100, 14)
-	card.size = Vector2(760, 512)
-	_page.add_child(card)
-	_text(_page, Lines.say("k_head"), Rect2(134, 32, 690, 26), 18, INK).add_theme_font_override("font", UiKit.pixel_font())
-	_text(_page, Lines.say("ask"), Rect2(134, 62, 690, 22), 14, INK)
-	var sc := ScrollContainer.new()
-	sc.position = Vector2(134, 94)
-	sc.size = Vector2(700, 340)
-	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_page.add_child(sc)
-	var box := VBoxContainer.new()
-	box.custom_minimum_size = Vector2(680, 0)
-	box.add_theme_constant_override("separation", 5)
-	sc.add_child(box)
-	_text(box, Lines.say("k_heard"), Rect2(0, 0, 670, 0), 13, Color("9b3540"))
+	_at_quiz = true
+	_todo = [{"text": Lines.say("ask")}, {"head": Lines.say("k_heard")}]
 	if _quiz.ideas.is_empty():
-		_text(box, Lines.say("k_none"), Rect2(0, 0, 670, 0), 14, INK)
+		_todo.append({"text": Lines.say("k_none")})
 	for i in _quiz.ideas:
-		var pid := str(i["who"])
-		var h := HBoxContainer.new()
-		h.add_theme_constant_override("separation", 10)
-		box.add_child(h)
-		var face := TextureRect.new()
-		var a := AtlasTexture.new()
-		a.atlas = load("res://assets/v3/cast/%s_seat.png" % pid)
-		a.region = Rect2(5, 2, 30, 27)
-		face.texture = a
-		face.custom_minimum_size = Vector2(40, 36)
-		face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		h.add_child(face)
-		_text(h, Lines.who(pid), Rect2(0, 0, 76, 0), 14, DID).size_flags_vertical = SIZE_SHRINK_CENTER
-		_text(h, Lines.say("idea_" + pid.get_slice("_", 0)), Rect2(0, 0, 530, 0), 14, INK).size_flags_vertical = SIZE_SHRINK_CENTER
-	_text(box, Lines.say("k_did"), Rect2(0, 0, 670, 0), 13, Color("9b3540"))
-	for r in asked(_quiz):
-		_text(box, r, Rect2(0, 0, 670, 0), 14, INK)
-	_buttons([["again", 134.0, false, again.emit], ["done", 596.0, true, closed.emit]])
-	_opens = QUIET
+		_todo.append({"face": str(i["who"]), "text": Lines.say("idea_" + str(i["idea"]))})
+	_todo.append({"head": Lines.say("k_did")})
+	for t in asked(_quiz):
+		_todo.append({"text": t})
+	_more()
 
 ## What you tried when nobody answered, as sentences.
 static func asked(quiz: RefCounted) -> Array:
@@ -163,7 +190,7 @@ static func asked(quiz: RefCounted) -> Array:
 				if not who.is_empty():
 					key = "k_talk_heard"
 			"anyone":
-				who = [quiz.FAST]
+				who = [quiz.first]
 			"idea":
 				if e["how"] == "fast":
 					key = "k_fast" if quiz.ideas.size() == 1 else "k_fast_some"
@@ -201,6 +228,7 @@ func _text(on: Node, t: String, r: Rect2, px: int, c: Color) -> Label:
 	l.add_theme_font_size_override("font_size", UiText.fs(px))
 	l.add_theme_color_override("font_color", c)
 	l.mouse_filter = MOUSE_FILTER_IGNORE
+	l.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR   # sharp pixels drop the top row of letters between two screen rows
 	on.add_child(l)
 	l.position = r.position
 	l.size = r.size
@@ -208,24 +236,26 @@ func _text(on: Node, t: String, r: Rect2, px: int, c: Color) -> Label:
 
 ## The diary as sentences.
 func rows() -> Array:
-	var out := []
+	var said := []
+	var friend := Casting.friend_of(talker)
 	for e in model.log:
 		var w := str(e["what"])
+		var who := str(e.get("who", talker))
 		var t := ""
-		if w == "start":
-			t = Lines.say("r_start")
-		elif w == "back":
-			t = Lines.say("r_back_soft" if float(e["strength"]) < 0.9 else "r_back") + " " + Lines.say(why(model.cause, e))
+		if w == "back":
+			t = Lines.about("r_back_soft" if float(e["strength"]) < 0.9 else "r_back", who) + " " + Lines.about(why(model.cause, e), who, friend)
 		elif w == "signal" and float(e["pull"]) < 0.8:
 			t = Lines.say("r_signal_weak")
 		elif w == "say" and int(e["same"]) > 1:
 			t = Lines.say("r_say_again")
+		elif w.begins_with("other_") and w != "other_say":
+			t = Lines.about("r_" + w.trim_prefix("other_"), who)
 		else:
-			t = Lines.say("r_" + w)
-		out.append({"t": e["t"], "text": t, "noise": w in ["start", "back", "faded", "talk_back"]})
-	if out.is_empty():
-		out.append({"t": 0, "text": Lines.say("r_none"), "noise": false})
-	return out
+			t = Lines.about("r_" + w, who)
+		said.append({"t": e["t"], "text": t, "noise": w in ["start", "back", "faded", "talk_back"]})
+	if said.is_empty():
+		said.append({"t": 0, "text": Lines.say("r_none"), "noise": false})
+	return said
 
 static func why(cause: String, e: Dictionary) -> String:
 	if bool(e.get("argued", false)):

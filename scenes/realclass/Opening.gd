@@ -181,7 +181,7 @@ func _draw_pad() -> void:
 	var at := _item if _held else HOME
 	if ready_to_use or stage == "door":
 		_pad.draw_texture_rect(_tex, Rect2(at - w * 0.5, w), false, Color(1, 1, 1, 1.0 if ready_to_use else 0.55))
-	var n: int = {"door": RoomView.ARRIVE.size(), "signal": 2, "token": 2}[stage]
+	var n: int = {"door": 8, "signal": 2, "token": 2}[stage]
 	for i in n:                                   # how many are left, as small marks
 		var c := Vector2(PAD.end.x - 24.0 - (n - 1 - i) * 22.0, PAD.end.y - 20.0)
 		_pad.draw_circle(c, 7.0, ink)
@@ -205,8 +205,8 @@ func _do_door() -> void:
 	_room.walk_to(RoomView.GREET)
 	await _room.arrived
 	_host._say("teacher", Lines.say("d_hello"), 4.0)
-	for i in RoomView.ARRIVE.size():
-		await _room.come_in(RoomView.ARRIVE[i])
+	for i in _room.arrive.size():
+		await _room.come_in(_room.arrive[i])
 		if i in [0, 3, 6]:
 			_host._say("guest", Lines.say("d_hi"), 1.3)
 		await _next()
@@ -255,7 +255,7 @@ func _do_token() -> void:
 		var who := ""
 		while who == "" or who == last:
 			var at := await _next()
-			who = _room.who_at(at) if at.x >= 0.0 else ["marcus_volatile", "noah_g5_fractions"][i]
+			who = _room.who_at(at) if at.x >= 0.0 else _room.arrive[i]
 			if who == last:
 				await get_tree().process_frame
 		last = who

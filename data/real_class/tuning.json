@@ -1,7 +1,7 @@
 {
   "_note": "Design guesses, not research findings. Nobody has measured these numbers. They were set by playing and should be changed after teachers try the piece. Times are seconds.",
   "lesson": {"length": 120, "hard_stop": 150, "copy_time": 8.0},
-  "first": {"at": 20, "spread": 3},
+  "first": {"at": 20, "spread": 3, "clue": 6},
   "cue_lead": 3.5,
   "jitter": 0.1,
   "near": {"radius": 118, "after": 11},

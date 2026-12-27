@@ -134,6 +134,10 @@ func _say_after() -> float:
 	var x := float(T["say"]["after"]) * pow(float(T["say"]["repeat"]), maxf(0.0, same - 1.0))
 	return maxf(x, float(T["say"]["least"])) * (float(T["fit"]["near_bonus"]) if fit >= 1.0 else 1.0)
 
+## Something you did for a pupil who was not the one talking. It changes nothing here.
+func note_other(what: String, pid: String) -> void:
+	_note("other_" + what, {"who": pid})
+
 ## What you do about it: "say", "paper", "seat", "job", "name" or "signal". Returns true if he talks back.
 func respond(what: String) -> bool:
 	if phase in ["answer", "watched"]:

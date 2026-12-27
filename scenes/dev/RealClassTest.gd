@@ -4,6 +4,7 @@ extends Node
 ## Run: godot --headless --path . res://scenes/dev/RealClassTest.tscn
 const ReturnModel = preload("res://scripts/realclass/ReturnModel.gd")
 const RealClassLog = preload("res://scripts/realclass/RealClassLog.gd")
+const Casting = preload("res://scripts/realclass/Casting.gd")
 const SilentModel = preload("res://scripts/realclass/SilentModel.gd")
 const Lines = preload("res://scripts/realclass/Lines.gd")
 const Review = preload("res://scenes/realclass/RealClassReview.gd")
@@ -49,7 +50,7 @@ func _return_after(cause: String, what: String, seed_: int) -> float:
 		m.respond("name")
 	return _until(m, "loud")
 
-## REAL_PART=rules, door+signal (any pair), wait (any way) or lesson runs that part alone, so the
+## REAL_PART=rules, door+signal (any pair), wait (any way), pupils or lesson runs that part alone, so the
 ## parts can run side by side, each with its own APPDATA. Without it, everything runs.
 func _ready() -> void:
 	var part := OS.get_environment("REAL_PART")
@@ -61,6 +62,8 @@ func _ready() -> void:
 	for way in ["wait", "talk", "ahead", "anyone", "nothing"]:
 		if part in ["", way]:
 			await _check_question(way)
+	if part in ["", "pupils"]:
+		await _check_pupils()
 	if part in ["", "lesson"]:
 		await _check_scene()
 		_ok("the scene check ran to its end", _played)       # an error in the scene must not look like a pass
@@ -70,6 +73,7 @@ func _ready() -> void:
 	get_tree().quit(0 if fails == 0 else 1)
 
 func _check_rules() -> void:
+	_check_casting()
 	_check_causes()
 	_check_repeat()
 	_check_near()
@@ -80,6 +84,89 @@ func _check_rules() -> void:
 	_check_wording()
 	_check_diary()
 	_check_board()
+
+func _pairs() -> Dictionary:
+	var d := {}
+	for p in Casting.pupils():
+		d[p] = Casting.friend_of(p)
+	return d
+
+func _spread(n: Dictionary) -> Array:
+	var v := n.values()
+	v.sort()
+	return [v[0], v[-1]]
+
+## Who does what: turns, and no part that goes with a pupil.
+func _check_casting() -> void:
+	var all := Casting.pupils()
+	var bad := 0
+	var twice := 0
+	for s in 200:
+		var last := ""
+		var why := ""
+		for b in 4:
+			var seen := {}
+			for i in 8:
+				var d := Casting.draw(s, b * 8 + i)
+				seen[d["who"]] = true
+				twice += int(d["who"] == last) + int(d["reason"] == why)
+				last = d["who"]
+				why = d["reason"]
+			bad += int(seen.size() != 8)
+	_ok("all eight pupils come up before anyone repeats (800 rounds of 8, %d broken)" % bad, bad == 0)
+	_ok("never the same pupil or the same reason twice running (%d)" % twice, twice == 0)
+	_ok("the same seed gives the same plays", range(20).all(func(n): return Casting.draw(12, n) == Casting.draw(12, n)) and range(8).map(func(n): return Casting.draw(12, n)["who"]) != range(8).map(func(n): return Casting.draw(13, n)["who"]))
+	var combo := {}
+	var first := {}
+	var wrong := {}
+	var hand := {}
+	var heard := {}
+	var both := 0
+	for p in all:
+		for c in ReturnModel.CAUSES:
+			combo[p + "/" + c] = 0
+		for d in [first, wrong, hand, heard]:
+			d[p] = 0
+	var draws := 24000
+	for i in draws:
+		var d := Casting.draw(i / 24, i % 24)
+		combo[d["who"] + "/" + d["reason"]] += 1
+		first[d["first"]] += 1
+		both += int(d["first"] == d["who"])
+		var q := Casting.question(i / 24, i % 24, d["first"], _pairs())
+		hand[q["slower"][0]] += 1
+		for p in q["talkers"]:
+			heard[p] += 1
+		for p in all:
+			wrong[p] += int(q["ideas"][p] in Casting.WRONG)
+	var chi := 0.0
+	for k in combo:
+		chi += pow(combo[k] - 1000.0, 2) / 1000.0
+	print("REAL | 24000 draws, pupil / reason: ", combo)
+	_ok("24000 draws: every pupil with every reason about 1000 times %s, chi-square %.1f (49.7 would be 1 in 1000)" % [_spread(combo), chi], combo.size() == 24 and chi < 49.7)
+	print("REAL | always first ", first, " wrong idea ", wrong, " first hand ", hand, " overheard ", heard)
+	_ok("always ready first: about 3000 each %s" % [_spread(first)], _spread(first)[0] > 2800 and _spread(first)[1] < 3200)
+	_ok("a wrong idea: about 9000 each %s" % [_spread(wrong)], _spread(wrong)[0] > 8700 and _spread(wrong)[1] < 9300)
+	_ok("first hand after a wait: about 3000 each %s" % [_spread(hand)], _spread(hand)[0] > 2800 and _spread(hand)[1] < 3200)
+	_ok("overheard: about 9000 each %s" % [_spread(heard)], _spread(heard)[0] > 8700 and _spread(heard)[1] < 9300)
+	_ok("who is first has nothing to do with who talks (%d, by chance 3000)" % both, both > 2800 and both < 3200)
+	var each := {}
+	for p in all:
+		each[Casting.friend_of(p)] = true
+	_ok("everyone is somebody's friend exactly once", each.size() == 8 and all.all(func(p): return Casting.friend_of(Casting.friend_of(p)) == p))
+	var q := Casting.question(3, 0, PRIYA, _pairs())
+	_ok("the overheard sit in three different pairs, and think three different things", q["talkers"].size() == 3 and not PRIYA in q["talkers"] and q["talkers"].all(func(p): return not Casting.friend_of(p) in q["talkers"]) and q["ideas"].values().filter(func(i): return i in Casting.PAIR_IDEAS).size() == 3)
+	var rules := FileAccess.get_file_as_string("res://scripts/realclass/ReturnModel.gd")
+	_ok("the rules for strength, timing and talking back never see who it is", not all.any(func(p): return rules.contains(p) or rules.contains(p.get_slice("_", 0).capitalize())))
+	var lines: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/real_class/lines.json"))
+	var named := []
+	for k in lines["lines"]:
+		for n in lines["names"].values():
+			if str(lines["lines"][k]["en"]).contains(n[0]) or str(lines["lines"][k]["ko"]).contains(n[1]) or str(lines["lines"][k]["where"]).contains(n[0]):
+				named.append(k)
+	_ok("no line belongs to one pupil %s" % [named], named.is_empty())
+	var he := RegEx.create_from_string("(?i)\\b(he|she|him|her|his|hers|boy|girl)\\b")
+	_ok("no line says he or she", not lines["lines"].values().any(func(l): return he.search(l["en"]) != null))
 
 func _check_causes() -> void:
 	for cause in ReturnModel.CAUSES:
@@ -237,9 +324,13 @@ func _check_agreements() -> void:
 
 const PRIYA := "priya_quiet"
 const TALIA := "talia_dominator"
+## Fixed roles for the rules' own checks: the drawing of roles is checked in _check_casting.
+const ROLES := {"first": "talia_dominator", "talkers": ["priya_quiet", "noah_g5_fractions", "meilin_anxious"],
+	"slower": ["noah_g5_fractions", "diego_ell", "marcus_volatile", "deshawn_offtask", "jordan_skeptic", "meilin_anxious", "priya_quiet"],
+	"ideas": {"talia_dominator": "first", "priya_quiet": "share", "noah_g5_fractions": "big", "meilin_anxious": "same", "diego_ell": "drew", "marcus_volatile": "pizza", "jordan_skeptic": "number", "deshawn_offtask": "wider"}}
 
 func _quiz(agreed := []) -> RefCounted:
-	return SilentModel.new().setup(ReturnModel.new().setup("hard", 1).T["question"], agreed)
+	return SilentModel.new().setup(ReturnModel.new().setup("hard", 1).T["question"], agreed, ROLES)
 
 func _run(q: RefCounted, secs: float) -> RefCounted:
 	for i in int(round(secs / DT)):
@@ -312,6 +403,80 @@ func _check_silence() -> void:
 	_ok("Korean name endings: %s %s" % [Lines.calling(PRIYA), Lines.calling("deshawn_offtask")], Lines.calling(PRIYA) == "하은아" and Lines.calling("deshawn_offtask") == "준서야" and Lines.names([PRIYA]) == "하은이" and Lines.names(["meilin_anxious"]) == "수아")
 	GameState.settings["language"] = "en"
 
+## Every pupil as the talker in the real scene, with the same seed and the same moves.
+func _check_pupils() -> void:
+	var said := {}
+	Engine.time_scale = 10.0
+	for pid in Casting.pupils():
+		for cause in ReturnModel.CAUSES:
+			var s = load("res://scenes/realclass/RealClass.tscn").instantiate()
+			add_child(s)
+			s.setup({"cause": cause, "who": pid, "seed": 9, "play": 0, "log_path": DIARY})
+			var r = s._room
+			var name_ := Lines.who(pid)
+			s._begin()
+			await get_tree().process_frame
+			var same := true                            # nothing sets the talker apart at first
+			for i in 25:
+				same = same and not r.clued() and not r.drumming()
+				await get_tree().process_frame
+			var other: String = Casting.pupils().filter(func(p): return p != pid and p != Casting.friend_of(pid))[0]
+			s._set_target(other)
+			s._tell()
+			await get_tree().create_timer(3.0).timeout
+			var untouched: bool = s.model.log.size() == 1 and s.model.log[0] == {"t": s.model.log[0]["t"], "what": "other_say", "who": other}
+			s.model.next_in = 0.01
+			while s.model.phase != "loud":
+				await get_tree().process_frame
+			var start: Dictionary = s.model.log.back()
+			r.walk_to(r.beside(pid))
+			await r.arrived
+			await get_tree().create_timer(0.4).timeout
+			var faces: bool = r.standing_by() == pid and r._row == 2 and s.target == pid
+			s._job_done = ""
+			var spots: Array = r.free_spots()
+			s._use("seat")
+			await get_tree().create_timer(0.5).timeout
+			s._move_to(r.SPOTS.find(spots[0]))
+			while s.busy != "":
+				await get_tree().process_frame
+			var moved: bool = r.apart() and r.seat_pos(pid) == spots[0]
+			for i in 2:
+				await get_tree().process_frame            # the tray wakes up again
+			var t0: float = s.model.t
+			s._use("job")
+			await get_tree().create_timer(1.4).timeout
+			while r.out != "":
+				await get_tree().process_frame
+			var took: float = s.model.t - t0
+			var rev = load("res://scenes/realclass/RealClassReview.gd").new()
+			add_child(rev)
+			s.model.promised = true
+			rev.build(s.model, pid)
+			var text := ""
+			for l in rev.find_children("*", "Label", true, false):
+				text += l.text + "\n"
+			for d in rev.rows():
+				text += d["text"] + "\n"
+			said[pid + cause] = [snappedf(start["strength"], 0.01), start["what"]]
+			_ok("%s, %s: alike at first, others left alone, faced, moved %d spots, job %.1f s, own words" % [name_, cause, spots.size(), took],
+				same and untouched and faces and moved and took > 5.0 and took < 8.0 and text.contains(name_) and not "{" in text and not "r_" in text)
+			rev.queue_free()
+			s.queue_free()
+			await get_tree().process_frame
+	var f = load("res://scenes/realclass/RealClass.tscn").instantiate()      # moving the friend instead
+	add_child(f)
+	f.setup({"cause": "friend", "who": PRIYA, "seed": 9, "play": 0, "log_path": DIARY})
+	f._begin()
+	f._set_target(Casting.friend_of(PRIYA))
+	f._move_to(0)
+	_ok("moving the friend away works as well as moving the talker", f.model.fit == 1.0 and f._room.apart())
+	while f.busy != "":
+		await get_tree().process_frame
+	f.queue_free()
+	Engine.time_scale = 1.0
+	_ok("the first noise is as strong for everyone", said.values().all(func(v): return v == [1.0, "start"]) and said.size() == 24)
+
 func _press(key: int) -> void:
 	for down in [true, false]:
 		var e := InputEventKey.new()
@@ -335,9 +500,9 @@ func _free(s: Control, secs := 20) -> void:
 func _check_question(way: String) -> void:
 	var s = load("res://scenes/realclass/RealClass.tscn").instantiate()
 	add_child(s)
-	s.setup({"cause": "friend", "seed": 5, "log_path": DIARY})
+	s.setup({"cause": "friend", "seed": 5, "play": 0, "log_path": DIARY})
 	s._begin()
-	s.model.phase = "loud"                     # Deshawn mid-sentence when the lesson is over
+	s.model.phase = "loud"                     # mid-sentence when the lesson is over
 	s.model.t = 119.9
 	Engine.time_scale = 10.0
 	var limit := Time.get_ticks_msec() + 5000
@@ -345,6 +510,8 @@ func _check_question(way: String) -> void:
 		await get_tree().process_frame
 	_ok("%s: the question comes after the lesson, and it is quiet" % way, s._question != null and not s.model.audible())
 	var q: Control = s._question
+	var first: String = q.quiz.first
+	var one: String = q.quiz.talkers_[0]
 	await _free(s)
 	_ok("%s: the lesson's tray is put away" % way, not s._tray["say"].visible and not s._board.visible and q._tray["wait"].visible)
 	_ok("%s: the bars cannot be shaded before anyone has spoken" % way, not q._board.open)
@@ -359,7 +526,7 @@ func _check_question(way: String) -> void:
 			_tap_student(s, q.quiz.hands[0])
 		"talk":
 			q._use("talk")
-			for pid in SilentModel.TALKERS:
+			for pid in q.quiz.talkers_:
 				_tap_student(s, pid)
 				limit = Time.get_ticks_msec() + 4000
 				while not pid in q.quiz.cards and Time.get_ticks_msec() < limit:
@@ -368,7 +535,7 @@ func _check_question(way: String) -> void:
 			q._board.touched.emit()
 			await _free(s)
 			_ok("talk: three cards on the ledge", q._cards.size() == 3 and not q._tray["wait"].visible)
-			q._drop("meilin_anxious", Vector2(200, 470))
+			q._drop(one, Vector2(200, 470))
 		"ahead":
 			q._drop("ahead", s._room.to_page(s._room.seat_pos(PRIYA) + Vector2(0, -100)))
 			await _free(s)
@@ -376,17 +543,17 @@ func _check_question(way: String) -> void:
 			while float(q.quiz.ready[PRIYA]) > 0.0:
 				await get_tree().process_frame
 			await _press(KEY_RIGHT)
-			_ok("ahead: arrow keys point at a student", s._room.pick == PRIYA)
+			_ok("ahead: arrow keys point at a student, the nearest one first", s._room.pick == PRIYA)
 			await _press(KEY_ENTER)
 		"anyone":
 			q._use("anyone")
-			_tap_student(s, TALIA)
+			_tap_student(s, first)
 	limit = Time.get_ticks_msec() + 30000
 	if way != "nothing":
 		while q.quiz.ideas.is_empty() and Time.get_ticks_msec() < limit:
 			await get_tree().process_frame
 		await _free(s)
-		_ok("%s: somebody's idea is heard (%s)" % [way, q.quiz.ideas], q.quiz.ideas.size() == 1 and q.quiz.ideas[0]["who"] == {"wait": "noah_g5_fractions", "talk": "meilin_anxious", "ahead": PRIYA, "anyone": TALIA}[way])
+		_ok("%s: somebody's idea is heard (%s)" % [way, q.quiz.ideas], q.quiz.ideas.size() == 1 and q.quiz.ideas[0]["who"] == {"wait": q.quiz.slower[0], "talk": one, "ahead": PRIYA, "anyone": first}[way])
 		await get_tree().process_frame
 		_ok("%s: now the bars can be shaded" % way, q._board.open)
 		for i in 2:
@@ -405,9 +572,16 @@ func _check_question(way: String) -> void:
 	await get_tree().create_timer(4.5).timeout
 	Engine.time_scale = 1.0
 	var page: Control = s.get_child(s.get_child_count() - 1)
-	var next: Button = page.find_child("Start", true, false)
-	_ok("%s: the summary has a second page" % way, next != null)
+	var next: Button = null
+	for i in 6:                                         # as many pages as the lines need
+		next = page.find_child("Start", true, false)
+		if next != null:
+			break
+		page.find_child("More", true, false).pressed.emit()
+		await get_tree().process_frame
+	_ok("%s: the summary goes on to the question" % way, next != null)
 	next.pressed.emit()
+	await get_tree().process_frame
 	await get_tree().process_frame
 	var done: Button = page.find_child("Done", true, false)
 	_ok("%s: which cannot be tapped away as it appears" % way, done != null and done.disabled)
@@ -490,14 +664,14 @@ func _hash(p: String) -> String:
 
 func _check_diary() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(DIARY))
-	var last := ""
-	var twice := false
+	var at := RealClassLog.place(12, DIARY)
+	_ok("a given seed starts at the first play", at == {"seed": 12, "play": 0})
+	RealClassLog.begun(at, DIARY)
+	_ok("a lesson that has begun uses up the turn, finished or not", RealClassLog.place(12, DIARY)["play"] == 1 and RealClassLog.place(-1, DIARY) == {"seed": 12, "play": 1})
+	_ok("another seed starts its own count", RealClassLog.place(30, DIARY)["play"] == 0)
 	for i in 45:
-		var c := RealClassLog.next_cause(ReturnModel.CAUSES, DIARY)
-		twice = twice or c == last
-		last = c
-		RealClassLog.add({"cause": c, "n": i}, DIARY)
-	_ok("the same cause never comes twice in a row", not twice)
+		RealClassLog.add({"n": i}, DIARY)
+	_ok("and finished lessons leave the count alone", RealClassLog.place(12, DIARY)["play"] == 1)
 	_ok("the diary keeps the newest 40", RealClassLog.read(DIARY).size() == 40 and int(RealClassLog.read(DIARY)[-1]["n"]) == 44)
 
 func _click(at: Vector2) -> InputEventMouseButton:
@@ -528,16 +702,22 @@ func _check_scene() -> void:
 	add_child(shell)
 	var s = load("res://scenes/realclass/RealClass.tscn").instantiate()
 	shell.add_child(s)
-	s.setup({"cause": "hard", "seed": 7, "log_path": DIARY})
+	s.setup({"cause": "hard", "who": PRIYA, "seed": 7, "log_path": DIARY})
 	var events: int = Telemetry._f.get_position()
 	await get_tree().process_frame
 	s._begin()
 	Input.parse_input_event(_click(Vector2(700, 300)))
 	var speed := 12.0
 	var r = s._room                                     # a desk dragged onto a spot stays there
+	_ok("nobody is chosen or named before you choose", s.target == "" and s._tray["say"].get_node("Text").text == "Remind a student")
+	s._use("say")
+	_ok("a thing used first asks who it is for", s.picking == "say" and s.model.log.is_empty())
+	s._stop_picking()
+	s._set_target(PRIYA)
+	_ok("the button names the one you chose", s._tray["say"].get_node("Text").text == "Remind Priya")
 	r.hold_desk(r.to_page(r.SPOTS[0]))
 	_ok("a dragged desk can be put down on a spot", r.spot_at(r.to_page(r.SPOTS[0] + Vector2(0, -40))) == 0)
-	r.seats[r.D]["h"].position = r.SEATS[r.D]
+	r.drop_back()
 	Engine.time_scale = speed
 	Engine.max_physics_steps_per_frame = 64
 	var used := {}
@@ -550,9 +730,11 @@ func _check_scene() -> void:
 			s._sheet.part_done.emit(0)
 		if s._cards != null:
 			s._answer("short")
+		if s.busy == "" and s.target != PRIYA:
+			s._set_target(PRIYA)
 		if s.busy == "seat" and not s._room.walking() and s._room._spots_on:
 			s._move_to(0)
-		if s.model.phase == "loud" and s.busy == "" or (s.model.t > 60.0 and s.model.phase == "calm" and s.busy == "" and not s._room.out_of_seat):
+		if s.model.phase == "loud" and s.busy == "" or (s.model.t > 60.0 and s.model.phase == "calm" and s.busy == "" and s._room.out == ""):
 			for id in ["say", "paper", "seat", "job"]:
 				if not used.has(id):
 					used[id] = true

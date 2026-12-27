@@ -109,6 +109,8 @@ func _dev_room_hook() -> bool:
 		var c := ["a", "b", "c"].find(str(JavaScriptBridge.eval(q + ".get('dev_case') || ''", true)))
 		SceneRouter.change_scene("res://scenes/realclass/RealClass.tscn", {"cause": ["friend", "attention", "hard"][c] if c >= 0 else "",
 			"seed": int(str(JavaScriptBridge.eval(q + ".get('dev_seed') || '7'", true))),
+			"who": str(JavaScriptBridge.eval(q + ".get('dev_who') || ''", true)),        # a pupil id, to look at one case
+			"play": int(str(JavaScriptBridge.eval(q + ".get('dev_play') || '0'", true))),
 			"question": str(JavaScriptBridge.eval(q + ".get('dev_question') || ''", true))})      # e.g. door,signal: skips to the question
 		return true
 	if screen == "import":

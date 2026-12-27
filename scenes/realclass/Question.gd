@@ -10,7 +10,8 @@ const UiText = preload("res://scripts/UiText.gd")
 const RoomView = preload("res://scenes/realclass/RoomView.gd")
 const QuestionBoard = preload("res://scenes/realclass/QuestionBoard.gd")
 const TRAY := ["wait", "talk", "ahead", "anyone"]
-const ABOUT := {"noah": "big", "jordan": "big", "meilin": "same", "priya": "share", "talia": "share", "diego": "share", "marcus": "share", "deshawn": "share"}
+const ABOUT := {"big": "big", "number": "big", "same": "same"}      # what an idea points at on the board; the rest are about the share
+const FACE := Rect2(4, 2, 32, 36)         # hair to collar, for every pupil
 const LEDGE := 412.0
 
 var quiz: RefCounted
@@ -28,12 +29,14 @@ var _drag := ""
 var _ghost: Control
 var _shown := 0                           # hands up at the last look
 var _tick := 0.0
+var _help := ""
+var _help_off := 0.0
 var _spoke := false                       # somebody has been called on
 
-func build(host: Control, room: Node2D, tuning: Dictionary, agreed: Array) -> void:
+func build(host: Control, room: Node2D, tuning: Dictionary, agreed: Array, roles: Dictionary) -> void:
 	_host = host
 	_room = room
-	quiz = SilentModel.new().setup(tuning, agreed)
+	quiz = SilentModel.new().setup(tuning, agreed, roles)
 	size = UiText.DESIGN
 	mouse_filter = MOUSE_FILTER_STOP
 	_room.quiz = quiz
@@ -56,7 +59,7 @@ func build(host: Control, room: Node2D, tuning: Dictionary, agreed: Array) -> vo
 		_tray[TRAY[i]] = _tray_button(TRAY[i], Rect2(472 + i * 121, 420, 117, 112))
 	_slips = Control.new()                    # three slips on the wall: room for three people's ideas
 	_slips.mouse_filter = MOUSE_FILTER_IGNORE
-	_slips.position = Vector2(590, 6)
+	_slips.position = Vector2(8, 69)
 	_slips.draw.connect(_draw_slips)
 	add_child(_slips)
 	_hint = _host._label("", Rect2(150, 384, 660, 26), 14, Color("fdf8ea"), self)
@@ -83,6 +86,10 @@ func _to_front() -> void:
 		_room.walk_to(RoomView.FRONT)
 		await _room.arrived
 
+func _show_help(id: String) -> void:
+	_help = id
+	_help_off = 5.0
+
 static func short(pid: String) -> String:
 	return pid.get_slice("_", 0)
 
@@ -91,7 +98,7 @@ static func short(pid: String) -> String:
 func _tray_button(id: String, r: Rect2) -> Button:
 	var b: Button = _host._button("", r, _use.bind(id), false, self)
 	b.name = "Ask_" + id
-	b.tooltip_text = Lines.say("t_" + id)
+	_host.help_on(b, id, _show_help)
 	_picture(b, load("res://assets/v3/ui/rc_%s.png" % id), Rect2(28, 6, 60, 48))
 	var l: Label = _host._label(Lines.say("t_" + id), Rect2(4, 56, r.size.x - 8, 50), 13, Color("221a2c"), b)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -124,7 +131,7 @@ func _picture(on: Control, tex: Texture2D, r: Rect2) -> TextureRect:
 func _face(pid: String) -> AtlasTexture:
 	var a := AtlasTexture.new()
 	a.atlas = load("res://assets/v3/cast/%s_seat.png" % pid)
-	a.region = Rect2(5, 2, 30, 27)
+	a.region = FACE
 	return a
 
 ## What you overheard, as cards: whose idea does everyone hear first?
@@ -133,9 +140,9 @@ func _lay_cards() -> void:
 		var pid: String = quiz.cards[i]
 		var b: Button = _host._button("", Rect2(472 + i * 162, 420, 158, 112), _call.bind(pid), false, self)
 		b.name = "Card_" + short(pid)
-		_picture(b, _face(pid), Rect2(8, 5, 40, 36))
+		_picture(b, _face(pid), Rect2(8, 4, 36, 40))
 		_host._label(Lines.who(pid), Rect2(54, 12, 98, 22), 14, Color("9b3540"), b)
-		var l: Label = _host._label(Lines.say("heard_" + short(pid)), Rect2(8, 42, 144, 64), 12, Color("221a2c"), b)
+		var l: Label = _host._label(Lines.say("heard_" + quiz.thinks[pid]), Rect2(8, 42, 144, 64), 12, Color("221a2c"), b)
 		l.add_theme_constant_override("line_spacing", -3)
 		b.gui_input.connect(_on_grab.bind(pid, b))
 		_cards[pid] = b
@@ -190,8 +197,6 @@ func _use(id: String) -> void:
 		"ahead":
 			picking = true
 			Sfx.play("cards", -8.0)
-			if _room.pick == "":
-				_room.pick = "priya_quiet" if not quiz.said("priya_quiet") else ""
 		"talk":
 			_host._say("teacher", Lines.say("talk"), 4.0)
 			quiz.talk()
@@ -210,8 +215,8 @@ func _call(pid: String) -> void:
 	await _wait(0.7)
 	if quiz.call_on(pid) == "idea":
 		_room.voice = pid
-		_board.mark = ABOUT[short(pid)]
-		_host._say(pid, Lines.say("idea_" + short(pid)), 3.6)
+		_board.mark = ABOUT.get(quiz.thinks[pid], "share")
+		_host._say(pid, Lines.say("idea_" + quiz.thinks[pid]), 3.6)
 		Sfx.play("look", -6.0)
 		if _cards.has(pid):
 			(_cards[pid] as Control).queue_free()
@@ -260,7 +265,7 @@ func _gather() -> void:
 	busy = false
 
 func _hush() -> void:
-	for p in quiz.TALKERS + ["teacher"]:
+	for p in quiz.talkers_ + ["teacher"]:
 		_host._unsay(p)
 
 func _on_board() -> void:
@@ -287,7 +292,7 @@ func _process(dt: float) -> void:
 		for pid in quiz.talkers():
 			if _room.listening_to(pid) and quiz.overhear(pid):
 				_hush()
-				_host._say(pid, Lines.say("heard_" + short(pid)), 5.0)
+				_host._say(pid, Lines.say("heard_" + quiz.thinks[pid]), 5.0)
 				Sfx.play("look", -6.0, 1.1)
 		if quiz.talk_left <= 0.0:
 			_gather()
@@ -296,6 +301,7 @@ func _process(dt: float) -> void:
 	if quiz.hands.size() > _shown:
 		Sfx.play("lift", -4.0, 1.0 + 0.1 * quiz.hands.size())
 	_shown = quiz.hands.size()
+	_help_off -= dt
 	_tick -= dt
 	if _tick <= 0.0 and quiz.phase in ["quiet", "waiting"] and not busy and not quiz.settled:      # so quiet you can hear the clock
 		_tick = 1.0
@@ -307,7 +313,7 @@ func _refresh() -> void:
 	for id in _tray:
 		var b: Button = _tray[id]
 		b.visible = _cards.is_empty()
-		b.disabled = busy or not asking or (id == "talk" and quiz.talked) or (id == "anyone" and quiz.hands == [quiz.FAST]) or (id == "wait" and quiz.phase == "waiting")
+		b.disabled = busy or not asking or (id == "talk" and quiz.talked) or (id == "anyone" and quiz.hands == [quiz.first]) or (id == "wait" and quiz.phase == "waiting")
 	(_tray["wait"].get_node("Sand") as Control).queue_redraw()
 	for pid in _cards:
 		(_cards[pid] as Button).disabled = busy
@@ -330,6 +336,8 @@ func _refresh() -> void:
 		h = "q_more"
 	else:
 		h = "q_tap" if _spoke or not quiz.hands.is_empty() or not quiz.ready.is_empty() else "q_quiet"
+	if _help != "" and _help_off > 0.0 and not busy and not picking and _cards.is_empty():
+		h = "d_" + _help
 	_hint.visible = h != ""
 	if h != "":
 		_hint.text = Lines.say(h)
@@ -337,16 +345,16 @@ func _refresh() -> void:
 func _draw_slips() -> void:
 	var f := get_theme_default_font()
 	for i in quiz.ENOUGH:
-		var r := Rect2(i * 122, 0, 116, 40)
+		var r := Rect2(0, i * 26, 118, 24)
 		var full: bool = i < quiz.ideas.size()
 		_slips.draw_rect(r, Color("221a2c"))
 		_slips.draw_rect(r.grow(-2), Color("fdf8ea") if full else Color("cdbfa6"))
-		_slips.draw_rect(Rect2(r.position.x + 54, -4, 8, 8), Color("cf5550"))
+		_slips.draw_rect(Rect2(r.position.x + 6, r.position.y + 10, 6, 6), Color("cf5550"))
 		if full:
-			_slips.draw_string(f, r.position + Vector2(6, 27), Lines.who(quiz.ideas[i]["who"]), HORIZONTAL_ALIGNMENT_CENTER, 104, 15, Color("221a2c"))
+			_slips.draw_string(f, r.position + Vector2(14, 17), Lines.who(quiz.ideas[i]["who"]), HORIZONTAL_ALIGNMENT_CENTER, 98, 14, Color("221a2c"))
 		else:
 			for k in 2:
-				_slips.draw_rect(Rect2(r.position.x + 18, 16 + k * 9, 80 - k * 26, 3), Color("a8957a"))
+				_slips.draw_rect(Rect2(r.position.x + 22, r.position.y + 8 + k * 7, 80 - k * 26, 3), Color("a8957a"))
 
 # --- taps and keys --------------------------------------------------------------------------------------------
 

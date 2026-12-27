@@ -15,6 +15,14 @@ static func lang() -> String:
 static func say(key: String) -> String:
 	return str(_all()["lines"].get(key, {}).get(lang(), key))
 
+## The same line with a pupil in it: {name}, and {friend} for the one at the next desk.
+static func about(key: String, pid: String, friend := "") -> String:
+	return say(key).format({"name": names([pid]), "friend": names([friend]) if friend != "" else ""})
+
+## Spoken to a pupil.
+static func to(key: String, pid: String) -> String:
+	return say(key).format({"name": calling(pid)})
+
 static func who(pid: String) -> String:
 	return str(_all()["names"][pid][1 if lang() == "ko" else 0])
 

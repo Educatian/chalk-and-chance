@@ -1,5 +1,5 @@
 {
- "_note": "Korean lines are drafts until a practising teacher has checked them. 'design' lines come from the approved design; 'added' lines are new and waiting for the owner.",
+ "_note": "Korean lines are drafts until a practising teacher has checked them. 'design' lines come from the approved design; 'added' lines are new and waiting for the owner. {name} is whichever pupil it is about this time; no line belongs to one pupil.",
  "names": {
   "deshawn_offtask": [
    "Deshawn",
@@ -37,7 +37,7 @@
  "lines": {
   "talkback": {
    "from": "design",
-   "where": "Deshawn",
+   "where": "Student",
    "en": "I'm not the only one talking.",
    "ko": "저만 떠든 거 아닌데요."
   },
@@ -61,15 +61,15 @@
   },
   "stuck": {
    "from": "design",
-   "where": "Deshawn",
+   "where": "Student",
    "en": "...I don't know how to start.",
    "ko": "...뭐부터 하는지 모르겠어요."
   },
   "title": {
    "from": "added",
    "where": "Screen",
-   "en": "Fifth Period, the Talkative Class",
-   "ko": "5교시, 말 많은 반"
+   "en": "Fifth Period Fractions",
+   "ko": "5교시, 분수 시간"
   },
   "entry": {
    "from": "added",
@@ -86,8 +86,8 @@
   "intro_2": {
    "from": "added",
    "where": "Start card",
-   "en": "Deshawn may start talking. Tap a student to walk over and look closer. Use the things on your tray, or drag them to Deshawn's desk.",
-   "ko": "준서가 떠들기 시작할 수 있어요. 학생을 누르면 옆으로 가서 자세히 볼 수 있어요. 아래 물건은 누르거나 준서 책상으로 끌어다 놓아요."
+   "en": "Keep an eye on the class while you teach. Tap a student to walk over and look closer. To help someone, use the things on your tray, or drag them to that desk.",
+   "ko": "수업하면서 아이들도 살펴봐요. 학생을 누르면 옆으로 가서 자세히 볼 수 있어요. 도와줄 때는 아래 물건을 누르거나 그 학생 책상으로 끌어다 놓아요."
   },
   "intro_3": {
    "from": "added",
@@ -134,7 +134,7 @@
   "t_paper": {
    "from": "added",
    "where": "Tray",
-   "en": "First step",
+   "en": "Start one together",
    "ko": "첫 단계 같이 하기"
   },
   "t_seat": {
@@ -152,20 +152,20 @@
   "t_say": {
    "from": "added",
    "where": "Tray",
-   "en": "Tell Deshawn",
-   "ko": "준서에게 말하기"
+   "en": "Remind {name}",
+   "ko": "{name}에게 말하기"
   },
   "t_name": {
    "from": "added",
    "where": "Tray",
-   "en": "Good moment",
+   "en": "Praise good work",
    "ko": "잘한 점 말하기"
   },
   "say": {
    "from": "added",
    "where": "Teacher",
-   "en": "Deshawn, back to number one, please.",
-   "ko": "준서야, 1번 다시 해 보자."
+   "en": "{name}, back to your page, please.",
+   "ko": "{name}, 1번 다시 해 보자."
   },
   "paper": {
    "from": "added",
@@ -176,18 +176,18 @@
   "paper_yours": {
    "from": "added",
    "where": "Worksheet",
-   "en": "Shade the first part. Deshawn does the next.",
-   "ko": "첫 칸을 색칠해요. 다음 칸은 준서가 해요."
+   "en": "Shade the first part. {name} does the next.",
+   "ko": "첫 칸을 색칠해요. 다음 칸은 {name}가 해요."
   },
   "oh": {
    "from": "added",
-   "where": "Deshawn",
+   "where": "Student",
    "en": "Oh. So one part at a time.",
    "ko": "아, 한 칸씩 하면 되는구나."
   },
   "know": {
    "from": "added",
-   "where": "Deshawn",
+   "where": "Student",
    "en": "I know how to do this one.",
    "ko": "이건 할 줄 아는데요."
   },
@@ -211,7 +211,7 @@
   },
   "sure": {
    "from": "added",
-   "where": "Deshawn",
+   "where": "Student",
    "en": "Okay.",
    "ko": "네."
   },
@@ -236,14 +236,14 @@
   "sum_showing": {
    "from": "added",
    "where": "Ending",
-   "en": "What Deshawn was showing",
-   "ko": "준서가 보여 준 것"
+   "en": "What {name} was showing",
+   "ko": "{name}가 보여 준 것"
   },
   "sum_you": {
    "from": "added",
    "where": "Ending",
-   "en": "What you tried, and when it came back",
-   "ko": "선생님이 해 본 것과 다시 시작된 때"
+   "en": "What you tried, and what happened next",
+   "ko": "선생님이 해 본 것과 그 뒤에 있었던 일"
   },
   "show_hard": {
    "from": "added",
@@ -254,50 +254,50 @@
   "show_friend": {
    "from": "added",
    "where": "Ending",
-   "en": "Deshawn wanted to be with Jordan, and kept looking over at the next desk.",
-   "ko": "지훈이와 놀고 싶었어요. 자꾸 옆자리를 봤어요."
+   "en": "{name} had something to tell {friend}, and kept looking over at the next desk.",
+   "ko": "{friend}와 놀고 싶었어요. 자꾸 옆자리를 봤어요."
   },
   "show_attention": {
    "from": "added",
    "where": "Ending",
-   "en": "Deshawn wanted you to notice. The noise came when you faced the class and stopped when you turned to the board.",
+   "en": "{name} wanted you to notice. The noise came when you faced the class and stopped when you turned to the board.",
    "ko": "선생님의 관심을 받고 싶었어요. 선생님이 볼 때 소리를 내고, 칠판으로 돌아서면 멈췄어요."
   },
   "r_start": {
    "from": "added",
    "where": "Ending",
-   "en": "It started.",
-   "ko": "소란이 시작됐어요."
+   "en": "{name} started talking.",
+   "ko": "{name}가 떠들기 시작했어요."
   },
   "r_back": {
    "from": "added",
    "where": "Ending",
-   "en": "It came back.",
-   "ko": "다시 시작됐어요."
+   "en": "{name} started again.",
+   "ko": "{name}가 다시 떠들었어요."
   },
   "r_back_soft": {
    "from": "added",
    "where": "Ending",
-   "en": "It came back, but quieter.",
-   "ko": "다시 시작됐지만 전보다 조용했어요."
+   "en": "{name} started again, but quieter.",
+   "ko": "{name}가 다시 떠들었지만 전보다 조용했어요."
   },
   "r_near": {
    "from": "added",
    "where": "Ending",
-   "en": "You stood close, and it stopped.",
-   "ko": "곁에 서자 멈췄어요."
+   "en": "You stood close, and {name} stopped.",
+   "ko": "곁에 서자 {name}가 멈췄어요."
   },
   "r_faded": {
    "from": "added",
    "where": "Ending",
-   "en": "It died down without you.",
+   "en": "The talking died down without you.",
    "ko": "그냥 두었더니 잦아들었어요."
   },
   "r_say": {
    "from": "added",
    "where": "Ending",
-   "en": "You told Deshawn to get back to work.",
-   "ko": "다시 하자고 말했어요."
+   "en": "You reminded {name} to get back to work.",
+   "ko": "{name}에게 다시 하자고 말했어요."
   },
   "r_say_again": {
    "from": "added",
@@ -308,32 +308,32 @@
   "r_paper": {
    "from": "added",
    "where": "Ending",
-   "en": "You did the first step together.",
-   "ko": "첫 단계를 같이 했어요."
+   "en": "You started one together with {name}.",
+   "ko": "{name}와 첫 단계를 같이 했어요."
   },
   "r_seat": {
    "from": "added",
    "where": "Ending",
-   "en": "You moved the desk.",
-   "ko": "자리를 옮겼어요."
+   "en": "You moved {name}'s desk.",
+   "ko": "{name}의 자리를 옮겼어요."
   },
   "r_job": {
    "from": "added",
    "where": "Ending",
-   "en": "You gave Deshawn a job.",
-   "ko": "할 일을 맡겼어요."
+   "en": "You gave {name} a job.",
+   "ko": "{name}에게 할 일을 맡겼어요."
   },
   "r_name": {
    "from": "added",
    "where": "Ending",
-   "en": "You named something that went well.",
-   "ko": "잘한 점을 짚어 줬어요."
+   "en": "You told {name} what was going well.",
+   "ko": "{name}에게 잘한 점을 말해 줬어요."
   },
   "r_talk_back": {
    "from": "added",
    "where": "Ending",
-   "en": "Deshawn talked back.",
-   "ko": "준서가 대꾸했어요."
+   "en": "{name} talked back.",
+   "ko": "{name}가 대꾸했어요."
   },
   "r_short": {
    "from": "added",
@@ -368,8 +368,8 @@
   "w_friend": {
    "from": "added",
    "where": "Ending",
-   "en": "Jordan was still at the next desk.",
-   "ko": "지훈이가 아직 옆자리에 있었어요."
+   "en": "{friend} was still at the next desk.",
+   "ko": "{friend}가 아직 옆자리에 있었어요."
   },
   "w_attention": {
    "from": "added",
@@ -386,8 +386,8 @@
   "w_friend_fit": {
    "from": "added",
    "where": "Ending",
-   "en": "Deshawn was trying to catch Jordan's eye from the new spot.",
-   "ko": "옮긴 자리에서도 지훈이와 눈을 맞추려고 했어요."
+   "en": "{name} still had something to tell {friend} across the room.",
+   "ko": "떨어져 앉아서도 {friend}와 눈을 맞추려고 했어요."
   },
   "w_attention_half": {
    "from": "added",
@@ -398,7 +398,7 @@
   "w_attention_fit": {
    "from": "added",
    "where": "Ending",
-   "en": "It had been a while since you noticed Deshawn.",
+   "en": "It had been a while since you noticed {name}.",
    "ko": "선생님의 관심을 받은 지 꽤 지났어요."
   },
   "w_argued": {
@@ -410,14 +410,14 @@
   "promise": {
    "from": "added",
    "where": "Ending",
-   "en": "You promised Deshawn two minutes after class.",
-   "ko": "수업 뒤에 준서와 2분 이야기하기로 했어요."
+   "en": "You promised {name} two minutes after class.",
+   "ko": "수업 뒤에 {name}와 2분 이야기하기로 했어요."
   },
   "name_none": {
    "from": "added",
    "where": "Floor",
-   "en": "Nothing to name right now.",
-   "ko": "지금은 말해 줄 만한 게 없어요."
+   "en": "Nothing to praise yet. Look for a moment when {name} is working.",
+   "ko": "지금은 말해 줄 만한 게 없어요. {name}가 할 일을 하고 있을 때 말해요."
   },
   "open_head": {
    "from": "added",
@@ -623,21 +623,21 @@
    "en": "Who knows?",
    "ko": "아는 사람?"
   },
-  "heard_noah": {
+  "heard_big": {
    "from": "design",
-   "where": "Partner talk, overheard, Noah",
+   "where": "Partner talk, overheard",
    "en": "Eight's bigger, so one eighth is bigger.",
    "ko": "8이 더 크니까 8분의 1이 더 크지."
   },
-  "heard_priya": {
+  "heard_share": {
    "from": "design",
-   "where": "Partner talk, overheard, Priya",
+   "where": "Partner talk, overheard",
    "en": "If eight people share it, each piece is smaller.",
    "ko": "여덟 명이 나누면 한 조각이 더 작잖아."
   },
-  "heard_meilin": {
+  "heard_same": {
    "from": "design",
-   "where": "Partner talk, overheard, Mei-Lin",
+   "where": "Partner talk, overheard",
    "en": "They both have a one. Aren't they the same?",
    "ko": "둘 다 1이니까 같은 거 아니야?"
   },
@@ -671,51 +671,51 @@
    "en": ". . . . .",
    "ko": ". . . . ."
   },
-  "idea_noah": {
+  "idea_big": {
    "from": "added",
-   "where": "Said to the class, Noah",
+   "where": "Said to the class",
    "en": "Eight is bigger than four, so one eighth is bigger.",
    "ko": "8이 4보다 크니까 8분의 1이 더 커요."
   },
-  "idea_priya": {
+  "idea_share": {
    "from": "added",
-   "where": "Said to the class, Priya",
+   "where": "Said to the class",
    "en": "If eight people share it, each piece is smaller. So one fourth.",
    "ko": "여덟 명이 나누면 한 조각이 더 작아요. 그러니까 4분의 1이요."
   },
-  "idea_meilin": {
+  "idea_same": {
    "from": "added",
-   "where": "Said to the class, Mei-Lin",
+   "where": "Said to the class",
    "en": "They both have a one on top. Aren't they the same?",
    "ko": "둘 다 위에 1이 있는데, 같은 거 아니에요?"
   },
-  "idea_talia": {
+  "idea_first": {
    "from": "added",
-   "where": "Said to the class, Talia",
+   "where": "Said to the class",
    "en": "One fourth! More pieces means smaller pieces.",
    "ko": "4분의 1이요! 많이 나눌수록 한 조각은 작아져요."
   },
-  "idea_diego": {
+  "idea_drew": {
    "from": "added",
-   "where": "Said to the class, Diego",
+   "where": "Said to the class",
    "en": "One fourth. I drew them both, and it's longer.",
    "ko": "4분의 1이요. 둘 다 그려 봤는데 그게 더 길어요."
   },
-  "idea_marcus": {
+  "idea_pizza": {
    "from": "added",
-   "where": "Said to the class, Marcus",
+   "where": "Said to the class",
    "en": "One fourth. Cut a pizza in four and you get a bigger slice.",
    "ko": "4분의 1이요. 피자도 네 조각으로 자르면 한 조각이 더 커요."
   },
-  "idea_jordan": {
+  "idea_number": {
    "from": "added",
-   "where": "Said to the class, Jordan",
+   "where": "Said to the class",
    "en": "One eighth? It has the bigger number.",
    "ko": "8분의 1 아니에요? 숫자가 더 크잖아요."
   },
-  "idea_deshawn": {
+  "idea_wider": {
    "from": "added",
-   "where": "Said to the class, Deshawn",
+   "where": "Said to the class",
    "en": "One fourth. That part was wider when we shaded it.",
    "ko": "4분의 1이요. 아까 색칠할 때 그 칸이 더 넓었어요."
   },
@@ -734,7 +734,7 @@
   "t_ahead": {
    "from": "added",
    "where": "Question, tray",
-   "en": "Tell ahead",
+   "en": "Give a heads-up",
    "ko": "미리 귀띔하기"
   },
   "t_anyone": {
@@ -842,7 +842,7 @@
   "k_ahead": {
    "from": "added",
    "where": "Summary, the question",
-   "en": "You told {name} ahead of time.",
+   "en": "You gave {name} a heads-up.",
    "ko": "{name}에게 미리 귀띔했어요."
   },
   "k_ahead_said": {
@@ -892,6 +892,90 @@
    "where": "Summary, the question",
    "en": "What you tried",
    "ko": "선생님이 해 본 것"
+  },
+  "t_say_any": {
+   "from": "added",
+   "where": "Tray, nobody chosen yet",
+   "en": "Remind a student",
+   "ko": "학생에게 말하기"
+  },
+  "working": {
+   "from": "added",
+   "where": "Student, reminded while not talking",
+   "en": "I'm working on it.",
+   "ko": "하고 있는데요."
+  },
+  "pick_who": {
+   "from": "added",
+   "where": "Floor",
+   "en": "Who is it for? Tap a student.",
+   "ko": "누구에게 할까요? 학생을 눌러요."
+  },
+  "d_paper": {
+   "from": "added",
+   "where": "Tray, help (pointing at it)",
+   "en": "Shade the first part side by side. The student does the next.",
+   "ko": "첫 칸을 같이 색칠하고, 다음 칸은 학생이 해요."
+  },
+  "d_seat": {
+   "from": "added",
+   "where": "Tray, help (pointing at it)",
+   "en": "Move a student's desk to another spot.",
+   "ko": "학생의 자리를 옮겨요."
+  },
+  "d_job": {
+   "from": "added",
+   "where": "Tray, help (pointing at it)",
+   "en": "Ask a student to pass out papers.",
+   "ko": "학생에게 종이 나눠 주는 일을 맡겨요."
+  },
+  "d_say": {
+   "from": "added",
+   "where": "Tray, help (pointing at it)",
+   "en": "Ask a student to get back to work.",
+   "ko": "다시 하자고 말해요."
+  },
+  "d_name": {
+   "from": "added",
+   "where": "Tray, help (pointing at it)",
+   "en": "Say what a student is doing well right now.",
+   "ko": "지금 잘하고 있는 점을 말해 줘요."
+  },
+  "d_wait": {
+   "from": "added",
+   "where": "Tray, help (pointing at it)",
+   "en": "Give everyone quiet time to think.",
+   "ko": "조용히 생각할 시간을 줘요."
+  },
+  "d_talk": {
+   "from": "added",
+   "where": "Tray, help (pointing at it)",
+   "en": "Partners talk first. You walk around and listen.",
+   "ko": "짝끼리 먼저 얘기해요. 돌아다니며 들어요."
+  },
+  "d_ahead": {
+   "from": "added",
+   "where": "Tray, help (pointing at it)",
+   "en": "Quietly let one student know you will call on them soon.",
+   "ko": "곧 물어보겠다고 한 학생에게 미리 말해 둬요."
+  },
+  "d_anyone": {
+   "from": "added",
+   "where": "Tray, help (pointing at it)",
+   "en": "Ask for a volunteer.",
+   "ko": "아는 사람이 있는지 물어요."
+  },
+  "r_other_say": {
+   "from": "added",
+   "where": "Ending, a student who was not talking",
+   "en": "You reminded {name}, who was already working.",
+   "ko": "{name}에게 다시 하자고 말했어요. {name}는 이미 하고 있었어요."
+  },
+  "more": {
+   "from": "added",
+   "where": "Button",
+   "en": "Next",
+   "ko": "다음"
   }
  }
 }
