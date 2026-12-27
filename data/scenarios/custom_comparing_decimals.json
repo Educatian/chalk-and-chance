@@ -121,5 +121,51 @@
       ]
     }
   },
-  "story_hook": "Which is bigger, 0.45 or 0.5? Half the room will say 0.45, and they'll say it out loud."
+  "story_hook": "Which is bigger, 0.45 or 0.5? Half the room will say 0.45, and they'll say it out loud.",
+  "cast_version": 2,
+  "cast": {
+    "talia_dominator": {
+      "role": "skeptic",
+      "target_label": "Revoice, then extend to money or place value",
+      "opening_line": "When would anybody have to pick between 0.45 and 0.5? They're practically the same.",
+      "win_line": "Oh, like money. Fifty cents beats forty-five cents. Okay, fine, that one I'd use.",
+      "connect_line": "At club? We weigh the cans, and 0.5 pounds beats 0.45. ...Oh. I've been using this the whole time."
+    },
+    "sam_withdrawn": {
+      "role": "quiet_knower",
+      "target_label": "Elicit with wait time",
+      "opening_line": "(has 0.5 circled and a small place-value chart in the margin; keeps his hand down)",
+      "win_line": "0.5 is five tenths. 0.45 is only four tenths and five hundredths. So 0.5.",
+      "connect_line": "The chart? ...I drew it next to the squid. It shows which one's bigger. I can hold it up."
+    },
+    "diego_ell": {
+      "role": "needs_time",
+      "target_label": "Wait and revoice tenths versus hundredths",
+      "opening_line": "I know it's 0.5. It's about the tenths and the hundredths... wait, let me say it right.",
+      "win_line": "Cinco décimos, five tenths. That's fifty hundredths. Fifty is more than forty-five, so 0.5 is bigger.",
+      "connect_line": "In Spanish first? Okay. Cinco décimos... cincuenta centésimos. It's the same number. Fifty is more than forty-five, so 0.5 is bigger."
+    },
+    "jordan_skeptic": {
+      "role": "dominator",
+      "target_label": "Revoice his idea, then redirect",
+      "opening_line": "I got it! It's 0.5! You don't have to ask anybody else, I can explain the whole thing!",
+      "win_line": "Okay. I said mine. Somebody else can say why it works.",
+      "connect_line": "The bike? My brother makes me try the fix before he shows me. ...But I already know this one!"
+    },
+    "priya_quiet": {
+      "role": "withdrawn",
+      "target_label": "Wait, then elicit a place-value idea",
+      "opening_line": "(reading the question again, not looking up)",
+      "win_line": "Oh... if I add a zero it's 0.50. So 0.50 is more than 0.45?",
+      "connect_line": "...you read my review? ...Okay. I noticed something here too. 0.5 and 0.50 are the same number. So 0.5 is more than 0.45?"
+    },
+    "noah_g5_fractions": {
+      "role": "misconception",
+      "target_label": "Ask how Noah compared them, then push",
+      "opening_line": "0.45 is bigger. 45 is more than 5. ...Right? Decimals are weird.",
+      "win_line": "Oh! If I write 0.5 as 0.50, they're both hundredths. 50 is more than 45. So 0.5 wins!",
+      "connect_line": "Like splitting a dollar with my sister? Fifty cents or forty-five cents. ...Oh. So 0.5 is more. The 45 just looks bigger.",
+      "misconception": "the digits after the decimal point can be read as a whole number, so 45 beats 5 (0.45 > 0.5)"
+    }
+  }
 }

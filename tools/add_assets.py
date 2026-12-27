@@ -49,9 +49,9 @@ ASSETS = {
     "connect_resolves": True,
   },
   "meilin_anxious": {
-    "assets": ["meticulous illustrator who redraws until it's right", "helps friends calm down before tests"],
-    "asset_hint": "Mei-Lin's perfectionism is the same care that makes her redraw art until it's right. Name the effort, not the result - that's what unlocks her.",
-    "connect_line": "...you noticed how much I revised it? ...okay. Maybe the mistakes are part of getting it right.",
+    "assets": ["draws the same thing in lots of different ways", "helps friends calm down before tests"],
+    "asset_hint": "Mei-Lin draws the same thing in lots of different ways, so she already knows there's more than one way to try. Name the effort, not the result. That's what gets her moving.",
+    "connect_line": "...you saw all the ways I drew it? ...okay. Maybe I can try this another way, too.",
     "connect_resolves": False,
   },
   "priya_quiet": {

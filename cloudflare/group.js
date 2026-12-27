@@ -1,11 +1,11 @@
 // /group_turn ported from app.py: monitoring a POD by conversing (distinct from 1:1).
 // Deterministic monitoring judge + a collective LLM group utterance. OpenRouter key is a
 // Worker secret.
+import { llmTarget, llmFetch } from "./llm.js";
 import { isKorean, groupRulesKo } from "./locale.js";
 import { UpstreamError, newDiag, callWithUpstreamRetry, includeRejected, finishDiag, parseFirstJson } from "./diag.js";
 import { GROUP_PROMPT } from "./gamedata.js";
 
-const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 
 const GROUP_DELTAS = {
   observe:      { understanding: 0.0,  participation: 0.0, reveal: true,  construct: "group_monitoring", targets: true },
@@ -101,12 +101,9 @@ async function generateGroup(body, tag, speaker, key, d = newDiag()) {
   d.attempts = 1;
   let raw = "";
   try {
-    raw = await callWithUpstreamRetry(async () => { const r = await fetch(OPENROUTER_URL, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: "google/gemini-2.5-flash-lite", messages: groupMessages(body, tag, speaker),
-        temperature: 0.7, max_tokens: 160, response_format: { type: "json_object" } }),
-    });
+    raw = await callWithUpstreamRetry(async () => { const r = await llmFetch(key, { model: "google/gemini-2.5-flash-lite",
+      messages: groupMessages(body, tag, speaker),
+      temperature: 0.7, max_tokens: 160, response_format: { type: "json_object" } });
     if (!r.ok) throw new UpstreamError(r.status);
     return (await r.json()).choices[0].message.content; }, d);
   } catch (e) {
@@ -146,7 +143,7 @@ export async function handleGroupTurn(req, env) {
   const verdict = groupJudge(tag, revealed);
   const speaker = groupSpeaker(body.members || [], tag);
   const d = newDiag();
-  const utter = await generateGroup(body, tag, speaker, (env.OPENROUTER_API_KEY || "").trim(), d);
+  const utter = await generateGroup(body, tag, speaker, llmTarget(env), d);
   return { session_id: body.session_id || "grp", judge: verdict, group_utterance: utter,
     coach_tip: groupCoach(tag, revealed),
     diag: { utterance: finishDiag(d, includeRejected(req)), coach: { source: "fallback", rule: "scripted" } } };

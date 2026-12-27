@@ -1,6 +1,7 @@
 extends Control
 const NetGuard = preload("res://scripts/NetGuard.gd")
 const Content = preload("res://scripts/Content.gd")
+const Cast = preload("res://scripts/Cast.gd")
 const UiKit = preload("res://scripts/UiKit.gd")
 const ClassRow = preload("res://scenes/encounter/LessonRow.gd")
 const HubUi = preload("res://scenes/ui/HubUi.gd")
@@ -163,6 +164,7 @@ func _build_scenario_context(selected_index: int) -> Dictionary:
 		var base := _read_persona(pid)
 		roster_briefs.append({
 			"persona_id": pid,
+			"role_id": str(base.get("role_id", "")),
 			"name": str(entry.get("name", base.get("display_name", "Student"))),
 			"target_label": str(base.get("target_label", "")),
 			"opening_line": str(base.get("opening_line", "")),
@@ -173,6 +175,7 @@ func _build_scenario_context(selected_index: int) -> Dictionary:
 		var base2 := _read_persona(str(s.get("pid", "")))
 		active = {
 			"persona_id": str(s.get("pid", "")),
+			"role_id": str(base2.get("role_id", "")),
 			"name": str(s.get("name", "Student")),
 			"target_label": str(base2.get("target_label", "")),
 			"opening_line": str(base2.get("opening_line", "")),
@@ -191,15 +194,7 @@ func _build_scenario_context(selected_index: int) -> Dictionary:
 	}
 
 func _read_persona(pid: String) -> Dictionary:
-	var path := "res://data/persona_library/%s.json" % pid
-	if FileAccess.file_exists(path):
-		var f := FileAccess.open(path, FileAccess.READ)
-		if f != null:
-			var d = Content.localize(path, JSON.parse_string(f.get_as_text()))
-			f.close()
-			if typeof(d) == TYPE_DICTIONARY:
-				return d
-	return {}
+	return Cast.persona(scenario, pid)
 
 # --- UI ----------------------------------------------------------------------
 
@@ -745,6 +740,7 @@ func _on_move(tag: String) -> void:
 		"state_after": _lecture_state(),
 		"scaffold_level": int(_scaffold["level"]),
 		"target_student": str(students[sel]["pid"]) if tag == "ask" and sel >= 0 and sel < students.size() else "",
+		"target_role_id": Cast.role_id(scenario, str(students[sel]["pid"])) if tag == "ask" and sel >= 0 and sel < students.size() else "",
 	}
 	var ev := {
 		"event": "lecture_move",

@@ -1,5 +1,6 @@
 extends Node2D
 const Content = preload("res://scripts/Content.gd")
+const Cast = preload("res://scripts/Cast.gd")
 ## Top-down classroom (US-style rows of individual desks; students seated facing the
 ## viewer with a desk in front). Exposes walkability + NPC lookup for the grid-moving
 ## Player. See GAME_CONCEPT.md sections 3.1 and 9.1.
@@ -1954,7 +1955,8 @@ func _build_pod(npc: Dictionary) -> Array:
 	entries.sort_custom(func(a, b): return tapped_tile.distance_squared_to(a["tile"]) < tapped_tile.distance_squared_to(b["tile"]))
 	var pod: Array = []
 	for e in entries.slice(0, 3):
-		pod.append({"persona_id": e["pid"], "name": e["name"], "talkativeness": _persona_talk(str(e["pid"]))})
+		pod.append({"persona_id": e["pid"], "name": e["name"], "talkativeness": _persona_talk(str(e["pid"])),
+			"role_id": Cast.role_id(_scenario_cfg, str(e["pid"]))})
 	return pod
 
 func _group_collective_status(pod: Array) -> String:
@@ -1966,11 +1968,9 @@ func _group_collective_status(pod: Array) -> String:
 func _group_collective_reasoning(pod: Array) -> String:
 	if str(_scenario_cfg.get("collective_reasoning", "")) != "":
 		return str(_scenario_cfg.get("collective_reasoning", ""))
-	var ov: Dictionary = _scenario_cfg.get("persona_overrides", {})
 	for member in pod:
-		var pid := str(member.get("persona_id", ""))
-		var po = ov.get(pid, {})
-		if typeof(po) == TYPE_DICTIONARY and str(po.get("opening_line", "")) != "":
+		var po := Cast.lines(_scenario_cfg, str(member.get("persona_id", "")))
+		if str(po.get("opening_line", "")) != "":
 			return str(po.get("opening_line", ""))
 	if str(_scenario_cfg.get("title", "")) != "":
 		return "This pod is working on %s. Nobody has asked how they're thinking yet." % str(_scenario_cfg.get("title", "the task"))
@@ -1982,14 +1982,12 @@ func _group_scenario_context(pod: Array) -> Dictionary:
 		if typeof(o) == TYPE_DICTIONARY and str(o.get("label", "")) != "":
 			objective_labels.append(str(o.get("label", "")))
 	var pod_targets: Array = []
-	var ov: Dictionary = _scenario_cfg.get("persona_overrides", {})
 	for member in pod:
 		var pid := str(member.get("persona_id", ""))
-		var po = ov.get(pid, {})
-		if typeof(po) != TYPE_DICTIONARY:
-			po = {}
+		var po := Cast.persona(_scenario_cfg, pid) if Cast.active(_scenario_cfg) else Cast.lines(_scenario_cfg, pid)
 		pod_targets.append({
 			"persona_id": pid,
+			"role_id": Cast.role_id(_scenario_cfg, pid),
 			"name": str(member.get("name", "Student")),
 			"target_label": str(po.get("target_label", "")),
 			"opening_line": str(po.get("opening_line", "")),
@@ -2007,15 +2005,7 @@ func _group_scenario_context(pod: Array) -> Dictionary:
 	}
 
 func _persona_talk(pid: String) -> float:
-	var p := "res://data/persona_library/%s.json" % pid
-	if FileAccess.file_exists(p):
-		var f := FileAccess.open(p, FileAccess.READ)
-		if f != null:
-			var d = JSON.parse_string(f.get_as_text())
-			f.close()
-			if typeof(d) == TYPE_DICTIONARY:
-				return float(d.get("traits", {}).get("talkativeness", 0.5))
-	return 0.5
+	return float(Cast.persona(_scenario_cfg, pid).get("traits", {}).get("talkativeness", 0.5))
 
 func _save_lesson_state() -> void:
 	if not Game.lesson.get("active", false):

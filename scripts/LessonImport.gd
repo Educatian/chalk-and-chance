@@ -1,4 +1,5 @@
 extends RefCounted
+const Cast = preload("res://scripts/Cast.gd")
 ## Offline lesson-plan -> scenario converter (no backend needed). Parses plan text for the
 ## activity format, duration, and subject, and maps them to a valid scenario (seating by
 ## task, objectives, roster). For content-specific student dialogue, the FastAPI backend
@@ -11,6 +12,11 @@ const NAMES := {
 	"meilin_anxious": "Mei-Lin", "deshawn_offtask": "Deshawn",
 	"riley_avoidant": "Riley", "marcus_volatile": "Marcus",
 }
+
+## An imported lesson uses the role table of the built-in mission with the same format (and
+## the same students).
+const CAST_FROM := {"discussion": "discussion_fractions", "lecture": "lecture_fractions",
+	"group_work": "group_work_fractions", "independent": "independent_fractions"}
 
 ## Seating ids as the built-in mission titles name them ("Group Discussion (U-shape)").
 const SEATING_NAMES := {"ushape": "U-shape", "ushape6": "U-shape", "rows": "rows", "rows8": "rows",
@@ -60,6 +66,7 @@ static func plan_to_scenario(text: String) -> Dictionary:
 		"format": fmt, "mode": "lecture" if fmt == "lecture" else "overworld", "arrangement": arr,
 		"period_seconds": period, "offtask_rise": rise,
 		"roster": ros, "objectives": objs, "badge": badge,
+		"cast_version": 2, "cast": Cast.roles_only(CAST_FROM[fmt]),
 		"art_from": backdrop,   # the topic-matched mission whose room picture this lesson uses
 		"story_hook": _story_hook_for(fmt, subject),
 		"_source": "offline_import",

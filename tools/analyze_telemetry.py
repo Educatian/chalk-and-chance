@@ -68,6 +68,11 @@ def main() -> None:
     print(f"  Gini={g:.2f}  top-student share={top:.0%}  "
           f"({'OK <=60%' if top <= 0.6 else 'INEQUITABLE >60%'})")
 
+    per_role = Counter(t.get("role_id") or "(before role_id: read persona_id)" for t in turns)
+    print("\nTURNS PER ROLE (cast_version %s)" % ", ".join(sorted({str(t.get("cast_version", 1)) for t in turns})))
+    for rid, n in per_role.most_common():
+        print(f"  {rid:22} {n}")
+
     waits = [t["move"]["wait_ms"] for t in turns if t["move"]["tag"] == "wait"]
     wait_ok = sum(1 for t in turns if t["judge"].get("wait_ok"))
     print("\nWAIT TIME")

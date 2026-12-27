@@ -135,7 +135,10 @@ static func _ways_lines(moves: Array) -> Array:
 		lines.append(line)
 	return lines
 
+## The paths that were open for this student in the current mission (their role's, not a
+## fixed set per child).
 static func _persona_paths(student_name: String) -> Array:
+	var Cast = load("res://scripts/Cast.gd")
 	var key := student_name.to_lower().split(" ")[0].replace("-", "")
 	var dir := DirAccess.open("res://data/persona_library")
 	if dir == null:
@@ -143,12 +146,10 @@ static func _persona_paths(student_name: String) -> Array:
 	for f in dir.get_files():
 		if not f.ends_with(".json"):
 			continue
-		var d = JSON.parse_string(FileAccess.get_file_as_string("res://data/persona_library/" + f))
-		if typeof(d) != TYPE_DICTIONARY:
-			continue
-		var disp := str(d.get("display_name", "")).to_lower().split(" ")[0].replace("-", "")
+		var pid := f.get_basename()
+		var disp := str(Cast.child(pid).get("display_name", "")).to_lower().split(" ")[0].replace("-", "")
 		if disp == key or f.begins_with(key):
-			return d.get("paths", [])
+			return Cast.persona(Cast.scenario(str(Game.current_scenario_id)), pid).get("paths", [])
 	return []
 
 ## Did the player meet a previously set focus in this round's moves?

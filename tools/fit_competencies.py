@@ -3,7 +3,7 @@ vector from the telemetry evidence stream with a multivariate Elo.
 
 Pipeline (Evidence-Centered Design):
   telemetry JSONL  ->  evidence rules (data/competency_model.json)  ->  observations
-  (student=player, item=move::persona, y in {0,1})  ->  MultivariateElo.update stream
+  (student=player, item=move::role, y in {0,1})  ->  MultivariateElo.update stream
   ->  theta (per-competency ability) + uncertainty (Pelanek a/(1+b*n)).
 
 Reuses the validated engine from the P1 line: ogd-p1-elo/src/elo.py
@@ -61,6 +61,16 @@ def success(turn: dict, y_from: str) -> int:
     return 0
 
 
+def role_of(t: dict) -> str:
+    """The role behind a turn. Rows from before role_id (cast_version 1) had one role per child."""
+    if t.get("role_id"):
+        return str(t["role_id"])
+    p = ROOT / "data" / "persona_library" / f"{t.get('persona_id', '?')}.json"
+    if p.is_file():
+        return str(json.loads(p.read_text(encoding="utf-8")).get("role", t.get("persona_id")))
+    return str(t.get("persona_id", "?"))
+
+
 def main() -> None:
     path = sys.argv[1] if len(sys.argv) > 1 else newest()
     if not path or not os.path.isfile(path):
@@ -71,14 +81,14 @@ def main() -> None:
     if not turns:
         print("no turn events"); return
 
-    # Build observations + the item set (item = move-tag :: persona, task-model granularity).
+    # Build observations + the item set (item = move-tag :: role, task-model granularity).
     obs = []  # (item_id, skill_ids, y)
     for t in turns:
         tag = str(t.get("move", {}).get("tag", ""))
         rule = RULES.get(tag)
         if not rule:
             continue
-        item = f"{tag}::{t.get('persona_id', '?')}"
+        item = f"{tag}::{role_of(t)}"
         sk = [SKILL_IX[s] for s in rule["skills"] if s in SKILL_IX]
         if not sk:
             continue
@@ -126,8 +136,8 @@ def main() -> None:
         flag = "  (no evidence yet)" if n == 0 else ""
         print(f"  {sid:28} {theta[i]:+7.2f} {prob:>9.0%} {int(n):>4} {unc:>11.2f}  {bar}{flag}")
 
-    # learned per-(move::persona) task difficulty (calibration view): higher beta = harder
-    print("\nTASK DIFFICULTY (learned beta per move::persona; higher = harder to succeed)")
+    # learned per-(move::role) task difficulty (calibration view): higher beta = harder
+    print("\nTASK DIFFICULTY (learned beta per move::role; higher = harder to succeed)")
     diff = []
     for iid in item_ids:
         i = item_ix[iid]

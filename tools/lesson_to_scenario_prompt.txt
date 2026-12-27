@@ -47,10 +47,24 @@ ALLOWED objective metrics (use 3-4): attention_min, disruptions_max, composure_m
 
 persona_overrides: rewrite each rostered student's opening_line and win_line to THIS lesson's
   CONTENT and anticipated misconception (e.g., decimals place-value), and set target_label to
-  the move that works. Keep win_moves consistent with the persona's strength
-  (Noah elicit/extend, Talia revoice/redirect, Mei-Lin praise/extend, Deshawn redirect/praise,
-  Sam wait/elicit, Diego wait/revoice, Riley elicit/extend, Jordan revoice/extend,
-  Priya elicit/wait, Marcus revoice/wait). Make the dialogue specific to the lesson topic.
+  the move that works. The role comes from the lesson FORMAT, not from the child, so write the
+  lines for the role in this table (use "discussion" for any other format):
+    discussion:   Talia answers-for-everyone, Sam gone-quiet, Diego why-do-we-need-this,
+                  Jordan knows-it-overlooked, Priya needs-time-to-say-it, Noah wrong-idea
+    lecture:      Talia answers-for-everyone, Diego worried, Jordan off-task,
+                  Marcus why-do-we-need-this, Priya wrong-idea, Mei-Lin frustrated,
+                  Deshawn needs-time-to-say-it, Noah knows-it-overlooked
+    group_work:   Talia gone-quiet, Noah off-task, Mei-Lin knows-it-overlooked, Diego wrong-idea,
+                  Deshawn worried, Marcus answers-for-everyone, Priya frustrated,
+                  Sam needs-time-to-say-it
+    independent:  Riley needs-time-to-say-it, Marcus worried, Deshawn knows-it-overlooked,
+                  Noah off-task, Mei-Lin wrong-idea, Sam frustrated, Diego gone-quiet, Priya refuses
+  Pick students from the table of the lesson's format only. win_moves by role: wrong-idea
+  elicit/extend, answers-for-everyone revoice/redirect, worried praise/extend, off-task
+  redirect/praise, gone-quiet wait/elicit, needs-time-to-say-it wait/revoice, refuses
+  elicit/extend, why-do-we-need-this revoice/extend, knows-it-overlooked elicit/wait,
+  frustrated revoice/wait. Give every behavior a cause in the situation (the task, the
+  materials, the time), never in what the child is like. Make the dialogue specific to the topic.
 Every rostered student should have a persona_overrides entry. Do not rely on generic persona
 defaults unless the lesson plan gives no content information.
 

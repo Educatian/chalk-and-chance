@@ -1,5 +1,6 @@
 extends Control
 const Content = preload("res://scripts/Content.gd")
+const Cast = preload("res://scripts/Cast.gd")
 const UiText = preload("res://scripts/UiText.gd")
 ## The classroom encounter: read-act-observe loop against one LLM-driven student.
 ## Four meters (Engagement / Order / Rapport class-side, Composure = your HP), the
@@ -67,6 +68,7 @@ var display_name := "Noah"
 var target_concept := "grade 5 fractions"
 var opening_line := ""
 var win_line := "Oh... I think I get it now!"
+var role_id := ""                 # the classroom role this mission gives them (Cast.gd)
 var target_badge := "echo"
 var win_moves: Array = ["elicit", "extend", "revoice", "wait"]  # moves that work for THIS student
 var _persona_data: Dictionary = {}
@@ -235,41 +237,12 @@ func _apply_adaptive_difficulty() -> void:
 		_set_coach("%s, based on your past rounds. Read them, then pick the move that fits." % Game.adaptive_difficulty_label(d))
 	_refresh_meters()
 
-## Lesson-plan import / any scenario may override a persona's lines and targets for its
-## content, via a "persona_overrides" map in the scenario JSON.
+## The lesson around this student. Their lines and targets for it are already in
+## _persona_data (Cast.persona: child + this mission's role and words).
 func _apply_scenario_overrides() -> void:
-	var path := Game.scenario_path(Game.current_scenario_id)
-	if not FileAccess.file_exists(path):
-		_scenario_context = _build_scenario_context({}, {})
-		return
-	var f := FileAccess.open(path, FileAccess.READ)
-	if f == null:
-		_scenario_context = _build_scenario_context({}, {})
-		return
-	var d = JSON.parse_string(f.get_as_text())
-	f.close()
-	if typeof(d) != TYPE_DICTIONARY:
-		_scenario_context = _build_scenario_context({}, {})
-		return
-	var ov = d.get("persona_overrides", {})
-	if typeof(ov) != TYPE_DICTIONARY:
-		_scenario_context = _build_scenario_context(d, {})
-		return
-	var po = ov.get(persona_id, {})
-	if typeof(po) != TYPE_DICTIONARY:
-		_scenario_context = _build_scenario_context(d, {})
-		return
-	if po.has("target_label"):
-		target_concept = str(po["target_label"])
-	if po.has("opening_line"):
-		opening_line = str(po["opening_line"])
-	if po.has("win_line"):
-		win_line = str(po["win_line"])
-	if po.has("win_moves") and not _persona_data.has("paths"):
-		win_moves = po["win_moves"]
-	_scenario_context = _build_scenario_context(d, po)
+	_scenario_context = _build_scenario_context(Cast.scenario(str(Game.current_scenario_id)))
 
-func _build_scenario_context(scenario: Dictionary, persona_override: Dictionary) -> Dictionary:
+func _build_scenario_context(scenario: Dictionary) -> Dictionary:
 	var objective_labels: Array = []
 	for o in scenario.get("objectives", []):
 		if typeof(o) == TYPE_DICTIONARY and str(o.get("label", "")) != "":
@@ -285,26 +258,19 @@ func _build_scenario_context(scenario: Dictionary, persona_override: Dictionary)
 		"active_student": {
 			"persona_id": persona_id,
 			"name": display_name,
-			"target_label": str(persona_override.get("target_label", target_concept)),
-			"opening_line": str(persona_override.get("opening_line", opening_line)),
-			"win_moves": persona_override.get("win_moves", win_moves),
+			"target_label": target_concept,
+			"opening_line": opening_line,
+			"win_moves": win_moves,
 			"asset_hint": asset_hint,
 		},
 	}
 
-## Reads display fields from data/persona_library/<id>.json (falls back to defaults).
+## The child in the role this mission gives them (falls back to the defaults above).
 func _load_persona() -> void:
-	var path := "res://data/persona_library/%s.json" % persona_id
-	if not FileAccess.file_exists(path):
+	var data := Cast.persona(Cast.scenario(str(Game.current_scenario_id)), persona_id)
+	if data.is_empty():
 		return
-	var f := FileAccess.open(path, FileAccess.READ)
-	if f == null:
-		return
-	var txt := f.get_as_text()
-	f.close()
-	var data = Content.localize(path, JSON.parse_string(txt))   # Variant, with the language overlay
-	if typeof(data) != TYPE_DICTIONARY:
-		return
+	role_id = str(data.get("role_id", ""))
 	_persona_data = data
 	if str(data.get("display_name", "")) != "":
 		display_name = str(data["display_name"])   # localized name, whatever the caller passed
@@ -996,6 +962,7 @@ func _dispatch_move(tag: String, free_text: String) -> void:
 		"scenario_context": _scenario_context,
 		"target_behavior": "elicit_student_thinking",
 		"active_persona_id": persona_id,
+		"role_id": role_id,
 		"runtime_state": {
 			"understanding": understanding,
 			"engagement": engagement / 100.0,
@@ -1077,7 +1044,7 @@ func _on_notice(chip: String) -> void:
 	_notice_bonus = right
 	if _buttons.size() > 0:
 		_buttons[0].grab_focus()
-	Competency.observe_skill("noticing", "notice::%s" % persona_id, right)
+	Competency.observe_skill("noticing", "notice::%s" % role_id, right)
 	Telemetry.log_event({"event": "notice", "scenario_id": str(Game.current_scenario_id), "persona_id": persona_id,
 		"turn": _turns, "chip": chip, "shown": _shown_emotion, "right": right, "prompt_n": _notice_prompts})
 	if right:
@@ -1197,7 +1164,7 @@ func _on_reply(resp: Dictionary) -> void:
 	})
 
 	# Live ECD competency estimate (in-engine multivariate Elo over the same evidence).
-	Competency.observe(tag0, persona_id, win_moves, judge, deltas)
+	Competency.observe(tag0, role_id, win_moves, judge, deltas)
 
 	# Judgment, scoring and logging are done. Game state continues immediately (same
 	# timing as before); only the presentation is staged by the beat.
@@ -1225,8 +1192,19 @@ func _do_connect() -> void:
 		_refresh_meters()
 		_refresh_bond()
 		var hint := asset_hint if asset_hint != "" else "You ask %s what they're into outside of class." % display_name
-		_set_dialogue("You stop and actually look at %s." % display_name)
-		_set_coach("Coach Vee: %s  Press Connect again to tie the lesson to it." % hint)
+		var look := "You stop and actually look at %s." % display_name
+		var tip := str(_persona_data.get("asset_use", ""))
+		if tip != "":
+			# A cast child: what they love goes in the box, what this role needs in the coach line.
+			_set_dialogue("%s %s" % [look, str(_persona_data.get("asset_note", ""))])
+			hint = tip
+		else:
+			_set_dialogue(look)
+		# Roles that Connect does not move (say, someone mid-meltdown) get the tip without the nudge.
+		if tip != "" and not connect_resolves and "connect" not in win_moves:
+			_set_coach("Coach Vee: %s" % hint)
+		else:
+			_set_coach("Coach Vee: %s  Press Connect again to tie the lesson to it." % hint)
 		_update_portrait("thinking")
 		_play_turn_beat(TurnBeat.NEUTRAL, before)
 		_arm_turn()
@@ -1306,7 +1284,7 @@ func _win(route: String = "reasoning") -> void:
 	_resolved = true
 	_busy = true
 	_disable_moves()
-	Telemetry.log_event({"event": "resolve", "persona_id": persona_id, "route": route,
+	Telemetry.log_event({"event": "resolve", "scenario_id": str(Game.current_scenario_id), "persona_id": persona_id, "route": route,
 		"turns": _turns, "understanding": understanding, "badge": target_badge,
 		"bond": GameState.bond(persona_id)})
 	Telemetry.upload_competency()

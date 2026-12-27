@@ -54,6 +54,7 @@ class TurnRequest(BaseModel):
     scenario_context: dict[str, Any] = {}
     target_behavior: str = ""
     active_persona_id: str = ""
+    role_id: str = ""                    # the role this mission gives the child ("" = older client)
     runtime_state: dict[str, Any] = {}
     teacher_move: TeacherMove
     dialogue_tail: list[dict[str, str]] = []
@@ -227,9 +228,27 @@ def _load_persona(req: TurnRequest) -> dict[str, Any]:
     if req.frozen_persona:
         return req.frozen_persona
     p = PERSONA_DIR / f"{req.active_persona_id}.json"
-    if p.is_file():
-        return json.loads(p.read_text(encoding="utf-8"))
-    return {}
+    if not p.is_file():
+        return {}
+    child = json.loads(p.read_text(encoding="utf-8"))
+    role = json.loads((ROOT / "data" / "roles.json").read_text(encoding="utf-8")).get(req.role_id) if req.role_id else None
+    if not isinstance(role, dict):
+        return child                     # older clients: the child's own original role
+    # Same rule as scripts/Cast.gd and cloudflare/cast.js.
+    seat = _mission_cast(req.scenario_id).get(req.active_persona_id, {})
+    if seat.get("role") != req.role_id:
+        seat = {}
+    out = {**role, **{k: child[k] for k in ("persona_id", "display_name", "grade_band", "strengths") if k in child}}
+    out.update({k: seat[k] for k in ("target_label", "win_line") if k in seat})
+    if seat.get("misconception"):
+        out["knowledge_state"] = {**role.get("knowledge_state", {}), "frozen_misconception": seat["misconception"]}
+    return out
+
+
+def _mission_cast(scenario_id: str) -> dict[str, Any]:
+    """Who plays which role in a built-in mission ({} for anything else)."""
+    p = ROOT / "data" / "scenarios" / f"{pathlib.PurePath(scenario_id).name}.json"
+    return json.loads(p.read_text(encoding="utf-8")).get("cast", {}) if scenario_id and p.is_file() else {}
 
 
 def _build_messages(req: TurnRequest, persona: dict[str, Any], verdict: dict[str, Any]) -> list[dict[str, str]]:
@@ -245,7 +264,7 @@ def _build_messages(req: TurnRequest, persona: dict[str, Any], verdict: dict[str
     sys = PROMPT_TEMPLATE
     repl = {
         "[[PERSONA_JSON]]": json.dumps({k: persona.get(k) for k in (
-            "display_name", "grade_band", "subject_context", "traits", "behavior_tendencies")}, ensure_ascii=False, indent=2),
+            "display_name", "grade_band", "subject_context", "traits", "behavior_tendencies", "strengths") if k in persona}, ensure_ascii=False, indent=2),
         "[[FROZEN_MISCONCEPTION]]": str(ks.get("frozen_misconception", "")),
         "[[FACTS_KNOWN]]": lst(ks.get("correct_facts_known", [])),
         "[[FACTS_NOT_KNOWN]]": lst(ks.get("facts_NOT_known", [])),
@@ -737,6 +756,14 @@ def heuristic(plan: str) -> dict:
             "roster": roster, "objectives": objs, "badge": badge, "_source": "backend_heuristic"}
 
 
+CAST_FROM = {"discussion": "discussion_fractions", "lecture": "lecture_fractions",
+             "group_work": "group_work_fractions", "independent": "independent_fractions"}
+
+
+def _own_role(pid: str) -> str:
+    return json.loads((PERSONA_DIR / f"{pid}.json").read_text(encoding="utf-8")).get("role", "")
+
+
 def validate(s: dict) -> dict:
     if s.get("arrangement") not in ARRANGEMENTS:
         s["arrangement"] = "ushape"
@@ -744,6 +771,11 @@ def validate(s: dict) -> dict:
         s["mode"] = "lecture" if s.get("format") == "lecture" else "overworld"
     cap = SEAT_RANGE[s["arrangement"]]
     s["roster"] = [r for r in s.get("roster", []) if r.get("id") in PERSONAS and 0 <= int(r.get("seat", -1)) < cap]
+    # An imported lesson takes its roles from the built-in mission with the same format, so no
+    # child is always the one in trouble (scripts/LessonImport.gd does the same offline).
+    table = _mission_cast(CAST_FROM.get(s.get("format"), "discussion_fractions"))
+    s["cast"] = {r["id"]: {"role": table[r["id"]]["role"] if r["id"] in table else _own_role(r["id"])} for r in s["roster"]}
+    s["cast_version"] = 2
     s["objectives"] = [o for o in s.get("objectives", []) if o.get("metric") in METRICS]
     s["period_seconds"] = min(180, max(90, int(s.get("period_seconds", 120))))
     return s

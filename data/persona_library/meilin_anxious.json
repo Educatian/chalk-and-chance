@@ -44,11 +44,11 @@
   ],
   "answer_flip_policy": "Do not feel reassured by generic praise. Your anxiety only eases when the teacher gives feedback about the process or a concrete next step rather than your ability.",
   "assets": [
-    "redraws her drawings until they're right",
+    "draws the same thing in lots of different ways",
     "helps friends calm down before tests"
   ],
-  "asset_hint": "Mei-Lin redraws her art until it's right, and that same care is what makes her a perfectionist here. Name the effort, not the result. That's what gets her moving.",
-  "connect_line": "...you saw how many times I fixed it? ...okay. Maybe messing up is part of getting it right.",
+  "asset_hint": "Mei-Lin draws the same thing in lots of different ways, so she already knows there's more than one way to try. Name the effort, not the result. That's what gets her moving.",
+  "connect_line": "...you saw all the ways I drew it? ...okay. Maybe I can try this another way, too.",
   "connect_resolves": false,
   "paths": [
     {
@@ -93,5 +93,8 @@
       ],
       "why": "Get her to say how she did it, so your feedback has something real to name."
     }
-  ]
+  ],
+  "role": "anxious",
+  "asset_note": "Mei-Lin draws the same thing in lots of different ways, and she keeps every one.",
+  "connect_share": "You saw all the ways I drew it?"
 }
