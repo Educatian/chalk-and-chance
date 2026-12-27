@@ -33,7 +33,7 @@ func build(m: RefCounted) -> void:
 	_text(page, Lines.say("sum_showing"), Rect2(134, 66, 690, 20), 13, Color("9b3540"))
 	_text(page, Lines.say("show_" + str(m.cause)), Rect2(134, 86, 690, 44), 14, INK)
 	var line := Control.new()
-	line.position = Vector2(134, 140)
+	line.position = Vector2(134, 142)
 	line.size = Vector2(690, 44)
 	line.mouse_filter = MOUSE_FILTER_IGNORE
 	line.draw.connect(_draw_line.bind(line))
@@ -120,6 +120,9 @@ func _draw_line(n: Control) -> void:
 	var span := maxf(float(model.T["lesson"]["length"]), model.t)
 	var w := n.size.x
 	n.draw_rect(Rect2(0, 32, w, 3), Color("a8957a"))
+	var f := get_theme_default_font()
+	for m in int(span / 30.0) + 1:
+		n.draw_string(f, Vector2(m * 30.0 / span * w - (0.0 if m == 0 else 26.0), 9), "%d:%02d" % [m / 2, m % 2 * 30], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("8a7a66"))
 	var from := -1.0
 	var high := 0.0
 	for e in model.log + [{"t": model.t, "what": "end"}]:
@@ -130,6 +133,10 @@ func _draw_line(n: Control) -> void:
 			high = 24.0 * float(e["strength"])
 		elif from >= 0.0 and what != "talk_back":
 			n.draw_rect(Rect2(from, 32 - high, maxf(5.0, x - from), high), NOISE)
+			for h in model.hush:                          # gaps: turned to the board, and it paused
+				var q := float(h) / span * w
+				if q > from and q < x:
+					n.draw_rect(Rect2(q - 0.5, 31 - high, 1.6, high + 1), Color("fdf8ea"))
 			from = -1.0
 		if not what in ["start", "back", "faded", "talk_back", "end"]:
 			n.draw_colored_polygon(PackedVector2Array([Vector2(x - 5, 44), Vector2(x + 5, 44), Vector2(x, 36)]), DID)

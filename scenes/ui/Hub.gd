@@ -11,6 +11,7 @@ const HubReports = preload("res://scenes/ui/HubReports.gd")
 const HubTraceText = preload("res://scenes/ui/HubTraceText.gd")
 const Hands = preload("res://scripts/Hands.gd")
 const HubUi = preload("res://scenes/ui/HubUi.gd")
+const RealLines = preload("res://scripts/realclass/Lines.gd")
 const Narrative = preload("res://scripts/Narrative.gd")
 
 const BadgeMoment = preload("res://scenes/ui/BadgeMoment.gd")

@@ -35,6 +35,7 @@ var _fig := 0
 var _turned := 0.0                      # keeps facing the board this long after the last stroke
 var _said_at := {}
 var _job_done := false
+var _named := 0.0
 var _drag := ""
 var _ghost: Control
 var _press := Vector2.ZERO
@@ -193,7 +194,8 @@ func _build_start() -> void:
 	_start.add_child(dim)
 	var card := UiKit.panel("paper")
 	card.position = Vector2(180, 74)
-	card.size = Vector2(600, 372)
+	var short := 0.0 if GameState.ui_font_delta() > 0 else 50.0      # large text needs the whole card
+	card.size = Vector2(600, 372 - short)
 	_start.add_child(card)
 	var h := _label(Lines.say("title"), Rect2(216, 100, 530, 30), 24, Color("221a2c"), _start)
 	h.add_theme_font_override("font", UiKit.pixel_font())
@@ -203,7 +205,7 @@ func _build_start() -> void:
 	_start.add_child(box)
 	for k in ["intro_1", "intro_2", "intro_3"]:
 		_label(Lines.say(k), Rect2(0, 0, 530, 0), 14, Color("3a2a3a"), box)
-	_button(Lines.say("start"), Rect2(500, 366, 246, 62), _begin, true, _start).name = "Start"
+	_button(Lines.say("start"), Rect2(500, 366 - short, 246, 62), _begin, true, _start).name = "Start"
 	(_start.get_node("Start") as Button).grab_focus()
 
 func _begin() -> void:
@@ -271,7 +273,7 @@ func _process(dt: float) -> void:
 		_end()
 
 func _nameable() -> bool:
-	return model.can_name() and not _room.out_of_seat and (_job_done or float(_room.seats[D]["paper"]) >= 0.5)
+	return model.can_name() and not _room.out_of_seat and (_job_done or float(_room.seats[D]["paper"]) >= _named + 0.9)
 
 func _steer(dt: float) -> void:
 	if busy in ["job", "talk", "sheet"] or model.phase in ["answer", "watched"]:
@@ -397,6 +399,7 @@ func _use(id: String) -> void:
 		"name":
 			_say("teacher", Lines.say("name_job" if _job_done else "name_work"))
 			_job_done = false
+			_named = float(_room.seats[D]["paper"])          # next time there has to be something new to name
 			model.respond("name")
 			_cheer()
 		"paper":
@@ -546,6 +549,9 @@ func _say(who: String, text: String, secs := 3.0) -> void:
 	if w > 250.0:
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.custom_minimum_size.x = 250.0
+	p.draw.connect(func():                              # a tail, so it is plain who is speaking
+		var x := clampf((_room.teacher_head() if who == "teacher" else _room.head(who)).x - p.position.x, 16.0, p.size.x - 16.0)
+		p.draw_colored_polygon(PackedVector2Array([Vector2(x - 8, p.size.y - 2), Vector2(x + 8, p.size.y - 2), Vector2(x, p.size.y + 10)]), Color("221a2c")))
 	_bubbles[who] = p
 	_said_at[who] = Time.get_ticks_msec() + int(secs * 1000.0)
 	_place_bubbles()
@@ -562,9 +568,10 @@ func _place_bubbles() -> void:
 			continue
 		var p: PanelContainer = _bubbles[who]
 		p.reset_size()
+		p.queue_redraw()
 		var at: Vector2 = _room.teacher_head() if who == "teacher" else _room.head(who)
 		var x := at.x - p.size.x + 30.0 if who == "teacher" else at.x - 10.0
-		p.position = Vector2(clampf(x, 8.0, 952.0 - p.size.x), clampf(at.y - p.size.y - 4.0, 50.0, 400.0 - p.size.y))
+		p.position = Vector2(clampf(x, 8.0, 952.0 - p.size.x), clampf(at.y - p.size.y - 10.0, 50.0, 400.0 - p.size.y))
 	if _bubbles.size() == 2:                     # two people talking: one above the other, never on top
 		var a: PanelContainer = _bubbles["teacher"]
 		var b: PanelContainer = _bubbles[D] if _bubbles.has(D) else a

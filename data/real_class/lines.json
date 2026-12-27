@@ -80,14 +80,14 @@
   "intro_1": {
    "from": "added",
    "where": "Start card",
-   "en": "A fifth-grade fractions lesson, about two minutes. Shade each picture on the board to teach.",
-   "ko": "5학년 분수 수업, 2분쯤 걸려요. 칠판의 그림을 색칠하면서 수업해요."
+   "en": "A fifth-grade fractions lesson, about two minutes. The board is at the bottom of the screen. While you shade a picture on it, your back is to the class.",
+   "ko": "5학년 분수 수업, 2분쯤 걸려요. 칠판은 화면 아래에 있어요. 그림을 색칠하는 동안에는 아이들을 등지게 돼요."
   },
   "intro_2": {
    "from": "added",
    "where": "Start card",
-   "en": "Deshawn may start talking to Jordan. Tap a student to walk over and look closer. Use the things on your tray, or drag them to Deshawn's desk.",
-   "ko": "준서가 지훈이한테 말을 걸 수 있어요. 학생을 누르면 옆으로 가서 자세히 볼 수 있어요. 아래 물건은 누르거나 준서 책상으로 끌어다 놓아요."
+   "en": "Deshawn may start talking. Tap a student to walk over and look closer. Use the things on your tray, or drag them to Deshawn's desk.",
+   "ko": "준서가 떠들기 시작할 수 있어요. 학생을 누르면 옆으로 가서 자세히 볼 수 있어요. 아래 물건은 누르거나 준서 책상으로 끌어다 놓아요."
   },
   "intro_3": {
    "from": "added",
@@ -158,7 +158,7 @@
   "t_name": {
    "from": "added",
    "where": "Tray",
-   "en": "Name it",
+   "en": "Good moment",
    "ko": "잘한 점 짚기"
   },
   "say": {
@@ -224,8 +224,8 @@
   "name_work": {
    "from": "added",
    "where": "Teacher",
-   "en": "You're on number one. Nice start.",
-   "ko": "1번 하고 있네. 시작 좋다."
+   "en": "You got that one down. Nice.",
+   "ko": "그거 다 그렸네. 좋아."
   },
   "sum_head": {
    "from": "added",
@@ -333,7 +333,7 @@
    "from": "added",
    "where": "Ending",
    "en": "Deshawn talked back.",
-   "ko": "준서가 말대꾸했어요."
+   "ko": "준서가 대꾸했어요."
   },
   "r_short": {
    "from": "added",
@@ -386,8 +386,8 @@
   "w_friend_fit": {
    "from": "added",
    "where": "Ending",
-   "en": "Deshawn was trying to catch Jordan's eye across the room.",
-   "ko": "멀리서 지훈이와 눈을 맞추려고 했어요."
+   "en": "Deshawn was trying to catch Jordan's eye from the new spot.",
+   "ko": "옮긴 자리에서도 지훈이와 눈을 맞추려고 했어요."
   },
   "w_attention_half": {
    "from": "added",
@@ -412,12 +412,6 @@
    "where": "Ending",
    "en": "You promised Deshawn two minutes after class.",
    "ko": "수업 뒤에 준서와 2분 이야기하기로 했어요."
-  },
-  "aria_board": {
-   "from": "added",
-   "where": "Board",
-   "en": "Shade {a} of {b}",
-   "ko": "{b}칸 중 {a}칸 색칠하기"
   }
  }
 }

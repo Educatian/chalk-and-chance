@@ -163,7 +163,7 @@ func _draw() -> void:
 	if note != "":
 		var tf := get_theme_default_font()
 		var ws := tf.get_string_size(note, HORIZONTAL_ALIGNMENT_LEFT, -1, 14)
-		var at := bar().get_center() - Vector2(ws.x * 0.5, 0)
+		var at := Vector2(size.x - ws.x - 14, -9)           # on the ledge, off the drawing
 		draw_rect(Rect2(at.x - 10, at.y - 15, ws.x + 20, 30), Color(ink, 0.86))
 		draw_string(tf, at + Vector2(0, 5), note, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("fdf8ea"))
 

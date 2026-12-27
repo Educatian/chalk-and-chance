@@ -19,6 +19,7 @@ var last := ""                 # the last thing you did about it
 var loud_for := 0.0
 var returns := 0
 var promised := false
+var hush: Array = []           # moments it paused because you had turned away
 var log: Array = []            # {t, what, ...} kept on this device only
 var _rng := RandomNumberGenerator.new()
 var _started := false
@@ -65,6 +66,8 @@ func tick(dt: float, near: bool, facing: bool) -> void:
 				_start()
 		"loud":
 			loud_for += dt
+			if not audible():
+				hush.append(snappedf(t, 0.1))
 			if near:
 				_note("near")
 				_did("near")

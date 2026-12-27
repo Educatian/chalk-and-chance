@@ -4,6 +4,7 @@ extends Node2D
 const Art = preload("res://scripts/Art.gd")
 const Crisp = preload("res://scripts/Crisp.gd")
 const RoomStage = preload("res://scenes/overworld/RoomStage.gd")
+const Lines = preload("res://scripts/realclass/Lines.gd")
 const Dust = preload("res://scripts/Dust.gd")
 const K := 2.5                          # px per texel for people and desks
 const D := "deshawn_offtask"
@@ -34,6 +35,8 @@ var _look := Vector2.ZERO
 var _drum := 0.0
 var _hum := 0.0
 var _spots_on := false
+var _gaze := 1.0
+var _chalk: Node2D
 var _home: Vector2 = SEATS[D]            # where the desk stands when nobody is dragging it
 var _spot_layer: Node2D
 var _people: Node2D
@@ -67,6 +70,16 @@ func build(style: String, rules: RefCounted) -> void:
 	_tspr.region_enabled = true
 	teacher.add_child(_tspr)
 	_people.add_child(teacher)
+	_chalk = Node2D.new()                      # the hand that draws, on the edge of the board
+	_chalk.draw.connect(func():
+		var x := 34.0 + (sin(_t * 11.0) * 7.0 if Juice.motion_ok() else 0.0)
+		var y := -32.0
+		_chalk.draw_line(Vector2(20, -58), Vector2(x, y), Color("221a2c"), 17.0)
+		_chalk.draw_line(Vector2(20, -58), Vector2(x, y), Color("c98a48"), 11.0)
+		_chalk.draw_rect(Rect2(x - 8, y - 6, 16, 14), Color("221a2c"))
+		_chalk.draw_rect(Rect2(x - 5, y - 3, 10, 8), Color("f0c39a"))
+		_chalk.draw_line(Vector2(x, y + 3), Vector2(x + 7, y + 13), Color("fdf8ea") if _style == "kr" else Color("cf5550"), 5.0))
+	teacher.add_child(_chalk)
 	_show_teacher(1)
 
 func _shadow(w: float, h: float) -> Sprite2D:
@@ -101,6 +114,16 @@ func _seat(pid: String) -> void:
 	top.position = Vector2(-18 * K, -80)
 	top.draw.connect(_draw_top.bind(pid, top))
 	h.add_child(top)
+	var tag := Label.new()                     # a name on the front of each desk
+	tag.text = Lines.who(pid)
+	tag.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	tag.add_theme_font_size_override("font_size", 13)
+	tag.add_theme_color_override("font_color", Color("4a2f22"))
+	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tag.position = Vector2(-45, -45)
+	tag.size = Vector2(90, 20)
+	h.add_child(tag)
 	seats[pid] = {"h": h, "body": body, "spr": spr, "top": top, "paper": 0.0, "frame": 0, "off": randf() * 5.0, "bang": false, "busy": false}
 
 func seat_pos(pid: String) -> Vector2:
@@ -235,6 +258,9 @@ func _process(dt: float) -> void:
 		if row != _row or true:
 			_row = row
 			_show_teacher((1 if int(_t * 5.0) % 2 == 0 else 0) if writing and Juice.motion_ok() else 1)
+	_gaze = move_toward(_gaze, 1.0 if at_front() and not writing else 0.0, dt * 5.0)
+	_chalk.visible = writing and at_front()
+	_chalk.queue_redraw()
 	_camera(dt)
 	copying = maxf(0.0, copying - dt)
 	for pid in seats:
@@ -267,11 +293,15 @@ func _pose(pid: String, dt: float) -> void:
 	else:
 		f = 6 if fposmod(beat, 3.1) < 0.14 else 0
 	if s["busy"] and pid != D:
-		s["paper"] = minf(float(lines_done), float(s["paper"]) + dt * 0.45)
+		_copy(s, float(lines_done), dt * 0.45)
 	s["frame"] = f
 	(s["spr"] as Sprite2D).region_rect = Rect2(f * 40, 0, 40, 64)
 	(s["body"] as Node2D).position.y = lift if Juice.motion_ok() else 0.0
 	(s["top"] as Node2D).queue_redraw()
+
+## Work on a page only ever adds up.
+func _copy(s: Dictionary, most: float, step: float) -> void:
+	s["paper"] = maxf(float(s["paper"]), minf(most, float(s["paper"]) + step))
 
 ## The cue: what he does when he is not (yet) talking.
 func _pose_d(s: Dictionary, dt: float) -> int:
@@ -287,13 +317,13 @@ func _pose_d(s: Dictionary, dt: float) -> int:
 			if c == "attention":
 				Sfx.play("drum", v, 1.0)
 		if c == "attention":
-			return [8, 0, 8, toward][int(_t * 2.6) % 4]
+			return [8, 0, 8, 2][int(_t * 2.6) % 4]       # to the front, where the teacher is
 		return [toward, toward, 8, toward][int(_t * 2.2) % 4]
 	var write := [5, 7, 5, 5][int(_t * 2.0) % 4] as int
 	if settled:
 		s["busy"] = copying > 0.0
 		if s["busy"]:
-			s["paper"] = minf(float(lines_done), float(s["paper"]) + dt * 0.45)
+			_copy(s, float(lines_done), dt * 0.45)
 		return write if s["busy"] else 0
 	match c:
 		"hard":                               # head down over an empty page, rubbing at nothing
@@ -305,12 +335,12 @@ func _pose_d(s: Dictionary, dt: float) -> int:
 				return toward
 			s["busy"] = copying > 0.0
 			if s["busy"]:
-				s["paper"] = minf(maxf(1.0, lines_done * 0.4), float(s["paper"]) + dt * 0.3)
+				_copy(s, maxf(1.0, lines_done * 0.4), dt * 0.3)
 			return write if s["busy"] else 0
 		"attention":
 			if writing or near:                   # nobody looking (or somebody right here): plain work
 				s["busy"] = true
-				s["paper"] = minf(maxf(1.0, float(lines_done)), float(s["paper"]) + dt * 0.45)
+				_copy(s, maxf(1.0, float(lines_done)), dt * 0.45)
 				_drum = 0.5
 				return write
 			_drum -= dt
@@ -327,33 +357,31 @@ func drumming() -> bool:
 func _draw_top(pid: String, n: Node2D) -> void:
 	var s: Dictionary = seats[pid]
 	var ink := Color("221a2c")
-	if not (pid == D and out_of_seat):
-		n.draw_rect(Rect2(8, 3, 20, 11), ink)
-		n.draw_rect(Rect2(9, 4, 18, 9), Color("fffdf4"))
-		var rows := int(ceilf(float(s["paper"])))
-		for i in mini(rows, 6):                # a little bar for each picture they have copied
-			var x := 11 + (i % 2) * 8
-			var y := 5 + (i / 2) * 3
-			n.draw_rect(Rect2(x, y, 6, 2), Color("31437a"))
-			n.draw_rect(Rect2(x + 1, y, 2 + i % 3, 1), Color("ec7c66"))
+	n.draw_rect(Rect2(8, 3, 20, 11), ink)
+	n.draw_rect(Rect2(9, 4, 18, 9), Color("fffdf4"))
+	for i in mini(int(ceilf(float(s["paper"]))), 6):                # a little bar for each picture they have copied
+		var x := 11 + (i % 2) * 8
+		var y := 5 + (i / 2) * 3
+		n.draw_rect(Rect2(x, y, 6, 2), Color("31437a"))
+		n.draw_rect(Rect2(x + 1, y, 2 + i % 3, 1), Color("ec7c66"))
 	var skin: Color = SKIN.get(pid, Color("d9a071"))
 	var move := Juice.motion_ok()
 	if pid == D and not out_of_seat and model.cause == "hard" and not (model.fit >= 1.0 and not model.restless()) and model.phase != "watched":
 		for i in int(_crumbs):                 # crumbs from an eraser with nothing to rub out
-			n.draw_rect(Rect2(10 + (i * 7) % 15, 6 + (i * 5) % 7, 1, 1), Color("e58f8a"))
+			n.draw_rect(Rect2(9 + (i * 7) % 16, 5 + (i * 5) % 7, 1.6, 1.2), Color("e0706c"))
 		var x := 17.0 + (sin(_t * 9.0) * 4.0 if move and not model.audible() else 0.0)
-		n.draw_rect(Rect2(x - 1, 6, 7, 5), ink)
-		n.draw_rect(Rect2(x, 7, 5, 3), Color("f0a0a0"))
-		n.draw_rect(Rect2(x, 7, 2, 3), Color("4b64a4"))
-		n.draw_rect(Rect2(x + 3, 9, 4, 4), ink)
-		n.draw_rect(Rect2(x + 4, 10, 3, 3), skin)
+		n.draw_rect(Rect2(x - 3, 7, 9, 6), ink)          # pink, in its blue sleeve, low on a page left empty
+		n.draw_rect(Rect2(x - 2, 8, 3, 4), Color("f58f95"))
+		n.draw_rect(Rect2(x + 1, 8, 4, 4), Color("4b64a4"))
+		n.draw_rect(Rect2(x + 3, 10, 5, 5), ink)
+		n.draw_rect(Rect2(x + 4, 11, 4, 4), skin)
 	elif s["busy"]:
 		var x := 14.0 + (sin(_t * 7.0 + float(s["off"])) * 3.0 if move else 0.0)
 		n.draw_line(Vector2(x, 10), Vector2(x + 5, 5), ink, 2.4)
 		n.draw_line(Vector2(x, 10), Vector2(x + 5, 5), Color("f0bd4a"), 1.2)
 		n.draw_rect(Rect2(x + 2, 8, 4, 4), ink)
 		n.draw_rect(Rect2(x + 3, 9, 3, 3), skin)
-	else:
+	elif not (pid == D and out_of_seat):
 		n.draw_line(Vector2(31, 5), Vector2(31, 13), ink, 2.4)
 		n.draw_line(Vector2(31, 5.6), Vector2(31, 12), Color("f0bd4a"), 1.2)
 	if s["bang"]:
@@ -363,26 +391,27 @@ func _draw_top(pid: String, n: Node2D) -> void:
 	if pid != D or out_of_seat:
 		return
 	if drumming():                             # tap, tap, tap on the desk edge
+		var up := 3.0 if move and fmod(_t, 0.3) < 0.15 else 0.0
 		for i in 3:
-			var a := -0.9 + i * 0.5
-			var at := Vector2(4, 4)
-			n.draw_line(at + Vector2.from_angle(a - 1.8) * 4.0, at + Vector2.from_angle(a - 1.8) * 9.0, ink, 1.6)
-		n.draw_rect(Rect2(0, 5, 5, 4), ink)
-		n.draw_rect(Rect2(1, 6, 4, 3), skin)
+			var a := Vector2.from_angle(-2.7 + i * 0.55)
+			n.draw_line(Vector2(3, 3) + a * 6.0, Vector2(3, 3) + a * 14.0, ink, 3.4)
+			n.draw_line(Vector2(3, 3) + a * 6.6, Vector2(3, 3) + a * 13.4, Color("fbdc82"), 1.8)
+		n.draw_rect(Rect2(-1, 3 - up, 8, 6), ink)
+		n.draw_rect(Rect2(0, 4 - up, 6, 4), skin)
 	if model.audible():
-		var g := clampf(float(model.strength), 0.4, 1.25)
+		var g := clampf(float(model.strength), 0.62, 1.2)      # in the gap beside his mouth, not over somebody else's desk
 		var side := 1.0 if _side(D, seat_pos(J)) == 3 else -1.0
-		var c := Vector2(18 + side * 20.0, -34)
-		var w := 15.0 * g
-		var h := 10.0 * g
+		var w := 12.0 * g
+		var h := 12.0 * g
+		var c := Vector2(18 + side * (17.0 + w), -23)
 		n.draw_rect(Rect2(c - Vector2(w + 1, h * 0.5 + 1), Vector2(w * 2 + 2, h + 2)), ink)
 		n.draw_rect(Rect2(c - Vector2(w, h * 0.5), Vector2(w * 2, h)), Color("fffdf4"))
-		n.draw_rect(Rect2(c.x - side * w * 0.8, c.y + h * 0.5, 3, 3), ink)
+		n.draw_colored_polygon(PackedVector2Array([c + Vector2(-side * w, -2), c + Vector2(-side * w, 4), c + Vector2(-side * (w + 6), 5)]), ink)
 		var last := Vector2.ZERO
 		for i in 9:
 			var p := c + Vector2(lerpf(-w + 3, w - 3, i / 8.0), sin(i * 2.1 + (_t * 10.0 if move else 0.0)) * h * 0.26)
 			if i > 0:
-				n.draw_line(last, p, Color("7a4c91") if g > 0.5 else Color("a89bb0"), 1.5 * g)
+				n.draw_line(last, p, Color("7a4c91") if g > 0.7 else Color("8f7a9c"), 1.8 * g)
 			last = p
 
 # --- moving a desk, and a job -------------------------------------------------------------------------
@@ -395,6 +424,10 @@ func free_spots() -> Array:
 	return SPOTS.filter(func(p): return _home.distance_to(p) > 30.0)
 
 func _draw_spots() -> void:
+	if _gaze > 0.01:                           # what the teacher can see: the whole room, until they turn to the board
+		var from := FRONT + Vector2(0, -8)
+		for w in 3:
+			_spot_layer.draw_colored_polygon(PackedVector2Array([from + Vector2(-14, 0), Vector2(20 + w * 30, 200), Vector2(960 - w * 60, 200), Vector2(960 - w * 60, 330 + w * 12), from + Vector2(14, 0)]), Color(1.0, 0.93, 0.62, 0.17 * _gaze))
 	if not _spots_on:
 		return
 	for p: Vector2 in free_spots():
