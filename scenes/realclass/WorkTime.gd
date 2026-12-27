@@ -5,6 +5,7 @@ extends "res://scenes/realclass/RealClass.gd"
 ## Same mode, same rules for the talker, same agreements; no score, no fail, nothing sent anywhere.
 const WorkModel = preload("res://scripts/realclass/WorkModel.gd")
 const WorkRoom = preload("res://scenes/realclass/WorkRoom.gd")
+const PageSheet = preload("res://scenes/realclass/PageSheet.gd")
 const KEYS := ["paper", "seat", "job", "name"]
 const MARK := 32.0
 
@@ -181,6 +182,18 @@ func _look_round() -> void:
 			continue
 		var to: Vector2 = _room.to_page(_room.seat_pos(d[0]) + Vector2(0, -110))
 		var at := Vector2(clampf(to.x, -side + MARK + 16.0, 960.0 + side - MARK - 16.0), clampf(to.y, 150.0, foot - MARK - 6.0))
+		var faces: Array = _room.seats.keys().filter(func(p): return _room.on_page(p)).map(func(p): return _room.to_page(_room.seat_pos(p) + Vector2(0, -130)))
+		faces += _room.seats.keys().map(func(p): return _room.to_page(_room.seat_pos(p) + Vector2(0, -45)))       # and of the names
+		var best := at.y                               # up or down the edge, clear of the faces there
+		var least := INF
+		for y in range(int(150), int(foot - MARK - 6.0), 12):
+			var c := absf(y - at.y)
+			for q in faces:
+				c += maxf(0.0, 92.0 - Vector2(at.x, y).distance_to(q)) * 20.0
+			if c < least:
+				least = c
+				best = y
+		at.y = best
 		for m in marks:                               # one under the other
 			if (m["at"] as Vector2).distance_to(at) < MARK * 2.0 + 6.0:
 				at.y = m["at"].y + (MARK * 2.0 + 10.0) * (1.0 if m["at"].y < 250.0 else -1.0)
@@ -198,7 +211,7 @@ func _draw_marks() -> void:
 		_marks.draw_colored_polygon(PackedVector2Array([at + a * (MARK + 15.0) * k, at + a.rotated(0.55) * MARK * k, at + a.rotated(-0.55) * MARK * k]), ink)
 		_marks.draw_circle(at, MARK * k, ink)
 		_marks.draw_circle(at, (MARK - 3.0) * k, Color("c9a6df") if loud else Color("fbdc82"))
-		var face: Texture2D = load("res://assets/v3/cast/%s_seat.png" % m["pid"])
+		var face: Texture2D = load("res://assets/v3/realclass/%s_seat.png" % m["pid"])
 		_marks.draw_texture_rect_region(face, Rect2(at + Vector2(-24, -25) * k, Vector2(48, 45) * k), Rect2(4, 5, 32, 30))
 		var b := at + Vector2(-a.x * 22.0 if absf(a.x) > 0.3 else 22.0, 22.0)
 		_marks.draw_rect(Rect2(b - Vector2(18, 16), Vector2(36, 32)), ink)
@@ -221,6 +234,10 @@ func _steer(dt: float) -> void:
 	if busy in ["job", "moving"]:
 		return
 	var v := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
+	if _sheet is PageSheet:                              # left and right work on the page; up and down walk off
+		v.x = 0.0
+		if absf(v.y) < 0.5:
+			v = Vector2.ZERO
 	if v != Vector2.ZERO:
 		_moved = true
 		if helping != "":
@@ -247,6 +264,8 @@ func _input(e: InputEvent) -> void:
 		for a in ["ui_left", "ui_right", "ui_up", "ui_down"]:
 			if e.is_action(a):
 				get_viewport().set_input_as_handled()       # arrows walk; Tab reaches the buttons
+				if e.pressed and _sheet is PageSheet and a in ["ui_left", "ui_right"]:
+					_sheet.arrow(1 if a == "ui_right" else -1)
 				return
 		if e.pressed and not e.echo:
 			var n: int = e.keycode - KEY_1
@@ -302,6 +321,8 @@ func _gui_input(e: InputEvent) -> void:
 	if who != "" and who == helping:
 		return
 	if helping != "":
+		if _sheet is PageSheet and _sheet._t < 0.5:       # one press too many on the way here
+			return
 		_leave_page()
 	if who != "":
 		_room.walk_to(_room.beside(who))
@@ -312,7 +333,8 @@ func _gui_input(e: InputEvent) -> void:
 
 # --- at a desk ----------------------------------------------------------------------------------------------
 
-## Somebody else's page in front of you. You shade a part, they shade a part; walk off whenever you like.
+## Somebody else's page in front of you: see what is the matter with it, do a bit, and they do the rest.
+## Walk off whenever you like. With `asked` false it is a page you start together, a part each.
 func _help(pid: String, asked := true) -> void:
 	busy = "sheet"
 	helping = pid
@@ -326,7 +348,23 @@ func _help(pid: String, asked := true) -> void:
 		var back: bool = work.desks[pid]["came"] > 0
 		var was: String = work.state(pid)
 		d = work.come(pid, cast["who"] if model.audible() else "")
-		_say(pid, Lines.say("h_back" if back else "h_" + str(d["kind"]) + (("" if was == "quiet" else "_2") if d["kind"] == "quiet" else _other_way("visit"))), 3.2)
+		var said: int = work.log.filter(func(e): return e["what"] == "visit").size() % 3        # never says which kind of trouble it is
+		_say(pid, Lines.say("h_ticked" if d["page"].tick_before else ("h_back" if back else ("h_quiet" if was == "quiet" else "h_look" + ["", "_2", "_3"][said]))), 3.2)
+		_sheet = PageSheet.new()
+		_sheet.position = Vector2(8, 420)
+		_sheet.size = Vector2(944, 112)
+		_page.add_child(_sheet)
+		_sheet.setup(d["page"])
+		_sheet.think = float(work.T["think"])
+		_sheet.skin = WorkRoom.SKIN.get(pid, _sheet.skin)
+		_sheet.touched.connect(func(): _tell_hint(""))
+		_sheet.acted.connect(_on_page)
+		_sheet.finished.connect(_page_done)
+		_pages += 1
+		_sheet.note = Lines.say("h_hands") if _pages <= 2 else (Lines.say("h_free") if _pages == 3 else "")
+		_sheet.grab_focus()
+		Sfx.play("cards", -6.0)
+		return
 	else:
 		_lent_n += 1
 		d = {"kind": "", "parts": [6, 8, 5][_lent_n % 3], "cells": {}, "need": 2}
@@ -347,17 +385,26 @@ func _help(pid: String, asked := true) -> void:
 			_sheet._theirs[int(c)] = true
 	_sheet.part_done.connect(_on_part)
 	_sheet.touched.connect(func(): _tell_hint(""))
-	_pages += 1
-	_sheet.note = Lines.say("h_leave") if _pages <= 3 else ""
+	_sheet.note = Lines.say("h_leave") if _lent_n < 2 else ""
 	_sheet.grab_focus()
 	Sfx.play("cards", -6.0)
-	if d["cells"].size() % 2 == 1:                      # it was their turn when you left
-		_sheet.open = false
-		_their = float(work.T["think"])
 
-## The same thing said another way every second time.
-func _other_way(what: String) -> String:
-	return "_2" if work.log.filter(func(e): return e["what"] == what).size() % 2 == (0 if what == "visit" else 1) else ""
+## You did something of theirs: they say so, once.
+func _on_page(what: String) -> void:
+	if work.desks[helping]["page"].over == 1 and what in ["line", "number", "shade"] and not work.desks[helping].has("told"):
+		work.desks[helping]["told"] = true
+		_say(helping, Lines.say("h_mine"), 2.4)
+
+func _page_done() -> void:
+	var p: RefCounted = work.desks[helping]["page"]
+	_shut = 1.0
+	if not p.is_done():                                 # your tick: the page goes back, and they go on with it
+		_shut = 0.7
+		_say(helping, Lines.say("h_nod" + ("" if _pages % 2 == 1 else "_2")), 2.4)
+	elif p.over > 0:
+		_shut = 1.6
+	else:
+		_say(helping, Lines.say("h_done_" + p.kind).format({"n": p.parts, "w": p.parts - p.top}), 2.4)
 
 func _praise() -> String:
 	_praised += 1
@@ -366,24 +413,16 @@ func _praise() -> String:
 func _on_part(_n: int) -> void:
 	var cell: int = _sheet.done.back()
 	var theirs: bool = _sheet._theirs.has(cell)
-	var all := false
-	if _lent.is_empty():
-		all = work.step(helping, cell, theirs)
-	else:
-		_lent["cells"][cell] = theirs
-		all = _lent["cells"].size() >= 2
-	if all:
+	_lent["cells"][cell] = theirs
+	if _lent["cells"].size() >= 2:
 		_sheet.open = false
 		_shut = 1.0
-		if _lent.is_empty():
-			_say(helping, Lines.say("h_done" + _other_way("done")), 2.4)
-		else:
-			var hard: bool = helping == cast["who"] and model.cause == "hard" and model.fit < 1.0
-			target = helping
-			_did("paper")
-			_say(helping, Lines.say("oh" if hard else ("h_done_2" if helping == cast["who"] and model.cause == "hard" else "know")), 2.4)
-			if hard:
-				_room.seats[helping]["paper"] = maxf(1.0, float(_room.seats[helping]["paper"]))
+		var hard: bool = helping == cast["who"] and model.cause == "hard" and model.fit < 1.0
+		target = helping
+		_did("paper")
+		_say(helping, Lines.say("oh" if hard else ("h_done_2" if helping == cast["who"] and model.cause == "hard" else "know")), 2.4)
+		if hard:
+			_room.seats[helping]["paper"] = maxf(1.0, float(_room.seats[helping]["paper"]))
 	elif not theirs:
 		_sheet.open = false
 		_their = float(work.T["think"])
@@ -393,7 +432,7 @@ func _on_part(_n: int) -> void:
 
 func _page_goes_on(dt: float) -> void:
 	if work.desks.has(helping):
-		work.desks[helping]["busy"] = not _sheet.open and _shut < 0.0
+		work.desks[helping]["busy"] = not _sheet._move.is_empty()
 	if _their > 0.0:
 		_their -= dt
 		if _their <= 0.0:
@@ -405,8 +444,15 @@ func _page_goes_on(dt: float) -> void:
 
 func _close_page() -> void:
 	if _lent.is_empty():
-		if _shut >= 0.0 or work.desks[helping]["cells"].size() >= int(work.desks[helping]["need"]):
-			work.finish(helping)
+		if work.state(helping) == "with":
+			if work.desks[helping]["page"].is_done():
+				if work.desks[helping]["page"].over > 0:
+					_say(helping, Lines.say("h_next"), 3.0)
+				work.finish(helping)
+			else:                                        # ticked
+				work.leave(helping)
+			_just_left = helping
+			_stayed = -99.0                              # that is settled until you have been somewhere else
 	_lent = {}
 	if _sheet != null:
 		_sheet.queue_free()
@@ -417,13 +463,14 @@ func _close_page() -> void:
 
 func _leave_page(say := true) -> void:
 	_sheet.hurry()                                   # a part already being shaded counts
-	if _lent.is_empty() and work.desks[helping]["cells"].size() < int(work.desks[helping]["need"]):
+	if _lent.is_empty() and not work.desks[helping]["page"].is_done() and not work.desks[helping]["page"].ticked:
+		var going: bool = work.desks[helping]["page"].ready()
 		work.leave(helping)
 		_just_left = helping
 		_stayed = 0.0
 		if say:
 			_unsay(helping)
-			_say("teacher", Lines.say("h_later"), 2.0)
+			_say("teacher", Lines.say("h_yours" if going else "h_later"), 2.0)
 		_shut = -1.0
 		_lent = {"left": true}                         # nothing to finish
 	_close_page()
@@ -614,7 +661,13 @@ func probe() -> Dictionary:
 	out["marks"] = marks.map(func(m): return [m["pid"], m["what"]] + spot.call(m["at"]))
 	out["seen"] = _room.seats.keys().filter(func(p): return _room.on_page(p))
 	out["mine"] = _sheet != null and _sheet.open
-	out["cells"] = _sheet.done if _sheet != null else []
+	out["cells"] = _sheet.done if _sheet is ShadeStrip else []
+	if _sheet is PageSheet:
+		var p: RefCounted = _sheet.page
+		var here := func(x: float, y: float) -> Array: return spot.call(_sheet.position + Vector2(x, y))
+		out["page"] = {"kind": p.kind, "parts": p.parts, "off": p.off, "wrote": p.wrote, "touched": p.touched.size(), "open": _sheet.open, "over": p.over,
+			"lines": range(p.lines.size()).map(func(i): return here.call(_sheet._x(p.lines[i]), 56.0)), "right": range(p.lines.size()).map(func(i): return here.call(_sheet._x(i + 1.0), 56.0)),
+			"cells": range(p.parts).map(func(i): return here.call(_sheet._cell(i).get_center().x, 56.0) + [p.cells.has(i)]), "box": here.call(_sheet.box().get_center().x, 56.0), "number": here.call(52.0, 80.0)}
 	out["noise"] = model.audible()
 	out["work"] = work.log
 	return out

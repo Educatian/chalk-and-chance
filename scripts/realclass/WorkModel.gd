@@ -3,11 +3,11 @@ extends RefCounted
 ## need a hand, sometimes two or three at a time; the talker is ReturnModel's business.
 ## Nothing here fails you or scores you. Pure rules: no nodes, no saves. Numbers are in
 ## data/real_class/tuning.json under "work", and they are design guesses.
-const KINDS := ["start", "check", "quiet"]
+const PageModel = preload("res://scripts/realclass/PageModel.gd")
 
 var T: Dictionary = {}
 var t := 0.0
-var plan: Array = []           # {at, who, kind}, still to come
+var plan: Array = []           # {at, who, kind, parts, look, quiet}, still to come
 var desks := {}                # pid -> what is going on at that desk, while something is
 var log: Array = []            # {t, what, who, ...} kept on this device only
 var _rested := {}              # when each one was last helped to the end
@@ -23,7 +23,8 @@ func _note(what: String, who: String, more := {}) -> void:
 	e.merge(more)
 	log.append(e)
 
-## "", "quiet" (stuck, no hand yet), "hand", "with" (you are there), "alone" (left halfway), "down" (gave up waiting)
+## "", "quiet" (stuck, no hand yet), "hand", "with" (you are there), "alone" (you have moved on),
+## "down" (gave up waiting), "idle" (done, and looking at you for what comes next)
 func state(pid: String) -> String:
 	return str(desks[pid]["state"]) if desks.has(pid) else ""
 
@@ -46,12 +47,11 @@ func tick(dt: float, now: float, noisy: bool) -> void:
 		if open() + int(noisy) >= int(T["at_once"]) or desks.has(plan[0]["who"]) or t - float(_rested.get(plan[0]["who"], -99.0)) < float(T["rest"]):
 			break                                # never more than this at a time: it comes when there is room
 		var d: Dictionary = plan.pop_front()
-		desks[d["who"]] = {"kind": d["kind"], "state": "quiet" if d["kind"] == "quiet" else "hand", "wait": 0.0, "clock": 0.0,
-			"parts": int(d["parts"]), "cells": {}, "need": 4, "came": 0}
-		if d["kind"] == "check":                 # half of it is done already
-			desks[d["who"]]["cells"] = {0: true, 1: true}
-		_note("stuck" if d["kind"] == "quiet" else "hand", d["who"], {"kind": d["kind"]})
-		if d["kind"] != "quiet":
+		var quiet: bool = d.get("quiet", false)
+		desks[d["who"]] = {"kind": d["kind"], "state": "quiet" if quiet else "hand", "wait": 0.0, "clock": 0.0,
+			"page": PageModel.new().setup(d["kind"], int(d["parts"]), int(d.get("look", 0))), "came": 0}
+		_note("stuck" if quiet else "hand", d["who"], {"kind": d["kind"]})
+		if not quiet:
 			news.append(["hand", d["who"]])
 	for pid in desks.keys():
 		var d: Dictionary = desks[pid]
@@ -72,12 +72,15 @@ func tick(dt: float, now: float, noisy: bool) -> void:
 				d["wait"] += dt
 				d["clock"] -= dt
 				if d["clock"] <= 0.0:
-					if d["state"] == "alone" and d["cells"].size() % 2 == 1 and d["cells"].size() < int(d["need"]) - 1:
-						for i in int(d["parts"]):         # it was their turn, and that much they can do
-							if not d["cells"].has(i):
-								d["cells"][i] = true
-								break
-					_up(pid)
+					if d["state"] == "alone" and d["page"].alone():       # you had got them going
+						_close(pid, {"alone": true})
+					else:
+						_up(pid)
+			"idle":
+				d["clock"] -= dt
+				if d["clock"] <= 0.0:
+					_rested[pid] = t
+					desks.erase(pid)
 
 func _up(pid: String) -> void:
 	desks[pid]["state"] = "hand"
@@ -94,20 +97,26 @@ func come(pid: String, talking := "") -> Dictionary:
 	d["came"] += 1
 	return d
 
-## A part is done; `theirs` when the pupil did it. True once that was the last one.
-func step(pid: String, cell: int, theirs: bool) -> bool:
-	desks[pid]["cells"][cell] = theirs
-	return desks[pid]["cells"].size() >= int(desks[pid]["need"])
-
+## Nothing is left to do on it. Whoever had their own part done for them sits and waits to be told what is next.
 func finish(pid: String) -> void:
-	_note("done", pid)
-	_rested[pid] = t
-	desks.erase(pid)
+	_close(pid, {"over": desks[pid]["page"].over})
 
-## You walk off before the end: the page stays as far as it got.
+func _close(pid: String, more: Dictionary) -> void:
+	_note("done", pid, more)
+	_rested[pid] = t
+	if int(more.get("over", 0)) > 0:
+		desks[pid]["state"] = "idle"
+		desks[pid]["clock"] = float(T["idle_for"])
+	else:
+		desks.erase(pid)
+
+## You walk off, or tick the page and move on: it stays as it is, and what they can do alone they do.
 func leave(pid: String) -> void:
 	var d: Dictionary = desks[pid]
 	d["state"] = "alone"
 	d["wait"] = 0.0
 	d["clock"] = float(T["alone_for"])
-	_note("left", pid, {"got": d["cells"].size()})
+	if d["page"].ticked:
+		_note("tick", pid, {"right": d["kind"] == "fine"})
+	else:
+		_note("left", pid, {"going": d["page"].ready()})

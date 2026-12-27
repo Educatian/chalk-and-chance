@@ -130,7 +130,7 @@ func _picture(on: Control, tex: Texture2D, r: Rect2) -> TextureRect:
 
 func _face(pid: String) -> AtlasTexture:
 	var a := AtlasTexture.new()
-	a.atlas = load("res://assets/v3/cast/%s_seat.png" % pid)
+	a.atlas = load("res://assets/v3/realclass/%s_seat.png" % pid)
 	a.region = FACE
 	return a
 

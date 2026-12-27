@@ -7,6 +7,7 @@ const RoomStage = preload("res://scenes/overworld/RoomStage.gd")
 const Lines = preload("res://scripts/realclass/Lines.gd")
 const Dust = preload("res://scripts/Dust.gd")
 const Casting = preload("res://scripts/realclass/Casting.gd")
+const PASS := 7.2                       # one round of it: turn, send, read, laugh, and back to work
 const K := 2.5                          # px per texel for people and desks
 const FRONT := Vector2(134, 404)
 const FRONT_Y := 404.0
@@ -76,6 +77,8 @@ var _doorway: Node2D
 var _piece: Sprite2D
 var _holder := ""
 var _down_tex := {}
+var _slip: Node2D                        # the note two friends pass
+var _pass := 0.0                        # where they are with it, 0 to PASS
 var quiz: RefCounted                      # the question nobody answers (SilentModel), once it is asked
 var voice := ""                         # speaking to the whole class
 var frozen := ""                        # asked with no warning
@@ -137,6 +140,15 @@ func build(style: String, rules: RefCounted, cast: Dictionary) -> void:
 		_chalk.draw_rect(Rect2(-39, y - 5, 9, 8), Color("f0c39a"))
 		_chalk.draw_line(Vector2(-40, y - 2), Vector2(-48, y - 7), Color("fdf8ea") if _style == "kr" else Color("cf5550"), 5.0))
 	teacher.add_child(_chalk)
+	_slip = Node2D.new()
+	_slip.z_index = 4
+	_slip.draw.connect(func():
+		_slip.draw_rect(Rect2(-13, -10, 26, 20), Color("221a2c"))
+		_slip.draw_rect(Rect2(-10, -7, 20, 14), Color("fffdf4"))
+		_slip.draw_line(Vector2(-10, -7), Vector2(0, 1), Color("9a93a8"), 2.0)
+		_slip.draw_line(Vector2(10, -7), Vector2(0, 1), Color("9a93a8"), 2.0))
+	_slip.hide()
+	add_child(_slip)
 	_doorway = Node2D.new()
 	_doorway.position = Vector2(916, 402)
 	_doorway.draw.connect(_draw_doorway)
@@ -167,13 +179,13 @@ func _seat(pid: String) -> void:
 	var h := Node2D.new()
 	h.position = layout[pid]
 	_people.add_child(h)
-	_down_tex[pid] = [Art.tex("res://assets/v3/cast/%s_seat.png" % pid), Art.tex("res://assets/v3/realclass/%s_down.png" % pid)]
+	_down_tex[pid] = [Art.tex("res://assets/v3/realclass/%s_seat.png" % pid), Art.tex("res://assets/v3/realclass/%s_down.png" % pid)]
 	var sh := _shadow(104, 34)
 	sh.position = Vector2(0, -8)
 	h.add_child(sh)
 	var body := Node2D.new()
 	h.add_child(body)
-	var spr := _sprite("cast/%s_seat.png" % pid, Vector2(-20 * K, -178))
+	var spr := _sprite("realclass/%s_seat.png" % pid, Vector2(-20 * K, -178))
 	spr.region_enabled = true
 	spr.region_rect = Rect2(0, 0, 40, 64)
 	body.add_child(spr)
@@ -387,6 +399,7 @@ func _process(dt: float) -> void:
 	_camera(dt)
 	copying = maxf(0.0, copying - dt)
 	_show = maxf(0.0, _show - dt * 3.0)
+	_friends(dt)
 	for pid in seats:
 		_pose(pid, dt)
 	_spot_layer.queue_redraw()
@@ -411,15 +424,17 @@ func _pose(pid: String, dt: float) -> void:
 		f = _pose_d(s, dt)
 		if model.audible():
 			lift = -absf(sin(_t * 9.0)) * 5.0 * minf(1.0, float(model.strength))
-	elif model.audible() and pid == friend and not apart() and model.cause != "attention":
-		f = [2, 2, 8, 2][int(_t * 2.2) % 4]
+	elif pid == friend and pair():
+		f = _pose_friend(s, beat)
+		if model.audible() or _pass > 4.2 and _pass < 5.4:          # laughing
+			lift = -absf(sin(_t * 11.0)) * 3.0
+	elif model.audible() and pid == friend and not apart() and model.cause == "hard":
+		f = _side(friend, seat_pos(talker)) if fposmod(_t, 3.0) < 1.6 else 0
 	elif model.spreading() and seat_pos(pid).distance_to(seat_pos(talker)) < reach:
 		f = _side(pid, seat_pos(talker))
 	elif copying > 0.0:
 		f = [5, 7, 5, 5][int(beat * 2.0) % 4]
 		s["busy"] = true
-	elif pid == friend and model.cause == "friend" and clued() and fposmod(_t, 7.0) < 1.0:
-		f = _side(friend, seat_pos(talker))
 	else:
 		f = 6 if fposmod(beat, 3.1) < 0.14 else 0
 	if s["busy"] and (pid != talker or not clued() and model.cause != "hard"):      # that page stays blank
@@ -466,7 +481,9 @@ func _pose_d(s: Dictionary, dt: float) -> int:
 		if c == "attention":
 			_show = 1.0
 			return [to_you(), 8, to_you(), 8][int(_t * 1.8) % 4]       # to you, and then: did you see?
-		return 8 if int(_t * 2.2) % 9 == 4 else toward       # to the friend, hardly ever to the front
+		if c == "hard":                           # it is the page they are fed up with
+			return [5, 8, toward, toward][int(_t * 1.6) % 4]
+		return toward                              # to the friend, never to the front
 	var write := [5, 7, 5, 5][int(_t * 2.0) % 4] as int
 	if settled:
 		s["busy"] = copying > 0.0
@@ -478,8 +495,7 @@ func _pose_d(s: Dictionary, dt: float) -> int:
 			_crumbs = minf(9.0, _crumbs + dt * 0.35)
 			return 5 if fposmod(_t, 5.0) < 4.1 else 0
 		"friend":
-			var span := 2.2 if model.next_in < float(model.T["cue_lead"]) else 1.5
-			if fposmod(_t, 3.2) < span:
+			if _pass < 5.4:                       # all for one classmate; you might as well not be there
 				return toward
 			s["busy"] = copying > 0.0
 			if s["busy"]:
@@ -510,6 +526,38 @@ func _pose_d(s: Dictionary, dt: float) -> int:
 			_copy(s, 1.0, dt * 0.15)
 			return 5
 	return 0
+
+## Two friends with something going on between them: the talker, when that is the reason, and the one it is for.
+func pair() -> bool:
+	return model.cause == "friend" and clued() and not apart() and out == "" and model.phase in ["calm", "loud"] and (model.audible() or not (model.fit >= 1.0 and not model.restless()))
+
+## Free to answer: not stuck on a page of their own.
+func _friend_free() -> bool:
+	return true
+
+func _friends(dt: float) -> void:
+	var on := pair()
+	_pass = fposmod(_pass + dt, PASS) if on and not model.audible() else 0.0
+	for p in [talker, friend]:                    # leaning across the gap
+		var other: String = friend if p == talker else talker
+		var lean: bool = on and (model.audible() or _pass > 0.2 and _pass < 5.2) and (p == talker or _friend_free())
+		var b: Node2D = seats[p]["body"]
+		b.position.x = move_toward(b.position.x, signf(seat_pos(other).x - seat_pos(p).x) * 9.0 if lean else 0.0, dt * 60.0)
+	_slip.visible = on and not model.audible() and not near and _friend_free() and _pass > 1.0 and _pass < 3.0
+	var go := smoothstep(1.4, 2.1, _pass)
+	var a := seat_pos(talker) + Vector2(signf(seat_pos(friend).x - seat_pos(talker).x) * 46.0, -92)
+	var z := seat_pos(friend) + Vector2(signf(seat_pos(talker).x - seat_pos(friend).x) * 30.0, -84)
+	_slip.position = a.lerp(z, go if Juice.motion_ok() else roundf(go)) - Vector2(0, sin(go * PI) * 34.0)
+
+## The friend: turns round, reads it, laughs, and gets on with the work.
+func _pose_friend(s: Dictionary, beat: float) -> int:
+	var back := _side(friend, seat_pos(talker))
+	if model.audible() or _pass > 0.6 and _pass < 2.2 or _pass >= 4.0 and _pass < 5.4:
+		return back
+	if _pass >= 2.2 and _pass < 4.0:
+		return 5
+	s["busy"] = copying > 0.0
+	return [5, 7, 5, 5][int(beat * 2.0) % 4] if s["busy"] else 0
 
 ## The talker's look at you, wherever you stand.
 func to_you() -> int:
@@ -798,8 +846,7 @@ func _draw_top(pid: String, n: Node2D) -> void:
 		n.draw_line(Vector2(18 + to * 11.0, 1), c + Vector2(0, 9), skin, 3.4)
 		n.draw_rect(Rect2(c - Vector2(9, 11), Vector2(18, 22)), ink)
 		n.draw_rect(Rect2(c - Vector2(8, 10), Vector2(16, 20)), Color("fffdf4"))
-		n.draw_colored_polygon(PackedVector2Array([c + Vector2(4, -7.4), c + Vector2(5.4, -9.4), c + Vector2(6.4, -8.4), c + Vector2(7.4, -9.4), c + Vector2(8, -7.4), c + Vector2(6, -4.4)]), Color("cf5550"))
-		n.draw_circle(c + Vector2(-1, -3.4), 5.4, Color("7a4a2a"))                 # your hair, your face, your cardigan, and a heart
+		n.draw_circle(c + Vector2(-1, -3.4), 5.4, Color("7a4a2a"))                 # your hair, your face, your cardigan
 		n.draw_rect(Rect2(c + Vector2(-4.4, -4), Vector2(6.8, 5.6)), Color("f3c9a2"))
 		n.draw_rect(Rect2(c + Vector2(-3.2, -2.6), Vector2(1.3, 1.8)), ink)
 		n.draw_rect(Rect2(c + Vector2(-0.1, -2.6), Vector2(1.3, 1.8)), ink)

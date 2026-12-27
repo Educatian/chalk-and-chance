@@ -4,6 +4,7 @@ extends Node
 ## Run: godot --headless --path . res://scenes/dev/RealClassTest.tscn
 const ReturnModel = preload("res://scripts/realclass/ReturnModel.gd")
 const WorkModel = preload("res://scripts/realclass/WorkModel.gd")
+const PageModel = preload("res://scripts/realclass/PageModel.gd")
 const RealClassLog = preload("res://scripts/realclass/RealClassLog.gd")
 const Casting = preload("res://scripts/realclass/Casting.gd")
 const SilentModel = preload("res://scripts/realclass/SilentModel.gd")
@@ -53,7 +54,15 @@ func _return_after(cause: String, what: String, seed_: int) -> float:
 
 ## REAL_PART=rules, door+signal (any pair), wait (any way), notice, workrules, walk, work_hard (or friend, attention), pupils or lesson runs that part alone, so the
 ## parts can run side by side, each with its own APPDATA. Without it, everything runs.
+## It starts itself again with every frame counted as 1/60 s, so a busy computer makes it slower and nothing else.
 func _ready() -> void:
+	if OS.get_environment("REAL_FIXED") == "":
+		OS.set_environment("REAL_FIXED", "1")
+		var said := []
+		var code := OS.execute(OS.get_executable_path(), ["--headless", "--fixed-fps", "60", "--path", ProjectSettings.globalize_path("res://"), "res://scenes/dev/RealClassTest.tscn"], said, true)
+		print("".join(said))
+		get_tree().quit(code)
+		return
 	var part := OS.get_environment("REAL_PART")
 	if part in ["", "rules"]:
 		_check_rules()
@@ -466,13 +475,18 @@ func _check_work_rules() -> void:
 	var kinds := {}
 	for p in Casting.pupils():
 		n[p] = 0
-		for k in WorkModel.KINDS:
+		for k in PageModel.KINDS:
 			kinds[p + k] = 0
 	var wrong := 0
+	var twice := 0
+	var firsts := {}
 	for s in 3000:
 		for play in 8:
 			var talker: String = Casting.draw(s, play)["who"]
 			var plan := Casting.work(s, play, talker, T["slots"])
+			for i in range(1, plan.size()):
+				twice += int(plan[i]["kind"] == plan[i - 1]["kind"])
+			firsts[str(plan.slice(0, 3).map(func(d): return d["kind"]))] = true
 			var who := {}
 			for d in plan:
 				who[d["who"]] = true
@@ -486,6 +500,7 @@ func _check_work_rules() -> void:
 	var even: float = 24000.0 * T["slots"].size() / 24.0
 	v = _spread(kinds)
 	_ok("and no kind of trouble goes with a pupil (%d to %d)" % v, v[0] > 0.94 * even and v[1] < 1.06 * even)
+	_ok("never the same kind twice running, and all six orders to begin with (%d, %d)" % [twice, firsts.size()], twice == 0 and firsts.size() == 6)
 	_ok("the same seed gives the same plan", Casting.work(12, 3, PRIYA, T["slots"]) == Casting.work(12, 3, PRIYA, T["slots"]))
 	var most := 0
 	var pairs := 0
@@ -503,21 +518,89 @@ func _check_work_rules() -> void:
 		ups.append(m.log.filter(func(e): return e["what"] == "down").size())
 	_ok("never more than three desks at once, and two hands up at some point in every lesson (%d, %d of 60)" % [most, pairs], most == 3 and pairs == 60)
 	_ok("nobody waits for ever: hands go down and come back (%s)" % [_spread({0: ups.min(), 1: ups.max()})], ups.min() > 1)
-	var m = WorkModel.new().setup([{"at": 1.0, "who": PRIYA, "kind": "start", "parts": 6}], T)
+	var m = WorkModel.new().setup([{"at": 1.0, "who": PRIYA, "kind": "lines", "parts": 6, "look": 5}], T)
 	for i in 300:
 		m.tick(DT, i * DT, false)
 	m.come(PRIYA)
-	m.step(PRIYA, 2, false)
+	var pg: RefCounted = m.desks[PRIYA]["page"]
+	var was := [pg.lines.duplicate(), pg.off.duplicate()]
 	m.leave(PRIYA)
-	_ok("leave halfway: the page keeps what is on it, and trying alone comes first", m.state(PRIYA) == "alone" and m.desks[PRIYA]["cells"] == {2: false})
-	for i in int(float(T["alone_for"]) / DT) + 2:
-		m.tick(DT, m.t + DT, false)
-	_ok("then the hand is up again, with their own part done", m.state(PRIYA) == "hand" and m.desks[PRIYA]["cells"] == {2: false, 0: true})
+	var wait := func(m) -> void:
+		for i in int(float(T["alone_for"]) / DT) + 2:
+			m.tick(DT, m.t + DT, false)
+	wait.call(m)
+	_ok("leave before you have helped: the page stays as it was, and the hand comes up again", m.state(PRIYA) == "hand" and [pg.lines, pg.off] == was)
 	m.come(PRIYA)
-	for c in [0, 1, 3]:
-		if m.step(PRIYA, c, c == 0):
-			m.finish(PRIYA)
-	_ok("four parts and the page is done", m.open() == 0 and m.log.map(func(e): return e["what"]) == ["hand", "visit", "left", "hand", "visit", "done"])
+	pg.hold(pg.off[0], pg.off[0] + 1.1)
+	pg.drop(pg.off[0])
+	var kept: Array = pg.lines.duplicate()
+	m.leave(PRIYA)
+	_ok("leave halfway: the page keeps what you did", m.state(PRIYA) == "alone" and pg.lines == kept and pg.off.size() == 1)
+	wait.call(m)
+	_ok("and they finish the rest alone", m.open() == 0 and pg.is_done() and m.log.map(func(e): return e["what"]) == ["hand", "visit", "left", "hand", "visit", "left", "done"])
+	_check_pages()
+	for kind in ["lines", "count"]:                    # a tick on a page that is not right
+		m = WorkModel.new().setup([{"at": 0.0, "who": PRIYA, "kind": kind, "parts": 8, "look": 1}], T)
+		m.tick(DT, DT, false)
+		m.come(PRIYA)["page"].tick()
+		m.leave(PRIYA)
+		wait.call(m)
+		_ok("%s: a tick too soon, and the hand comes back up over the same mistake" % kind, m.state(PRIYA) == "hand" and not m.desks[PRIYA]["page"].is_done() and m.desks[PRIYA]["page"].tick_before)
+
+## The three things that can be wrong with a page, for every size and look of it.
+func _check_pages() -> void:
+	var bad := 0
+	var seen := {}
+	for parts in [5, 6, 8]:
+		for look in 400:
+			var p: RefCounted = PageModel.new().setup("lines", parts, look * 37)
+			var wide: Array = range(parts).map(func(i): return (p.lines[i] if i < parts - 1 else float(parts)) - (p.lines[i - 1] if i > 0 else 0.0))
+			bad += int(p.is_done() or p.off.size() != 2 or wide.max() < 1.4 or wide.min() > 0.6 or wide.min() < 0.1 or p.top >= parts)      # plain to see
+			seen["%d%s" % [parts, p.off]] = true
+			p.tick()
+			bad += int(p.ready())
+			p.ticked = false
+			var one: int = p.off[0]
+			p.hold(one, one + 0.7)
+			bad += int(p.drop(one) or p.ready())                      # not there yet: stays where you let go
+			p.hold(one, one + 1.15)
+			bad += int(not p.drop(one) or not p.ready() or p.over > 0)
+			p.they_do(p.theirs())
+			bad += int(not p.is_done())
+			p = PageModel.new().setup("count", parts, look)
+			bad += int(p.is_done() or p.wrote == parts or p.wrote == p.top or p.cells.size() != p.top)
+			p.touch(0)
+			bad += int(not p.alone() or p.wrote != parts or p.over > 0)
+			p = PageModel.new().setup("fine", parts, look)
+			bad += int(p.is_done() or p.cells.size() != p.top - 2 or p.cells.is_empty() or p.top >= parts or p.wrote != parts or p.ready())
+			p.hold(1, 2.3)
+			p.drop(1)
+			bad += int(p.lines[1] != 2.0)                            # a right line goes back
+			p.tick()
+			bad += int(not p.alone() or p.over > 0)
+	_ok("uneven lines, a wrong count, or nothing at all: each plain on the page, each put right by a bit from you and the rest from them (%d, %d places)" % [bad, seen.size()], bad == 0 and seen.size() > 12)
+	var T: Dictionary = _new("hard").T["work"]
+	var ends := []
+	for kind in PageModel.KINDS:
+		var m = WorkModel.new().setup([{"at": 0.0, "who": PRIYA, "kind": kind, "parts": 6, "look": 3}], T)
+		m.tick(DT, DT, false)
+		var p: RefCounted = m.come(PRIYA)["page"]
+		match kind:
+			"lines":
+				for i in p.off.duplicate():
+					p.hold(i, i + 1.0)
+					p.drop(i)
+			"count":
+				p.write()
+			"fine":
+				for i in 6:
+					p.shade(i)
+		m.finish(PRIYA)
+		ends.append(p.is_done() and p.over > 0 and m.state(PRIYA) == "idle" and not m.waits(PRIYA))
+		for i in int(float(T["idle_for"]) / DT) + 2:
+			m.tick(DT, m.t + DT, false)
+		ends.append(m.open() == 0)
+	_ok("do their part as well and they sit waiting for the next step, then carry on", not false in ends)
 
 func _work_scene(data: Dictionary) -> Control:
 	var s = load("res://scenes/realclass/WorkTime.tscn").instantiate()
@@ -591,6 +674,7 @@ func _check_work(cause: String) -> void:
 	var unseen := 0
 	var marked := 0
 	var fixed := false
+	var kinds := {}
 	var fit: String = ReturnModel.FITS[cause]
 	while not s.over:
 		await get_tree().process_frame
@@ -603,14 +687,26 @@ func _check_work(cause: String) -> void:
 				marked += int(s.marks.any(func(m): return m["pid"] == p))
 		if s.helping != "":
 			if s._sheet != null and s._sheet.open:
-				if left == "" and s._lent.is_empty() and s._sheet.done.size() == 2 and s.work.desks[s.helping]["kind"] != "check":
-					left = s.helping
-					s._leave_page()
-					r.walk_to(Vector2(1000, 420) if r.teacher.position.x < 500 else Vector2(0, 420))
-					kept = s.work.desks[left]["cells"].size() == 2
-					await get_tree().create_timer(1.0).timeout
-				else:
+				if not s._lent.is_empty():
 					s._sheet.shade(s._sheet.next_part())
+				else:
+					var pg: RefCounted = s._sheet.page
+					kinds[pg.kind] = true
+					if left == "" and pg.kind != "fine":         # away before anything is done
+						left = s.helping
+						var was: Array = [pg.lines.duplicate(), pg.wrote]
+						s._leave_page()
+						r.walk_to(Vector2(1000, 420) if r.teacher.position.x < 500 else Vector2(0, 420))
+						kept = [s.work.desks[left]["page"].lines, s.work.desks[left]["page"].wrote] == was
+						await get_tree().create_timer(1.0).timeout
+					elif not pg.ready() and not pg.is_done():
+						if pg.kind == "lines":
+							pg.hold(pg.off[0], pg.off[0] + 1.0)
+							s._sheet._drop_at(pg.off[0])
+						elif pg.kind == "count":
+							s._sheet._tap_part(0)
+						else:
+							s._sheet._tap_box()
 			continue
 		if s.busy != "" or r.walking() or r.out != "":
 			continue
@@ -637,7 +733,7 @@ func _check_work(cause: String) -> void:
 	for d in rev.rows() + rev.visits():
 		text += d["text"] + "\n"
 	_ok("%s: a whole lesson in %.0f s: %d pages finished, one left halfway and kept %s, at most %d things at once, something else going on while helping %s, talker met (%.1f)" % [cause, s.model.t, done, kept, most, meanwhile, s.model.fit],
-		s.model.t < 256.0 and done >= 4 and kept and most <= 3 and meanwhile and s.model.fit >= 1.0)
+		s.model.t < 256.0 and done >= 5 and kept and kinds.size() == 3 and most <= 3 and meanwhile and s.model.fit >= 1.0)
 	_ok("%s: out of sight is always marked at the edge (%d of %d)" % [cause, marked, unseen], unseen > 20 and marked >= unseen * 0.97)
 	_ok("%s: the last pages are whole sentences" % cause, rev.lanes().size() == 5 and text != "" and not "{" in text and not "v_" in text and not "_work" in text)
 	s.queue_free()

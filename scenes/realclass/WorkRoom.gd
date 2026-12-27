@@ -223,11 +223,15 @@ func _pose(pid: String, dt: float) -> void:
 		"with":
 			f = 5 if int(beat * 2.0) % 4 != 1 else 7
 			s["busy"] = bool(work.desks[pid].get("busy", false))
+			if work.desks[pid]["page"].over > 0 and not s["busy"]:       # you are doing it: pencil down, looking at you
+				f = _side(pid, teacher.position)
+		"idle":                                       # and now?
+			f = 6 if fposmod(beat, 2.3) < 0.14 else _side(pid, teacher.position)
 		"alone":                                      # having a go
 			f = 5
 			s["busy"] = fposmod(beat, 2.4) < 1.5
 		"down":
-			f = _side(pid, seat_pos(Casting.friend_of(pid))) if fposmod(beat, 5.0) < 2.0 else 0
+			f = 5 if fposmod(beat, 5.0) < 3.0 else 0
 			lift = 4.0
 	_put(pid, f, lift)
 
@@ -239,18 +243,31 @@ func _draw_top(pid: String, n: Node2D) -> void:
 	var ink := Color("221a2c")
 	n.draw_rect(Rect2(6, 2, 23, 12), ink)
 	n.draw_rect(Rect2(7, 3, 21, 10), Color("fdf8ea"))
-	var w: float = 18.0 / int(d["parts"])
-	for i in d["cells"]:
-		n.draw_rect(Rect2(8.5 + w * int(i), 5, w, 6), Color("377a45") if d["cells"][i] else Color("2b8288"))
+	var p: RefCounted = d["page"]
+	var w: float = 18.0 / p.parts
+	var edges: Array = [0.0] + p.lines + [float(p.parts)]
+	for i in p.cells:
+		n.draw_rect(Rect2(8.5 + w * edges[i], 5, w * (edges[i + 1] - edges[i]), 6), Color("377a45") if p.cells[i] else Color("2b8288"))
 	n.draw_rect(Rect2(8.5, 5, 18, 6), Color("31437a"), false, 0.9)
-	for i in range(1, int(d["parts"])):
-		n.draw_rect(Rect2(8.2 + w * i, 5, 0.7, 6), Color("31437a"))
+	for x in p.lines:
+		n.draw_rect(Rect2(8.2 + w * x, 5, 0.7, 6), Color("31437a"))
 	if seats[pid]["busy"] and out != pid:
 		var x := 14.0 + (sin(_t * 7.0) * 4.0 if Juice.motion_ok() else 0.0)
 		n.draw_line(Vector2(x, 10), Vector2(x + 5, 5), ink, 2.4)
 		n.draw_line(Vector2(x, 10), Vector2(x + 5, 5), Color("f0bd4a"), 1.2)
 		n.draw_rect(Rect2(x + 2, 8, 4, 4), ink)
 		n.draw_rect(Rect2(x + 3, 9, 3, 3), SKIN.get(pid, Color("d9a071")))
+
+func _friend_free() -> bool:
+	return work == null or work.state(friend) == ""
+
+## Stopped in front of somebody, you do not hide their face.
+func _see_through(dt: float) -> void:
+	var over := false
+	for pid in seats:
+		var d := teacher.position - seat_pos(pid)
+		over = over or d.y > 0.0 and d.y < 62.0 and absf(d.x) < 62.0
+	_tspr.modulate.a = move_toward(_tspr.modulate.a, 0.42 if over and _still > 0.12 and _vel == Vector2.ZERO else 1.0, dt * 4.0)
 
 # --- what you hear --------------------------------------------------------------------------------------
 
@@ -278,6 +295,7 @@ func _noise(cue: String, db: float) -> void:
 ## Pencils and paper, here and there: a class at work is never silent.
 func _process(dt: float) -> void:
 	super(dt)
+	_see_through(dt)
 	if stage != "" or work == null:
 		return
 	_murmur -= dt

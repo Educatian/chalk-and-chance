@@ -151,7 +151,7 @@ func _draw_lanes(n: Control) -> void:
 	var who := lanes()
 	for i in who.size():
 		var y := i * 42.0
-		n.draw_texture_rect_region(load("res://assets/v3/cast/%s_seat.png" % who[i]), Rect2(0, y, 38, 40), Rect2(4, 3, 32, 34))
+		n.draw_texture_rect_region(load("res://assets/v3/realclass/%s_seat.png" % who[i]), Rect2(0, y, 38, 40), Rect2(4, 3, 32, 34))
 		n.draw_string(f, Vector2(44, y + 26), Lines.who(who[i]), HORIZONTAL_ALIGNMENT_LEFT, 82, mini(UiText.fs(14), 18), INK)
 		n.draw_rect(Rect2(x0, y + 10, w, 22), Color("e9dcc0"))
 		if who[i] == talker:
@@ -172,16 +172,16 @@ func _draw_lanes(n: Control) -> void:
 		for e in _work.log.filter(func(d): return d["who"] == who[i]) + [{"t": model.t, "what": "end"}]:
 			var t := float(e["t"])
 			var what := str(e["what"])
-			if still >= 0.0 and what in ["hand", "visit", "end"]:
+			if still >= 0.0 and what in ["hand", "visit", "done", "end"]:
 				n.draw_rect(Rect2(x0 + still / span * w, y + 12, maxf(3.0, (t - still) / span * w), 18), Color("f3d998"))
 				still = -1.0
 			if up >= 0.0 and what in ["visit", "down", "end"]:
 				n.draw_rect(Rect2(x0 + up / span * w, y + 12, maxf(3.0, (t - up) / span * w), 18), Color("e2ad3a"))
 				up = -1.0
-			if by >= 0.0 and what in ["left", "done", "end"]:
+			if by >= 0.0 and what in ["left", "tick", "done", "end"]:
 				n.draw_rect(Rect2(x0 + by / span * w, y + 12, maxf(3.0, (t - by) / span * w), 18), DID)
 				by = -1.0
-			if what in ["stuck", "down", "left"]:
+			if what in ["stuck", "down", "left"] or what == "tick" and not e["right"]:
 				still = t
 			elif what == "hand":
 				up = t
@@ -204,13 +204,25 @@ func visits() -> Array:
 					t += " " + Lines.say("v_other" if e["others"].size() == 1 else "v_others").format({"name": Lines.names(e["others"])})
 				if e["talking"] != "":
 					t += " " + Lines.about("v_talking", e["talking"])
-			"left":
-				t = Lines.say("v_left").format({"name": name_})
+			"left", "tick", "done":                    # how that visit ended, in the same line as the visit
+				var key := ""
+				if e["what"] == "left":
+					var after: Array = _work.log.filter(func(d): return d["who"] == e["who"] and d["t"] > e["t"])
+					key = "v_going" if e["going"] and not after.is_empty() and after[0]["what"] == "done" else "v_left"
+				elif e["what"] == "tick":
+					key = "v_nod" if e["right"] else "v_tick"
+				elif int(e.get("over", 0)) > 0:
+					key = "v_over"
+				for i in range(said.size() - 1, -1, -1):
+					if key != "" and said[i].get("who", "") == e["who"]:
+						said[i]["text"] += " " + Lines.say(key).format({"name": name_})
+						break
+				continue
 			"down":
 				t = Lines.say("v_down").format({"name": name_, "s": int(e["wait"])})
 			_:
 				continue
-		said.append({"t": e["t"], "text": t, "noise": e["what"] == "down"})
+		said.append({"t": e["t"], "text": t, "noise": e["what"] == "down", "who": e["who"]})
 	return said
 
 func _sheet(head: String) -> void:
@@ -261,7 +273,7 @@ func _fill() -> void:
 		elif d.has("face"):
 			var face := TextureRect.new()
 			var a := AtlasTexture.new()
-			a.atlas = load("res://assets/v3/cast/%s_seat.png" % d["face"])
+			a.atlas = load("res://assets/v3/realclass/%s_seat.png" % d["face"])
 			a.region = Rect2(4, 2, 32, 36)                # hair to collar
 			face.texture = a
 			face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
