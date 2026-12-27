@@ -16,11 +16,13 @@ var state := "off"
 var fake = null                         # tests: a stand-in for the browser, {supported, start(), stop(), read()}
 var _t0 := 0
 var _before := ""
+var _opened := false                    # the mic has been on before, so a yes is already given
 
 const JS := """(() => {
  if (window.__chalkTalk) return window.__chalkTalk.supported;
  const R = window.SpeechRecognition || window.webkitSpeechRecognition;
- const s = window.__chalkTalk = {supported: !!R && window.isSecureContext !== false, phase: 'off', text: '', error: '', rec: null};
+ const s = window.__chalkTalk = {supported: !!R && window.isSecureContext !== false, phase: 'off', text: '', error: '', rec: null, may: ''};
+ try { navigator.permissions.query({name: 'microphone'}).then((p) => { s.may = p.state; p.onchange = () => { s.may = p.state; }; }).catch(() => {}); } catch (e) {}
  s.start = (lang) => {
   if (!s.supported) { s.phase = 'done'; s.error = 'unsupported'; return; }
   if (s.rec) { try { s.rec.abort(); } catch (e) {} }
@@ -48,6 +50,12 @@ static func agreed() -> bool:
 
 func listening() -> bool:
 	return state in ["asking", "listening"]
+
+## Still waiting for the player's answer to the browser's own question, and not just for the mic to open.
+## A browser that does not tell counts as asking until the mic has been on once.
+func undecided() -> bool:
+	var may := str((fake.read() if fake != null else _read()).get("may", ""))
+	return state == "asking" and (may == "prompt" or (may == "" and not _opened))
 
 func start() -> void:
 	if not agreed():
@@ -95,6 +103,7 @@ func _process(_d: float) -> void:
 		return
 	var now: Dictionary = fake.read() if fake != null else _read()
 	var phase := str(now.get("phase", "off"))
+	_opened = _opened or phase == "listening"
 	if phase == "listening" and state == "asking":
 		_t0 = Time.get_ticks_msec()
 		_to("listening")
@@ -126,7 +135,7 @@ static func reason(err: String) -> String:
 	return "failed"
 
 func _read() -> Dictionary:
-	var raw = JSON.parse_string(str(JavaScriptBridge.eval("JSON.stringify({phase: window.__chalkTalk.phase, text: window.__chalkTalk.text, error: window.__chalkTalk.error})", true)))
+	var raw = JSON.parse_string(str(JavaScriptBridge.eval("JSON.stringify({phase: window.__chalkTalk.phase, text: window.__chalkTalk.text, error: window.__chalkTalk.error, may: window.__chalkTalk.may})", true)))
 	return raw if typeof(raw) == TYPE_DICTIONARY else {}
 
 func _to(s: String) -> void:

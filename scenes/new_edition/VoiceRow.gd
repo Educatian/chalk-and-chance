@@ -125,11 +125,12 @@ func _press() -> void:
 	ear.start()
 
 func _let_go() -> void:
-	if ear.state == "asking":        # you let go to answer the browser's question: the mic stays on after a yes, until Stop
-		_down = 0
-		return
-	if _down > 0 and Time.get_ticks_msec() - _down >= TAP_MS:
-		ear.stop()
+	if _down > 0 and Time.get_ticks_msec() - _down >= TAP_MS and not ear.undecided():
+		if ear.state == "asking":    # already allowed, but let go before the mic was on
+			ear.cancel()
+		else:
+			ear.stop()
+	# Undecided: you let go to answer the browser's question, and the mic stays on after a yes, until Stop.
 	_down = 0
 
 func _write(text: String) -> void:

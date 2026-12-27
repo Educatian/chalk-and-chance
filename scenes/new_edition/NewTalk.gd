@@ -97,6 +97,8 @@ func begin() -> void:
 func _process(_d: float) -> void:
 	if enc == null or _ended != "":
 		return
+	if turns.is_empty():
+		enc._long_fired = true          # the opening line is reading time, also when you come back to a talk
 	var waiting: bool = enc._busy and not enc._thinking     # an answer on its way over the network costs no class time
 	clock.running = not waiting and not enc._resolved and not voice.asking()
 	_leave_btn.disabled = waiting or enc._resolved
@@ -233,6 +235,8 @@ func _halt(how: String) -> void:
 		return
 	_ended = how
 	enc._close_mat()
+	if enc._notice_panel != null:
+		enc._notice_panel.visible = false        # its number keys would still count after the talk
 	voice.close()
 	if LLMClient.reply_ready.is_connected(enc._on_reply_gate):
 		LLMClient.reply_ready.disconnect(enc._on_reply_gate)

@@ -21,13 +21,14 @@ class FakeEar:
 	var text := ""
 	var error := ""
 	var lang := ""
+	var may := ""
 	func start(l: String) -> void:
 		lang = l
 		phase = "asking"
 	func stop() -> void:
 		phase = "done"
 	func read() -> Dictionary:
-		return {"phase": phase, "text": text, "error": error}
+		return {"phase": phase, "text": text, "error": error, "may": may}
 
 func _ok(what: String, good: bool, more = "") -> void:
 	_n += 1
@@ -282,13 +283,31 @@ func _leave_and_return() -> void:
 	await _move(e, "extend")
 	var u: float = e.understanding
 	var tries: int = e._ed.tries
+	if e._notice_panel == null:
+		e._build_notice_panel()
+	e._notice_panel.visible = true       # "what do you notice?" is up when you leave
+	var n0 := _events().size()
 	e._ed.leave()
+	var key := InputEventKey.new()
+	key.keycode = KEY_2
+	key.pressed = true
+	e._unhandled_key_input(key)
 	await get_tree().process_frame
+	_ok("its number keys do nothing once the talk is over", not e._notice_panel.visible and _since(n0, "notice").is_empty())
 	_ok("leaving opens the review", e._layer.has_node("TalkReview"))
 	e.queue_free()
 	await get_tree().process_frame
 	e = await _talk("discussion_fractions", "noah_g5_fractions", false)
 	_ok("and the turns already taken still count for the pace", e._turns == 2, e._turns)
+	Juice.skip_beats(e)
+	e._notice_panel.visible = false
+	var eng: float = e.engagement
+	e._busy = false
+	e._thinking = false
+	e._ready_at_ms = Time.get_ticks_msec() - 9000
+	for i in 3:
+		await get_tree().process_frame
+	_ok("reading the first line again costs nothing", e.engagement == eng and _since(n0, "wait_too_long").is_empty(), [eng, e.engagement])
 	_ok("they still have what you worked out", e.understanding >= u - 0.001 and e._ed.tries == tries + 1, [u, e.understanding, e._ed.tries])
 	e.queue_free()
 	await get_tree().process_frame
@@ -415,12 +434,20 @@ func _voice() -> void:
 	v._preview()
 	v._taken = ""
 	ear.phase = "off"
+	ear.may = "prompt"
 	v._press()
 	v._down = Time.get_ticks_msec() - 2000
 	v._let_go()
 	_ok("letting go to answer the browser keeps the question open", v.ear.state == "asking" and ear.phase == "asking")
 	v._press()
 	_ok("Stop before a yes calls it off", v.ear.state == "off" and ear.phase == "done")
+	for may in ["granted", ""]:         # "": a browser that does not tell, but the mic has been on before
+		ear.may = may
+		ear.phase = "off"
+		v._press()
+		v._down = Time.get_ticks_msec() - 1000
+		v._let_go()
+		_ok("already allowed (%s): letting go before the mic is on keeps it off" % may, v.ear.state == "off" and ear.phase == "done")
 	for c in [["not-allowed", "denied"], ["audio-capture", "denied"], ["network", "offline"], ["no-speech", "silent"], ["boom", "failed"]]:
 		ear.phase = "off"
 		ear.text = ""
