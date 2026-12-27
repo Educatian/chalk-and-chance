@@ -50,7 +50,7 @@
       "intro": [
         {"speaker": "narrator", "text": "Reading block. A short article about honeybees, and six different ideas about what it's really about."},
         {"speaker": "jordan_skeptic", "mood": "neutral", "text": "It's about bees. Like, obviously. Can we be done?"},
-        {"speaker": "vee", "mood": "thinking", "text": "{jordan_skeptic}'s got a detail. He hasn't got the point yet. Start there.", "fallback": "They've got a detail. Not the point yet. Start there."},
+        {"speaker": "vee", "mood": "thinking", "text": "{jordan_skeptic}'s got the topic. He hasn't got the point yet. Start there.", "fallback": "They've got the topic. Not the point yet. Start there."},
         {"speaker": "vee", "mood": "neutral", "text": "Don't hand them the main idea. Ask how they got theirs, then build on it."}
       ],
       "outro_win": {"speaker": "vee", "mood": "proud", "text": "They got to the main idea on their own. You just kept asking."},
@@ -69,7 +69,7 @@
       "outro_retry": {"speaker": "vee", "mood": "thinking", "text": "You went straight to correcting. Next time, start with what each of them already knows."}
     },
     "custom_comparing_decimals": {
-      "chapter": 6, "month": "DECEMBER", "region": "Questioning Forest", "title": "Bigger Isn't Longer",
+      "chapter": 6, "month": "DECEMBER", "region": "Questioning Forest", "title": "Longer Isn't Bigger",
       "intro": [
         {"speaker": "narrator", "text": "Snow outside. Decimals inside. Nobody is thrilled."},
         {"speaker": "noah_g5_fractions", "mood": "confused", "text": "0.25 is bigger than 0.5, because 25 is bigger than 5. ...Isn't it?"},
@@ -92,7 +92,7 @@
       "outro_retry": {"speaker": "vee", "mood": "thinking", "text": "One group took over and another drifted. Visit all of them, and keep turns even."}
     },
     "science_force_motion": {
-      "chapter": 8, "month": "MARCH", "region": "Equity Caverns", "title": "Heavy Things Fall Faster",
+      "chapter": 8, "month": "MARCH", "region": "Equity Caverns", "title": "Heavy Carts Go Faster",
       "intro": [
         {"speaker": "narrator", "text": "Ramps. Carts. A box of weights. And a very confident misconception."},
         {"speaker": "hollis", "mood": "sincere", "text": "Mind if I watch? ...I used to love this unit."},
