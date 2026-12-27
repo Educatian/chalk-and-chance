@@ -115,7 +115,7 @@ func _on_done(result: int, code: int, _headers: PackedStringArray, body: PackedB
 ## Student voices get their own bus so music can duck under them.
 func _ensure_voice_bus() -> String:
 	if AudioServer.get_bus_index("Voice") == -1:
-		AudioServer.add_bus()
+		AudioServer.bus_count += 1   # not add_bus(), see Music.gd
 		var idx := AudioServer.bus_count - 1
 		AudioServer.set_bus_name(idx, "Voice")
 		AudioServer.set_bus_send(idx, "Master")
