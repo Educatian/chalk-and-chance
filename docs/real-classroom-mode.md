@@ -1,13 +1,16 @@
-# Real classroom mode: agreements before the bell, and the disruption that comes back
+# Real classroom mode: agreements, the disruption that comes back, and the silent class
 
-A separate piece of about two and a half minutes. Before the bell the player picks two of three class
+A separate piece of about four minutes. Before the bell the player picks two of three class
 agreements and does each by hand. Then Deshawn (준서) starts talking during a fractions lesson. Stopping it is
 easy. Whether it comes back soon and loud, or later and quieter, depends on whether the player's
-response touched the reason. The silent class and the rewind are not built.
+response touched the reason. At the end of the lesson the teacher asks a question and nobody answers.
+The rewind is not built.
 
 | Part | File |
 |---|---|
 | Rules: causes, returns, repeats, talk-back | `scripts/realclass/ReturnModel.gd` |
+| Rules for the silent class: hands, freezing, who is heard | `scripts/realclass/SilentModel.gd` |
+| The silent class by hand, and its two bars | `scenes/realclass/Question.gd`, `QuestionBoard.gd` |
 | Every timing and strength | `data/real_class/tuning.json` |
 | Every line, English and Korean, and where it came from | `data/real_class/lines.json` |
 | The mode's own diary | `scripts/realclass/RealClassLog.gd` |
@@ -27,6 +30,36 @@ measured them. Change them after teachers have tried the piece.
 | Turns to talk | Pass the talking piece to two students | Less talking back, and neighbours join in later |
 
 A later part can read which two were chosen from `ReturnModel.agreed`.
+
+## The question nobody answers
+
+"Which is bigger, one eighth or one fourth?" comes after the last picture. Tapping a student calls on
+them. Four things lie on the ledge:
+
+| On the ledge | What happens |
+|---|---|
+| Wait | One or two students raise a hand. After too long, the hands come down. Doing nothing counts as waiting |
+| Partner talk | Walk round and overhear three pairs. What you heard becomes cards; you choose whose idea goes first |
+| Tell ahead | Drag the note to a student. They write, hold up a page, and can answer when called |
+| Who knows? | Only Talia raises a hand. The lesson moves on at once and no other idea is heard |
+
+Someone called on with no warning freezes. The teacher promises to come back, and after a while they can
+answer. Three slips on the wall fill with the names of students who have been heard. Shading one part of
+each bar ends the question; after 120 seconds only the bars are left. The summary has a second page for it.
+
+Decided while building, because the design leaves it open:
+
+- The question follows the two-minute lesson. Deshawn is quiet from then on, whatever happened before.
+- Any student can be told ahead or called on, not only Priya. The five others got one line each.
+- After partner talk nobody freezes. Pairs you did not get to raise a hand themselves.
+- Talia is always ready: calling on her first ends the question the same way "Who knows?" does.
+- Three students heard also ends the question. The number is not shown as a goal or a result.
+- The hand signal brings the class back from partner talk a little sooner; the talking piece shortens the
+  time a student needs after being told ahead.
+- The order of the cards changes nothing later. Wrong ideas are not marked; the two bars show the answer.
+
+`?dev_screen=realclass&dev_question=door,signal` (debug web builds only) starts at the question.
+`REAL_PART` runs one part of the test scene, so the parts can run side by side.
 
 ## What the player can see
 

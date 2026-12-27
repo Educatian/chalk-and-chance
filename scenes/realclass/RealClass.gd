@@ -1,6 +1,6 @@
 extends Control
-## Real classroom, first part: a disruption that comes back. About two minutes of fractions while
-## Deshawn starts talking. No score, no fail, no live AI. It reads the language, text-size, motion
+## Real classroom: two agreements, then about two minutes of fractions while Deshawn starts talking,
+## and at the end a question nobody answers. No score, no fail, no live AI. It reads the language, text-size, motion
 ## and classroom-look settings and touches nothing else of the main game: no save, no events, no uploads.
 const ReturnModel = preload("res://scripts/realclass/ReturnModel.gd")
 const RealClassLog = preload("res://scripts/realclass/RealClassLog.gd")
@@ -9,6 +9,7 @@ const RoomView = preload("res://scenes/realclass/RoomView.gd")
 const ShadeStrip = preload("res://scenes/realclass/ShadeStrip.gd")
 const Review = preload("res://scenes/realclass/RealClassReview.gd")
 const Opening = preload("res://scenes/realclass/Opening.gd")
+const Question = preload("res://scenes/realclass/Question.gd")
 const Hands = preload("res://scripts/Hands.gd")
 const UiKit = preload("res://scripts/UiKit.gd")
 const UiText = preload("res://scripts/UiText.gd")
@@ -34,6 +35,7 @@ var _hint: Label
 var _start: Control
 var _opening: Control
 var _signal_b: Button
+var _question: Control
 var _fig := 0
 var _turned := 0.0                      # keeps facing the board this long after the last stroke
 var _said_at := {}
@@ -67,6 +69,10 @@ func setup(data: Dictionary) -> void:
 		cause = RealClassLog.next_cause(ReturnModel.CAUSES, log_path)
 	model = ReturnModel.new().setup(cause, _seed)
 	_build()
+	if str(data.get("question", "")) != "":             # dev and tests: straight to the end of the lesson
+		_agreed(Array(str(data["question"]).split(",")))
+		_room.lines_done = 6
+		model.t = float(model.T["lesson"]["length"]) - 0.5
 
 ## The scene stack has no size of its own, so take the window's: taps on the room land here.
 func _fill() -> void:
@@ -224,7 +230,8 @@ func _open() -> void:
 	_opening.finished.connect(_agreed)
 
 func _agreed(what: Array) -> void:
-	_opening.queue_free()
+	if _opening != null:
+		_opening.queue_free()
 	_opening = null
 	model.agree(what)
 	_room.class_starts(what)
@@ -290,8 +297,10 @@ func _on_figure() -> void:
 	_fig += 1
 
 func _process(dt: float) -> void:
-	if _opening != null:
+	if _opening != null or _question != null:
 		_place_bubbles()
+	if _question != null:
+		return
 	if model == null or not playing or over:
 		return
 	_steer(dt)
@@ -327,8 +336,27 @@ func _process(dt: float) -> void:
 	if _signal_b != null:
 		_signal_b.disabled = not free
 	_place_bubbles()
-	if (model.t >= length and free and not _room.walking()) or model.t >= float(model.T["lesson"]["hard_stop"]):
-		_end()
+	if model.t >= float(model.T["lesson"]["hard_stop"]) and not free:       # finish what is half done, then go on
+		if _sheet != null and _sheet.open:
+			_sheet.shade(_sheet.next_part())
+		elif busy == "seat":
+			_cancel()
+	elif model.t >= length and free and not _room.walking() and not _room.out_of_seat:
+		_go_on()
+
+## The question comes after the last picture, and Deshawn goes quiet with everyone else.
+func _go_on() -> void:
+	model.phase = "calm"
+	for who in _bubbles.keys():
+		_unsay(who)
+	_tell_hint("")
+	for b in _tray.values() + [_board] + ([_signal_b] if _signal_b != null else []):
+		(b as Control).hide()
+	_question = Question.new()
+	_page.add_child(_question)
+	_page.move_child(_page.get_node("Leave"), -1)
+	_question.build(self, _room, model.T["question"], model.agreed)
+	_question.finished.connect(_end)
 
 func _nameable() -> bool:
 	return model.can_name() and not _room.out_of_seat and (_job_done or (model.t - _worked < 2.5 and model.t - _named > 8.0))
@@ -344,7 +372,7 @@ func _steer(dt: float) -> void:
 		_room.steer(v, dt)
 
 func _input(e: InputEvent) -> void:
-	if not playing or over:
+	if not playing or over or _question != null:
 		return
 	if e is InputEventKey:
 		for a in ["ui_left", "ui_right", "ui_up", "ui_down"]:      # arrows walk; Tab reaches the buttons
@@ -639,10 +667,10 @@ func _place_bubbles() -> void:
 		p.queue_redraw()
 		var at: Vector2 = _room.teacher_head() if who == "teacher" else _room.head(who)
 		var x := at.x - p.size.x + 30.0 if who == "teacher" else at.x - 10.0
-		p.position = Vector2(clampf(x, 8.0, 952.0 - p.size.x), clampf(minf(at.y - 10.0, _room.names_top() if who == D else 999.0) - p.size.y, 50.0, 400.0 - p.size.y))
-	if _bubbles.size() == 2:                     # two people talking: one above the other, never on top
+		p.position = Vector2(clampf(x, 8.0, 952.0 - p.size.x), clampf(minf(at.y - 10.0, _room.names_top() if who == D or (_question != null and _room.in_front_row(who)) else 999.0) - p.size.y, 50.0, 400.0 - p.size.y))
+	if _bubbles.size() == 2 and _bubbles.has("teacher"):      # two people talking: one above the other, never on top
 		var a: PanelContainer = _bubbles["teacher"]
-		var b: PanelContainer = _bubbles[D] if _bubbles.has(D) else a
+		var b: PanelContainer = _bubbles[_bubbles.keys().filter(func(w): return w != "teacher")[0]]
 		if a != b and a.get_rect().intersects(b.get_rect()):
 			a.position.x = clampf(b.position.x - a.size.x - 8.0, 8.0, 952.0)
 			if a.get_rect().intersects(b.get_rect()):
@@ -657,11 +685,11 @@ func _end() -> void:
 		_unsay(who)
 	_tell_hint("")
 	RealClassLog.add({"cause": model.cause, "seed": _seed, "language": Lines.lang(), "length": snappedf(model.t, 0.1),
-		"returns": model.returns, "agreed": model.agreed, "events": model.log}, log_path)
+		"returns": model.returns, "agreed": model.agreed, "events": model.log, "question": {"heard": _question.quiz.ideas, "events": _question.quiz.log} if _question != null else {}}, log_path)
 	await _wait(0.9)
 	var r: Control = Review.new()
 	add_child(r)
-	r.build(model)
+	r.build(model, _question.quiz if _question != null else null)
 	r.again.connect(func(): SceneRouter.change_scene("res://scenes/realclass/RealClass.tscn", {"from": from}))
 	r.closed.connect(_leave)
 
@@ -680,4 +708,12 @@ func probe() -> Dictionary:
 	var a: Vector2 = k * (r.position + s.position + o)
 	var b: Vector2 = k * (r.end + s.position + o)
 	out["bar"] = [a.x, a.y, b.x, b.y, s.a, s.b]
+	if _question != null:
+		var z: RefCounted = _question.quiz
+		out["ask"] = {"t": snappedf(z.t, 0.1), "phase": z.phase, "busy": _question.busy, "hands": z.hands, "cards": z.cards, "ready": z.ready, "settled": z.settled,
+			"open": _question._board.open, "heard": z.ideas.map(func(i): return i["who"]), "picking": _question.picking}
+		out["who"] = {}
+		for pid in _room.seats:
+			var v: Vector2 = k * (_room.to_page(_room.seat_pos(pid) + Vector2(0, -100)) + o)
+			out["who"][pid] = [v.x, v.y]
 	return out

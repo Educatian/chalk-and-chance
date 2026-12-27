@@ -116,6 +116,42 @@ def opening():
     c.save('ui/rc_signal.png')
 
 
+def question():
+    """The four things on the ledge when nobody answers."""
+    w, g = R['wood'], R['gold']
+    skin = hx('#f0c39a')
+    c = C(30, 24, clear=True)                               # a sandglass
+    c.r(7, 1, 16, 4, INK); c.r(8, 2, 14, 2, w[4]); c.r(7, 19, 16, 4, INK); c.r(8, 20, 14, 2, w[4])
+    for i in range(7):
+        k = max(1, 6 - i)
+        c.r(15 - k - 1, 5 + i, 2 * k + 2, 1, INK); c.r(15 - k, 5 + i, 2 * k, 1, P[5])
+        c.r(15 - k - 1, 18 - i, 2 * k + 2, 1, INK); c.r(15 - k, 18 - i, 2 * k, 1, P[5])
+    for i in range(3, 7): k = max(1, 6 - i); c.r(15 - k, 5 + i, 2 * k, 1, g[3])
+    c.r(14, 12, 2, 4, g[3]); c.r(11, 16, 8, 1, g[3]); c.r(10, 17, 10, 2, g[3])
+    c.save('ui/rc_wait.png')
+    c = C(30, 24, clear=True)                               # two speech bubbles, one to the other
+    c.r(1, 2, 16, 11, INK); c.r(2, 3, 14, 9, P[5]); c.r(4, 13, 4, 3, INK); c.r(5, 12, 2, 3, P[5])
+    c.r(4, 5, 9, 2, R['navy'][2]); c.r(4, 8, 6, 2, R['navy'][2])
+    c.r(12, 10, 17, 10, INK); c.r(13, 11, 15, 8, R['teal'][4]); c.r(22, 20, 4, 3, INK); c.r(23, 19, 2, 3, R['teal'][4])
+    c.r(15, 13, 10, 2, P[5]); c.r(15, 16, 7, 1, P[5])
+    c.save('ui/rc_talk.png')
+    c = C(30, 24, clear=True)                               # a folded note, passed quietly
+    c.r(5, 3, 20, 15, INK); c.r(6, 4, 18, 13, P[5]); c.r(6, 4, 18, 1, P[3])
+    for i in range(9): c.r(6 + i, 5 + i // 2, 1, 1, P[1]); c.r(23 - i, 5 + i // 2, 1, 1, P[1])
+    c.r(9, 11, 12, 2, R['navy'][2]); c.r(9, 14, 7, 1, R['navy'][2])
+    c.r(2, 15, 10, 7, INK); c.r(3, 16, 8, 5, skin); c.r(1, 18, 4, 5, INK); c.r(1, 19, 3, 4, hx('#c98a48'))
+    c.save('ui/rc_ahead.png')
+    c = C(30, 24, clear=True)                               # one hand up, and a question to the room
+    for x, y, h in ((3, 7, 9), (6, 5, 11), (9, 6, 10), (12, 8, 8)):
+        c.r(x - 1, y - 1, 4, h + 2, INK)
+    c.r(2, 13, 13, 7, INK)
+    for x, y, h in ((3, 7, 9), (6, 5, 11), (9, 6, 10), (12, 8, 8)): c.r(x, y, 2, h, skin)
+    c.r(3, 14, 11, 5, skin); c.r(4, 19, 10, 5, INK); c.r(5, 20, 8, 4, R['coral'][3])
+    q = R['coral'][2]
+    c.r(18, 3, 9, 3, q); c.r(25, 5, 3, 5, q); c.r(21, 9, 5, 3, q); c.r(21, 11, 3, 3, q); c.r(21, 16, 3, 3, q)
+    c.save('ui/rc_anyone.png')
+
+
 def looking_down():
     """Eyes on the page, for this room only: a lowered lid with the pupil still showing under it.
     The shared sheets close the eyes in frames 5 and 7, which at this size looks like sleep."""
@@ -145,4 +181,4 @@ def looking_down():
 if __name__ == '__main__':
     for s in ('us', 'kr'):
         room(s); plain_desk(s)
-    tools(); opening(); looking_down()
+    tools(); opening(); question(); looking_down()

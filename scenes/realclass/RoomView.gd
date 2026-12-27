@@ -61,6 +61,10 @@ var _doorway: Node2D
 var _piece: Sprite2D
 var _holder := ""
 var _down_tex := {}
+var quiz: RefCounted                      # the question nobody answers (SilentModel), once it is asked
+var voice := ""                         # speaking to the whole class
+var frozen := ""                        # asked with no warning
+var pick := ""                          # pointed at with the arrow keys
 
 func build(style: String, rules: RefCounted) -> void:
 	_style = style
@@ -267,6 +271,9 @@ func head(pid: String) -> Vector2:
 func names_top() -> float:
 	return to_page(Vector2(0, 188)).y
 
+func in_front_row(pid: String) -> bool:
+	return seats.has(pid) and seat_pos(pid).y > 300.0
+
 func teacher_head() -> Vector2:
 	return to_page(teacher.position + Vector2(0, -150 if _arm <= 0.0 else -200))
 
@@ -280,6 +287,9 @@ func _camera(dt: float) -> void:
 	_cam = _cam.lerp(to, 1.0 if not Juice.motion_ok() else minf(1.0, dt * 6.0))
 	position = Vector2(_cam.x, _cam.y)
 	scale = Vector2(_cam.z, _cam.z)
+
+func close_up() -> bool:
+	return _cam.z > 1.03
 
 func who_at(page: Vector2) -> String:
 	var p := to_room(page)
@@ -432,12 +442,105 @@ func _pose_before(pid: String, s: Dictionary, beat: float, dt: float) -> int:
 				var i := SEATS.keys().find(pid)
 				var side := 3 if i % 2 == 0 else 2
 				return [side, side, 8, side][int(beat * 2.2) % 4]
+		"ask":
+			return _pose_ask(pid, s, beat)
 		"listen":
 			if _holder == pid:
 				return 8 if fposmod(_t, 0.5) < 0.3 else 0
 			if _holder != "":
 				return _side(pid, seat_pos(_holder))
 	return 6 if fposmod(beat, 3.1) < 0.14 else 0
+
+# --- the question nobody answers ------------------------------------------------------------------------
+
+## Who turns to whom: next to each other along the row, and the two left over together.
+func partners() -> Dictionary:
+	var out := {}
+	var left := []
+	for y in [376.0, 236.0]:
+		var row: Array = seats.keys().filter(func(p): return absf(seat_pos(p).y - y) < 70.0)
+		row.sort_custom(func(a, b): return seat_pos(a).x < seat_pos(b).x)
+		if row.size() % 2 == 1:
+			left.append(row.pop_back())
+		for i in range(0, row.size(), 2):
+			out[row[i]] = row[i + 1]
+			out[row[i + 1]] = row[i]
+	if left.size() == 2:
+		out[left[0]] = left[1]
+		out[left[1]] = left[0]
+	return out
+
+func listening_to(pid: String) -> bool:
+	return not walking() and [pid, partners().get(pid, pid)].any(func(p): return beside(p).distance_to(teacher.position) < 34.0)
+
+func next_to(pid: String, way: String) -> String:
+	if pid == "":
+		return "priya_quiet"
+	var from := seat_pos(pid)
+	var best := pid
+	var least := 9999.0
+	for p in seats:
+		var d := seat_pos(p) - from
+		var along: float = {"ui_left": -d.x, "ui_right": d.x, "ui_up": -d.y, "ui_down": d.y}[way]
+		var off: float = absf(d.y) * 4.0 if way in ["ui_left", "ui_right"] else absf(d.x) * 0.5
+		if along > 10.0 and along + off < least:
+			least = along + off
+			best = p
+	return best
+
+func _pose_ask(pid: String, s: Dictionary, beat: float) -> int:
+	if voice == pid:
+		return 8 if fposmod(_t, 0.5) < 0.3 else 0
+	if frozen == pid:
+		return 6 if fposmod(_t, 0.7) < 0.16 else 0
+	if frozen != "" or voice != "":
+		return _side(pid, seat_pos(frozen if frozen != "" else voice))
+	if quiz.phase == "talk":
+		var side := _side(pid, seat_pos(partners().get(pid, pid)))
+		return [side, side, 8, side][int(beat * 2.2) % 4]
+	if pid in quiz.hands:
+		return 4
+	if quiz.ready.has(pid):                   # thinking it over on paper, then looking up
+		s["busy"] = float(quiz.ready[pid]) > 0.0
+		return [5, 7, 5, 5][int(beat * 2.0) % 4] if s["busy"] else 0
+	if quiz.settled or quiz.said(pid):
+		return 6 if fposmod(beat, 3.1) < 0.14 else 0
+	# Nobody wants to be the one who gets asked: eyes on the desk, a quick look up, a look aside.
+	var turn := fposmod(beat, 5.4)
+	if turn < 0.7:
+		return 0
+	if turn < 1.5:
+		return _side(pid, seat_pos(partners().get(pid, pid)))
+	return 5
+
+func _draw_ask(pid: String, n: Node2D) -> void:
+	var ink := Color("221a2c")
+	var move := Juice.motion_ok()
+	if pick == pid:
+		n.draw_rect(Rect2(-3, 13, 42, 11), Color("f0bd4a"), false, 2.0)
+	if quiz.phase == "talk" and pid in quiz.talkers():
+		var side := 1.0 if _side(pid, seat_pos(partners().get(pid, pid))) == 3 else -1.0
+		var c := Vector2(18 + side * 28.0, -26)
+		var got: bool = pid in quiz.cards
+		n.draw_rect(Rect2(c - Vector2(12, 7), Vector2(24, 14)), ink)
+		n.draw_rect(Rect2(c - Vector2(11, 6), Vector2(22, 12)), Color("bfe3d6") if got else Color("fffdf4"))
+		n.draw_colored_polygon(PackedVector2Array([c + Vector2(-side * 11, 0), c + Vector2(-side * 11, 5), c + Vector2(-side * 16, 6)]), ink)
+		if got:                                    # heard
+			n.draw_polyline(PackedVector2Array([c + Vector2(-5, 0), c + Vector2(-1, 3.5), c + Vector2(6, -4)]), Color("2b8288"), 2.4)
+		else:
+			for i in 3:
+				var up := maxf(0.0, sin(_t * 6.0 - i)) * 2.0 if move else 0.0
+				n.draw_rect(Rect2(c + Vector2(-7.5 + i * 6, -1.5 - up), Vector2(3, 3)), ink)
+	if quiz.ready.has(pid) and float(quiz.ready[pid]) <= 0.0 and frozen == "" and voice == "" and quiz.can_act():
+		n.draw_rect(Rect2(33, -14, 14, 17), ink)          # a page held up: something is written on it now
+		n.draw_rect(Rect2(34, -13, 12, 15), Color("fffdf4"))
+		for i in 3:
+			n.draw_rect(Rect2(36, -10 + i * 4, 8 - i * 2, 1.6), Color("31437a"))
+	if frozen == pid:
+		for i in 2:
+			var y := -36.0 + i * 7.0 + (fposmod(_t * 4.0, 3.0) if move else 0.0)
+			n.draw_rect(Rect2(33 + i * 4, y - 1, 5, 7), ink)
+			n.draw_rect(Rect2(34 + i * 4, y, 3, 5), Color("9fd3ea"))
 
 ## The class puts its hands up one after another; `n` of them join in.
 func gather(n: int, step: float) -> void:
@@ -575,6 +678,9 @@ func _draw_top(pid: String, n: Node2D) -> void:
 		n.draw_rect(Rect2(15, -46, 6, 11), ink)
 		n.draw_rect(Rect2(17, -45, 2, 5), Color("fdf8ea"))
 		n.draw_rect(Rect2(17, -39, 2, 2), Color("fdf8ea"))
+	if stage == "ask":
+		_draw_ask(pid, n)
+		return
 	if pid != D or out_of_seat:
 		return
 	if drumming():                             # tap, tap, tap on the desk edge
@@ -626,6 +732,9 @@ func _draw_board(n: Node2D) -> void:
 		n.draw_circle(Vector2(26, -66), 8.0, Color("f0d29a"))
 		n.draw_rect(Rect2(21, -70, 10, 6), ink)
 	if strip == null:
+		return
+	if strip.has_method("draw_small"):
+		strip.draw_small(n, line)
 		return
 	var w: float = 60.0 / strip.b
 	for i in strip.b:

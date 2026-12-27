@@ -108,7 +108,8 @@ func _dev_room_hook() -> bool:
 	if screen == "realclass":      # dev_case=a|b|c picks a cause without naming it
 		var c := ["a", "b", "c"].find(str(JavaScriptBridge.eval(q + ".get('dev_case') || ''", true)))
 		SceneRouter.change_scene("res://scenes/realclass/RealClass.tscn", {"cause": ["friend", "attention", "hard"][c] if c >= 0 else "",
-			"seed": int(str(JavaScriptBridge.eval(q + ".get('dev_seed') || '7'", true)))})
+			"seed": int(str(JavaScriptBridge.eval(q + ".get('dev_seed') || '7'", true))),
+			"question": str(JavaScriptBridge.eval(q + ".get('dev_question') || ''", true))})      # e.g. door,signal: skips to the question
 		return true
 	if screen == "import":
 		SceneRouter.change_scene("res://scenes/ui/ImportLesson.tscn")

@@ -4,13 +4,17 @@ extends Node
 ## Run: godot --headless --path . res://scenes/dev/RealClassTest.tscn
 const ReturnModel = preload("res://scripts/realclass/ReturnModel.gd")
 const RealClassLog = preload("res://scripts/realclass/RealClassLog.gd")
+const SilentModel = preload("res://scripts/realclass/SilentModel.gd")
+const Lines = preload("res://scripts/realclass/Lines.gd")
 const Review = preload("res://scenes/realclass/RealClassReview.gd")
 const DIARY := "user://real_class_test.json"
 const DT := 0.05
 var fails := 0
 var _played := false
+var _ran := 0
 
 func _ok(label: String, cond: bool) -> void:
+	_ran += 1
 	print("REAL | [%s] %s" % ["OK " if cond else "XX", label])
 	if not cond:
 		fails += 1
@@ -45,22 +49,37 @@ func _return_after(cause: String, what: String, seed_: int) -> float:
 		m.respond("name")
 	return _until(m, "loud")
 
+## REAL_PART=rules, door+signal (any pair), wait (any way) or lesson runs that part alone, so the
+## parts can run side by side, each with its own APPDATA. Without it, everything runs.
 func _ready() -> void:
+	var part := OS.get_environment("REAL_PART")
+	if part in ["", "rules"]:
+		_check_rules()
+	for pair in [["door", "signal"], ["signal", "token"], ["door", "token"]]:
+		if part in ["", "+".join(pair)]:
+			await _check_opening(pair)
+	for way in ["wait", "talk", "ahead", "anyone", "nothing"]:
+		if part in ["", way]:
+			await _check_question(way)
+	if part in ["", "lesson"]:
+		await _check_scene()
+		_ok("the scene check ran to its end", _played)       # an error in the scene must not look like a pass
+	if _ran == 0:
+		_ok("there is a part called %s" % part, false)
+	print("REAL %s (%d failed)" % ["PASS" if fails == 0 else "FAIL", fails])
+	get_tree().quit(0 if fails == 0 else 1)
+
+func _check_rules() -> void:
 	_check_causes()
 	_check_repeat()
 	_check_near()
 	_check_talk_back()
 	_check_attention()
 	_check_agreements()
+	_check_silence()
 	_check_wording()
 	_check_diary()
 	_check_board()
-	for pair in [["door", "signal"], ["signal", "token"], ["door", "token"]]:
-		await _check_opening(pair)
-	await _check_scene()
-	_ok("the scene check ran to its end", _played)       # an error in the scene must not look like a pass
-	print("REAL %s (%d failed)" % ["PASS" if fails == 0 else "FAIL", fails])
-	get_tree().quit(0 if fails == 0 else 1)
 
 func _check_causes() -> void:
 	for cause in ReturnModel.CAUSES:
@@ -216,6 +235,185 @@ func _check_agreements() -> void:
 	_ok("and it recovers when it is left alone (%.2f > %.2f)" % [quick.pull(), tired], quick.pull() > tired and is_equal_approx(quick.pull(), 1.0))
 	_ok("the signal does not touch the cause", quick.fit == 0.0)
 
+const PRIYA := "priya_quiet"
+const TALIA := "talia_dominator"
+
+func _quiz(agreed := []) -> RefCounted:
+	return SilentModel.new().setup(ReturnModel.new().setup("hard", 1).T["question"], agreed)
+
+func _run(q: RefCounted, secs: float) -> RefCounted:
+	for i in int(round(secs / DT)):
+		q.tick(DT)
+	return q
+
+func _check_silence() -> void:
+	var q := _quiz()
+	_run(q, 10.0)
+	_ok("question: at first nobody raises a hand", q.hands.is_empty())
+	q.wait()
+	_run(q, 3.0)
+	_ok("waiting: not at once", q.hands.is_empty())
+	_run(q, 7.0)
+	_ok("waiting: then one or two hands, and not Talia's %s" % [q.hands], q.hands.size() == 2 and not TALIA in q.hands)
+	var early: String = q.hands[0]
+	_run(q, 8.0)
+	_ok("waiting too long: the hands come down", q.hands.is_empty() and q.phase == "quiet" and q.log.back()["what"] == "down")
+	q.wait()
+	_run(q, 6.0)
+	_ok("a raised hand has something to say", early in q.hands and q.call_on(early) == "idea" and q.ideas[0]["how"] == "hand")
+	var cold := _quiz()
+	_ok("called with no warning: freezes, and no idea is lost", cold.call_on(PRIYA) == "frozen" and cold.ideas.is_empty() and cold.can_act())
+	_run(cold, 7.0)
+	cold.call_on(PRIYA)
+	_run(cold, 6.0)                              # asking again too soon must not start the wait over
+	_ok("come back later, as promised: answers", cold.call_on(PRIYA) == "idea")
+	var times := {}
+	for with in [[], ["token"]]:
+		var a := _quiz(with)
+		a.tell_ahead(PRIYA)
+		_run(a, 1.0)
+		_ok("told ahead, but asked too soon: still thinking", a.call_on(PRIYA) == "frozen" and a.log.back()["what"] == "early")
+		a = _quiz(with)
+		a.tell_ahead(PRIYA)
+		times[with.size()] = 0.0
+		while a.ready[PRIYA] > 0.0:
+			a.tick(DT)
+			times[with.size()] += DT
+		_ok("told ahead: answers", a.call_on(PRIYA) == "idea" and a.ideas[0]["how"] == "ahead" and not a.settled)
+	_ok("the talking piece makes telling ahead quicker (%.1f < %.1f s)" % [times[1], times[0]], times[1] < times[0])
+	var f := _quiz()
+	f.wait()
+	_run(f, 9.0)
+	f.anyone()
+	_ok("who knows?: only Talia", f.hands == [TALIA])
+	_ok("and once she has answered, no other idea is heard", f.call_on(TALIA) == "idea" and f.settled and f.call_on(PRIYA) == "" and f.ideas.size() == 1)
+	var p := _quiz()
+	p.talk()
+	_ok("partners: nobody is called on meanwhile", p.call_on(PRIYA) == "")
+	_ok("partners: three can be overheard, once each", p.overhear(PRIYA) and p.overhear("noah_g5_fractions") and not p.overhear(PRIYA) and not p.overhear("diego_ell"))
+	_run(p, 40.0)
+	_ok("partners: the time runs out", p.talk_left == 0.0)
+	p.end_talk()
+	_ok("the one you missed raises a hand", p.hands == ["meilin_anxious"])
+	p.call_on("noah_g5_fractions")
+	_ok("you choose who goes first", p.ideas[0]["who"] == "noah_g5_fractions" and p.cards == [PRIYA] and not p.settled)
+	p.call_on(PRIYA)
+	p.call_on("diego_ell")
+	_ok("three students heard: on to the board", p.settled and p.ideas.size() == 3)
+	var idle := _run(_quiz(), 25.0)
+	_ok("doing nothing is waiting, too", idle.hands.size() > 0)
+	_run(idle, 200.0)
+	_ok("and the lesson never gets stuck", idle.settled and idle.show_now and idle.t > 100.0)
+	for lang in ["en", "ko"]:
+		GameState.settings["language"] = lang
+		for z in [q, cold, f, p, idle]:
+			for line in Review.asked(z):
+				_ok("summary line is whole: %s" % line, not "{" in line and not line.begins_with("k_"))
+	_ok("Korean name endings: %s %s" % [Lines.calling(PRIYA), Lines.calling("deshawn_offtask")], Lines.calling(PRIYA) == "하은아" and Lines.calling("deshawn_offtask") == "준서야" and Lines.names([PRIYA]) == "하은이" and Lines.names(["meilin_anxious"]) == "수아")
+	GameState.settings["language"] = "en"
+
+func _press(key: int) -> void:
+	for down in [true, false]:
+		var e := InputEventKey.new()
+		e.keycode = key
+		e.physical_keycode = key
+		e.pressed = down
+		Input.parse_input_event(e)
+		await get_tree().process_frame
+
+func _tap_student(s: Control, pid: String) -> void:
+	s._question._gui_input(_click(s._room.to_page(s._room.seat_pos(pid) + Vector2(0, -100))))
+
+func _free(s: Control, secs := 20) -> void:
+	var limit := Time.get_ticks_msec() + secs * 1000
+	while is_instance_valid(s._question) and s._question.busy and Time.get_ticks_msec() < limit:
+		await get_tree().process_frame
+	for i in 2:
+		await get_tree().process_frame                # the ledge catches up
+
+## Each of the four ways through the question in the real scene, with taps, drags and keys.
+func _check_question(way: String) -> void:
+	var s = load("res://scenes/realclass/RealClass.tscn").instantiate()
+	add_child(s)
+	s.setup({"cause": "friend", "seed": 5, "log_path": DIARY})
+	s._begin()
+	s.model.phase = "loud"                     # Deshawn mid-sentence when the lesson is over
+	s.model.t = 119.9
+	Engine.time_scale = 10.0
+	var limit := Time.get_ticks_msec() + 5000
+	while s._question == null and Time.get_ticks_msec() < limit:
+		await get_tree().process_frame
+	_ok("%s: the question comes after the lesson, and it is quiet" % way, s._question != null and not s.model.audible())
+	var q: Control = s._question
+	await _free(s)
+	_ok("%s: the lesson's tray is put away" % way, not s._tray["say"].visible and not s._board.visible and q._tray["wait"].visible)
+	_ok("%s: the bars cannot be shaded before anyone has spoken" % way, not q._board.open)
+	match way:
+		"wait":
+			await _press(KEY_1)
+			_ok("wait: key 1 turns the glass", q.quiz.phase == "waiting")
+			while q.quiz.hands.is_empty() and Time.get_ticks_msec() < limit + 5000:
+				await get_tree().process_frame
+			await get_tree().process_frame
+			_ok("wait: a hand is up in the room", s._room.seats[q.quiz.hands[0]]["frame"] == 4)
+			_tap_student(s, q.quiz.hands[0])
+		"talk":
+			q._use("talk")
+			for pid in SilentModel.TALKERS:
+				_tap_student(s, pid)
+				limit = Time.get_ticks_msec() + 4000
+				while not pid in q.quiz.cards and Time.get_ticks_msec() < limit:
+					await get_tree().process_frame
+			_ok("talk: walking round, all three are overheard", q.quiz.cards.size() == 3)
+			q._board.touched.emit()
+			await _free(s)
+			_ok("talk: three cards on the ledge", q._cards.size() == 3 and not q._tray["wait"].visible)
+			q._drop("meilin_anxious", Vector2(200, 470))
+		"ahead":
+			q._drop("ahead", s._room.to_page(s._room.seat_pos(PRIYA) + Vector2(0, -100)))
+			await _free(s)
+			_ok("ahead: the note reaches Priya, who starts to write", q.quiz.ready.has(PRIYA))
+			while float(q.quiz.ready[PRIYA]) > 0.0:
+				await get_tree().process_frame
+			await _press(KEY_RIGHT)
+			_ok("ahead: arrow keys point at a student", s._room.pick == PRIYA)
+			await _press(KEY_ENTER)
+		"anyone":
+			q._use("anyone")
+			_tap_student(s, TALIA)
+	limit = Time.get_ticks_msec() + 30000
+	if way != "nothing":
+		while q.quiz.ideas.is_empty() and Time.get_ticks_msec() < limit:
+			await get_tree().process_frame
+		await _free(s)
+		_ok("%s: somebody's idea is heard (%s)" % [way, q.quiz.ideas], q.quiz.ideas.size() == 1 and q.quiz.ideas[0]["who"] == {"wait": "noah_g5_fractions", "talk": "meilin_anxious", "ahead": PRIYA, "anyone": TALIA}[way])
+		await get_tree().process_frame
+		_ok("%s: now the bars can be shaded" % way, q._board.open)
+		for i in 2:
+			var r: Rect2 = q._board._row(i)
+			var x := r.position.x + r.size.x * 0.55           # any part of the bar
+			q._board._gui_input(_click(Vector2(x, r.get_center().y)))
+			var up := _click(Vector2(x, r.get_center().y))
+			up.pressed = false
+			q._board._gui_input(up)
+	else:
+		Engine.time_scale = 40.0
+	while not s.over and Time.get_ticks_msec() < limit:
+		await get_tree().process_frame
+	Engine.time_scale = 10.0
+	_ok("%s: and the lesson ends" % way, s.over and q._board.is_done())
+	await get_tree().create_timer(4.5).timeout
+	Engine.time_scale = 1.0
+	var page: Control = s.get_child(s.get_child_count() - 1)
+	var next: Button = page.find_child("Start", true, false)
+	_ok("%s: the summary has a second page" % way, next != null)
+	next.pressed.emit()
+	await get_tree().process_frame
+	var done: Button = page.find_child("Done", true, false)
+	_ok("%s: which cannot be tapped away as it appears" % way, done != null and done.disabled)
+	s.queue_free()
+	await get_tree().process_frame
+
 ## Chooses two agreements and does them by hand, as the player would.
 func _check_opening(pair: Array) -> void:
 	var s = load("res://scenes/realclass/RealClass.tscn").instantiate()
@@ -345,6 +543,8 @@ func _check_scene() -> void:
 	var used := {}
 	var limit := Time.get_ticks_msec() + 60000
 	while not s.over and Time.get_ticks_msec() < limit:
+		if s._question != null and not s._question.busy:
+			s._question._call("noah_g5_fractions")
 		if s._sheet != null and s._sheet.open and s._sheet.done.is_empty():
 			s._sheet.shade(0)
 			s._sheet.part_done.emit(0)
@@ -375,6 +575,7 @@ func _check_scene() -> void:
 	await get_tree().create_timer(1.3).timeout
 	_ok("and its buttons work a moment later", again != null and not again.disabled)
 	var runs := RealClassLog.read(DIARY)
+	_ok("the question is in the diary", runs.size() == 1 and runs[0]["question"]["heard"].size() > 0)
 	_ok("one run in its own diary", runs.size() == 1 and runs[0]["cause"] == "hard" and not runs[0]["events"].is_empty())
 	_ok("no grade, score or badge in it", not JSON.stringify(runs).to_lower().contains("score") and not JSON.stringify(runs).to_lower().contains("badge"))
 	GameState.save_game()

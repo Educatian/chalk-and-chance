@@ -80,8 +80,8 @@
   "intro_1": {
    "from": "added",
    "where": "Start card",
-   "en": "A fifth-grade fractions lesson, about two and a half minutes. Shade each picture on the board. While you draw, your back is to the class.",
-   "ko": "5학년 분수 수업, 2분 반쯤 걸려요. 칠판의 그림을 색칠하면서 수업해요. 그리는 동안에는 아이들을 등지게 돼요."
+   "en": "A fifth-grade fractions lesson, about four minutes. Shade each picture on the board. While you draw, your back is to the class.",
+   "ko": "5학년 분수 수업, 4분쯤 걸려요. 칠판의 그림을 색칠하면서 수업해요. 그리는 동안에는 아이들을 등지게 돼요."
   },
   "intro_2": {
    "from": "added",
@@ -598,6 +598,300 @@
    "where": "Summary",
    "en": "You raised your hand again soon after. Fewer students joined in.",
    "ko": "손 신호를 금방 또 썼어요. 따라 하는 아이가 줄었어요."
+  },
+  "ask": {
+   "from": "design",
+   "where": "Teacher",
+   "en": "Which is bigger, one eighth or one fourth?",
+   "ko": "8분의 1이랑 4분의 1 중에 뭐가 더 클까?"
+  },
+  "talk": {
+   "from": "design",
+   "where": "Teacher",
+   "en": "Thirty seconds with your partner. Say why you think so.",
+   "ko": "짝이랑 30초만 얘기해 보자. 왜 그렇게 생각했는지도."
+  },
+  "ahead": {
+   "from": "design",
+   "where": "Teacher",
+   "en": "{name}, can I ask for your idea in a minute?",
+   "ko": "{name}, 이따가 네 생각 물어봐도 될까?"
+  },
+  "anyone": {
+   "from": "design",
+   "where": "Teacher",
+   "en": "Who knows?",
+   "ko": "아는 사람?"
+  },
+  "heard_noah": {
+   "from": "design",
+   "where": "Partner talk, overheard, Noah",
+   "en": "Eight's bigger, so one eighth is bigger.",
+   "ko": "8이 더 크니까 8분의 1이 더 크지."
+  },
+  "heard_priya": {
+   "from": "design",
+   "where": "Partner talk, overheard, Priya",
+   "en": "If eight people share it, each piece is smaller.",
+   "ko": "여덟 명이 나누면 한 조각이 더 작잖아."
+  },
+  "heard_meilin": {
+   "from": "design",
+   "where": "Partner talk, overheard, Mei-Lin",
+   "en": "They both have a one. Aren't they the same?",
+   "ko": "둘 다 1이니까 같은 거 아니야?"
+  },
+  "call": {
+   "from": "added",
+   "where": "Teacher",
+   "en": "{name}?",
+   "ko": "{name}?"
+  },
+  "come_back": {
+   "from": "added",
+   "where": "Teacher",
+   "en": "Take your time. I'll come back to you.",
+   "ko": "괜찮아, 천천히 생각해 봐. 이따 다시 물어볼게."
+  },
+  "eyes": {
+   "from": "added",
+   "where": "Teacher",
+   "en": "Okay, back up here.",
+   "ko": "자, 다시 여기 보자."
+  },
+  "close": {
+   "from": "added",
+   "where": "Teacher",
+   "en": "Same bar, fewer pieces. So one fourth is bigger.",
+   "ko": "똑같은 막대를 네 칸으로만 나누니까 한 칸이 더 크지? 그래서 4분의 1이 더 커."
+  },
+  "frozen": {
+   "from": "added",
+   "where": "Student called on with no warning",
+   "en": ". . . . .",
+   "ko": ". . . . ."
+  },
+  "idea_noah": {
+   "from": "added",
+   "where": "Said to the class, Noah",
+   "en": "Eight is bigger than four, so one eighth is bigger.",
+   "ko": "8이 4보다 크니까 8분의 1이 더 커요."
+  },
+  "idea_priya": {
+   "from": "added",
+   "where": "Said to the class, Priya",
+   "en": "If eight people share it, each piece is smaller. So one fourth.",
+   "ko": "여덟 명이 나누면 한 조각이 더 작아요. 그러니까 4분의 1이요."
+  },
+  "idea_meilin": {
+   "from": "added",
+   "where": "Said to the class, Mei-Lin",
+   "en": "They both have a one on top. Aren't they the same?",
+   "ko": "둘 다 위에 1이 있는데, 같은 거 아니에요?"
+  },
+  "idea_talia": {
+   "from": "added",
+   "where": "Said to the class, Talia",
+   "en": "One fourth! More pieces means smaller pieces.",
+   "ko": "4분의 1이요! 많이 나눌수록 한 조각은 작아져요."
+  },
+  "idea_diego": {
+   "from": "added",
+   "where": "Said to the class, Diego",
+   "en": "One fourth. I drew them both, and it's longer.",
+   "ko": "4분의 1이요. 둘 다 그려 봤는데 그게 더 길어요."
+  },
+  "idea_marcus": {
+   "from": "added",
+   "where": "Said to the class, Marcus",
+   "en": "One fourth. Cut a pizza in four and you get a bigger slice.",
+   "ko": "4분의 1이요. 피자도 네 조각으로 자르면 한 조각이 더 커요."
+  },
+  "idea_jordan": {
+   "from": "added",
+   "where": "Said to the class, Jordan",
+   "en": "One eighth? It has the bigger number.",
+   "ko": "8분의 1 아니에요? 숫자가 더 크잖아요."
+  },
+  "idea_deshawn": {
+   "from": "added",
+   "where": "Said to the class, Deshawn",
+   "en": "One fourth. That part was wider when we shaded it.",
+   "ko": "4분의 1이요. 아까 색칠할 때 그 칸이 더 넓었어요."
+  },
+  "t_wait": {
+   "from": "added",
+   "where": "Question, tray",
+   "en": "Wait",
+   "ko": "기다리기"
+  },
+  "t_talk": {
+   "from": "added",
+   "where": "Question, tray",
+   "en": "Partner talk",
+   "ko": "짝이랑 얘기하기"
+  },
+  "t_ahead": {
+   "from": "added",
+   "where": "Question, tray",
+   "en": "Tell ahead",
+   "ko": "미리 귀띔하기"
+  },
+  "t_anyone": {
+   "from": "added",
+   "where": "Question, tray",
+   "en": "Who knows?",
+   "ko": "아는 사람?"
+  },
+  "q_quiet": {
+   "from": "added",
+   "where": "Question, hint",
+   "en": "Nobody answers. Tap a student to call on them.",
+   "ko": "아무도 대답하지 않아요. 학생을 누르면 이름을 불러요."
+  },
+  "q_tap": {
+   "from": "added",
+   "where": "Question, hint",
+   "en": "Tap a student to call on them.",
+   "ko": "학생을 누르면 이름을 불러요."
+  },
+  "q_pick": {
+   "from": "added",
+   "where": "Question, hint",
+   "en": "Who should have time to think? Tap a student.",
+   "ko": "누구에게 미리 말해 둘까요? 학생을 눌러요."
+  },
+  "q_listen": {
+   "from": "added",
+   "where": "Question, hint",
+   "en": "Walk over to listen in. Tap the board to call everyone back.",
+   "ko": "다가가면 말소리가 들려요. 칠판을 누르면 다시 모여요."
+  },
+  "q_first": {
+   "from": "added",
+   "where": "Question, hint",
+   "en": "Whose idea first? Tap a card, or drag it to the board.",
+   "ko": "누구 생각부터 들을까요? 카드를 누르거나 칠판으로 끌어요."
+  },
+  "q_more": {
+   "from": "added",
+   "where": "Question, hint",
+   "en": "Call on someone else, or shade one part of each bar.",
+   "ko": "다른 학생을 더 부르거나, 막대마다 한 칸씩 색칠해요."
+  },
+  "q_shade": {
+   "from": "added",
+   "where": "Question, hint",
+   "en": "Shade one part of each bar to compare.",
+   "ko": "막대마다 한 칸씩 색칠해서 비교해요."
+  },
+  "k_head": {
+   "from": "added",
+   "where": "Summary, the question",
+   "en": "When nobody answered",
+   "ko": "아무도 대답하지 않았을 때"
+  },
+  "k_heard": {
+   "from": "added",
+   "where": "Summary, the question",
+   "en": "What the class heard",
+   "ko": "반 전체가 들은 생각"
+  },
+  "k_none": {
+   "from": "added",
+   "where": "Summary, the question",
+   "en": "Nobody's idea came out this time.",
+   "ko": "이번에는 아이들의 생각을 듣지 못했어요."
+  },
+  "k_wait": {
+   "from": "added",
+   "where": "Summary, the question",
+   "en": "You waited. {name} raised a hand.",
+   "ko": "기다렸더니 {name}가 손을 들었어요."
+  },
+  "k_wait_two": {
+   "from": "added",
+   "where": "Summary, the question",
+   "en": "You waited. {name} raised their hands.",
+   "ko": "기다렸더니 {name}가 손을 들었어요."
+  },
+  "k_down": {
+   "from": "added",
+   "where": "Summary, the question",
+   "en": "The wait went on too long, and the hands came down.",
+   "ko": "너무 오래 기다려서 손을 도로 내렸어요."
+  },
+  "k_talk": {
+   "from": "added",
+   "where": "Summary, the question",
+   "en": "You had partners talk first.",
+   "ko": "짝이랑 먼저 이야기하게 했어요."
+  },
+  "k_talk_heard": {
+   "from": "added",
+   "where": "Summary, the question",
+   "en": "You had partners talk first, and listened in on {name}.",
+   "ko": "짝이랑 먼저 이야기하게 하고, {name}의 말을 들었어요."
+  },
+  "k_first": {
+   "from": "added",
+   "where": "Summary, the question",
+   "en": "You had {name} share first.",
+   "ko": "{name}의 생각부터 듣기로 했어요."
+  },
+  "k_ahead": {
+   "from": "added",
+   "where": "Summary, the question",
+   "en": "You told {name} ahead of time.",
+   "ko": "{name}에게 미리 귀띔했어요."
+  },
+  "k_ahead_said": {
+   "from": "added",
+   "where": "Summary, the question",
+   "en": "{name} had time to think, and answered.",
+   "ko": "{name}가 생각해 두었다가 대답했어요."
+  },
+  "k_cold": {
+   "from": "added",
+   "where": "Summary, the question",
+   "en": "You called on {name} with no warning. {name} froze.",
+   "ko": "예고 없이 불렀더니 {name}가 얼어붙었어요."
+  },
+  "k_early": {
+   "from": "added",
+   "where": "Summary, the question",
+   "en": "You called on {name} too soon. {name} was still thinking.",
+   "ko": "{name}를 불렀지만 아직 생각하는 중이었어요."
+  },
+  "k_anyone": {
+   "from": "added",
+   "where": "Summary, the question",
+   "en": "You asked who knew. Only {name} raised a hand.",
+   "ko": "아는 사람이 있는지 물었더니 {name}만 손을 들었어요."
+  },
+  "k_fast": {
+   "from": "added",
+   "where": "Summary, the question",
+   "en": "{name} answered right away, and the lesson moved on. Nobody else shared an idea.",
+   "ko": "{name}가 바로 대답해서 수업이 빨리 넘어갔어요. 다른 생각은 듣지 못했어요."
+  },
+  "k_fast_some": {
+   "from": "added",
+   "where": "Summary, the question",
+   "en": "{name} answered right away, and the lesson moved on.",
+   "ko": "{name}가 바로 대답해서 수업이 빨리 넘어갔어요."
+  },
+  "k_show": {
+   "from": "added",
+   "where": "Summary, the question",
+   "en": "You shaded both bars, and the class compared them.",
+   "ko": "막대 두 개를 색칠해서 다 같이 비교했어요."
+  },
+  "k_did": {
+   "from": "added",
+   "where": "Summary, the question",
+   "en": "What you tried",
+   "ko": "선생님이 해 본 것"
   }
  }
 }
