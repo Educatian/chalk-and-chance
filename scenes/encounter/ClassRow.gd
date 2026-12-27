@@ -75,7 +75,9 @@ func build(kind: String, pids: Array, rect: Rect2, view: String = "window") -> v
 		h.add_child(emo)
 		spots[i] = {"holder": h, "body": body, "spr": spr, "emote": emo, "x": h.position.x, "foot": foot, "pid": str(pids[i])}
 	if kind == "table":
-		_pic(self, "desk_%s.png" % style(), Vector2(rect.get_center().x - 300, rect.end.y - 84), 2.0)
+		var desk := Vector2(rect.get_center().x - 300, rect.end.y - 84)
+		_pic(self, "desk_%s.png" % style(), desk, 2.0)
+		_pic(self, load("res://scenes/encounter/EncounterStage.gd").prop_file(str(Game.current_scenario_id)), desk + Vector2(344, 2), 2.0)
 
 # --- the view -----------------------------------------------------------------------------------
 
@@ -219,6 +221,14 @@ func _process(delta: float) -> void:
 		_set_cam(_cam)
 	for i in spots.size():               # quiet breathing, each in their own time
 		(spots[i]["body"] as Node2D).scale.y = 1.0 + sin(_t * 1.7 + i * 1.9) * 0.006
+		(spots[i]["spr"] as Sprite2D).offset = fidget(_t, i) * 0.5
+
+## A slow shift of weight and a small nod now and then, on its own clock: the same for every child
+## and never tied to how they are doing, so it is not a sign of anything.
+static func fidget(t: float, who: int) -> Vector2:
+	var sway := sin(t * 0.43 + who * 2.1) + 0.6 * sin(t * 0.97 + who * 1.3)
+	var beat := fposmod(t + who * 2.9, 7.3 + who % 3)
+	return Vector2(roundf(sway) * 2.0, 2.0 if beat < 0.22 or (beat > 0.42 and beat < 0.6) else 0.0)
 
 ## The one you are talking to sits in the light.
 func _draw_light() -> void:

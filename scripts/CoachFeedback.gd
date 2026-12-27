@@ -107,8 +107,18 @@ static func analyze(moves: Array) -> Dictionary:
 	return {
 		"glow": glow, "grow": grow, "pattern": pattern, "focus": focus,
 		"ways": _ways_lines(clean),
-		"summary": "%d of %d moves landed" % [hits, clean.size()],
+		"summary": _summary(clean, hits),
 	}
+
+## The count, and the plain fact when every move was the same one: "8 of 8" alone reads as praise
+## for a varied round.
+static func _summary(clean: Array, hits: int) -> String:
+	var tags := {}
+	for m in clean:
+		tags[str(m["tag"])] = true
+	if clean.size() >= 3 and tags.size() == 1:
+		return "%d of %d moves landed, and every one was %s" % [hits, clean.size(), _label(str(clean[0]["tag"]))]
+	return "%d of %d moves landed" % [hits, clean.size()]
 
 ## "Other ways in": for each student reached, name the path the player took and the
 ## other defensible paths (qualitative consensus: rarely one right move).
