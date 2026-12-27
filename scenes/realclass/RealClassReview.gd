@@ -7,6 +7,7 @@ const Lines = preload("res://scripts/realclass/Lines.gd")
 const Hands = preload("res://scripts/Hands.gd")
 const UiKit = preload("res://scripts/UiKit.gd")
 const UiText = preload("res://scripts/UiText.gd")
+const HOLD := 1.5
 const INK := Color("221a2c")
 const NOISE := Color("a072b5")
 const DID := Color("2b8288")
@@ -78,8 +79,12 @@ func build(m: RefCounted) -> void:
 		page.add_child(b)
 		b.position = Vector2(d[1], 446)
 		b.size = Vector2(228, 62)
-		if d[2]:
-			b.grab_focus()
+		b.disabled = true                               # a last tap on the board must not skip this page
+		get_tree().create_timer(HOLD).timeout.connect(func():
+			if is_instance_valid(b):
+				b.disabled = false
+				if d[2]:
+					b.grab_focus())
 
 func _text(on: Node, t: String, r: Rect2, px: int, c: Color) -> Label:
 	var l := Label.new()

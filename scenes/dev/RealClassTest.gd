@@ -281,6 +281,11 @@ func _check_scene() -> void:
 	_ok("telling, first step, seat and job all work %s" % [used.keys()], used.size() == 4)
 	await get_tree().create_timer(1.5).timeout
 	Engine.time_scale = 1.0
+	var page: Control = s.get_child(s.get_child_count() - 1)
+	var again: Button = page.find_child("Again", true, false)
+	_ok("the summary cannot be tapped away as it appears", again != null and again.disabled)
+	await get_tree().create_timer(2.0).timeout
+	_ok("and its buttons work a moment later", again != null and not again.disabled)
 	var runs := RealClassLog.read(DIARY)
 	_ok("one run in its own diary", runs.size() == 1 and runs[0]["cause"] == "hard" and not runs[0]["events"].is_empty())
 	_ok("no grade, score or badge in it", not JSON.stringify(runs).to_lower().contains("score") and not JSON.stringify(runs).to_lower().contains("badge"))
