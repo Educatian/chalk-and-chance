@@ -72,7 +72,8 @@ func _ready() -> void:
 	await _line()
 	await _room_modes()
 	_skill_record()
-	_sign_in(old)
+	_damaged()
+	await _sign_in(old)
 	print("NEW EDITION TEST: %s (%d checks)" % ["PASS" if _bad == 0 else "FAIL %d" % _bad, _n])
 	get_tree().quit(0 if _bad == 0 else 1)
 
@@ -287,6 +288,7 @@ func _leave_and_return() -> void:
 	e.queue_free()
 	await get_tree().process_frame
 	e = await _talk("discussion_fractions", "noah_g5_fractions", false)
+	_ok("and the turns already taken still count for the pace", e._turns == 2, e._turns)
 	_ok("they still have what you worked out", e.understanding >= u - 0.001 and e._ed.tries == tries + 1, [u, e.understanding, e._ed.tries])
 	e.queue_free()
 	await get_tree().process_frame
@@ -303,6 +305,15 @@ func _bell() -> void:
 	e._ed.clock.tick(9999.0)
 	await get_tree().process_frame
 	var card: Node = e._layer.get_node_or_null("BellCard")
+	var said: int = e._ed.turns.size()
+	var key := InputEventKey.new()
+	key.keycode = KEY_2
+	key.pressed = true
+	Input.parse_input_event(key)
+	e._on_move("extend")
+	for i in 6:
+		await get_tree().process_frame
+	_ok("no move gets past the bell", e._ed.turns.size() == said and not e._thinking and e._resolved)
 	_ok("the bell ends it", card != null and float(Game.lesson["period_left"]) == 0.0)
 	if card != null:
 		card.find_children("*", "Button", true, false)[0].pressed.emit()
@@ -397,6 +408,19 @@ func _voice() -> void:
 	await _move(e, "", e._text_input.text)
 	var turn: Dictionary = e._ed.turns[-1]
 	_ok("sent only when you say so, marked as spoken and changed", turn["via"] == "voice" and turn["edited"] and turn["said"].ends_with("Noah?"), turn)
+	v._write("tell me more")
+	await _move(e, "extend")
+	_ok("a menu move in between: words left in the box are still spoken ones", e._ed.turns[-1]["via"] == "menu" and v.take("tell me more")["via"] == "voice")
+	e._text_input.clear()
+	v._preview()
+	v._taken = ""
+	ear.phase = "off"
+	v._press()
+	v._down = Time.get_ticks_msec() - 2000
+	v._let_go()
+	_ok("letting go to answer the browser keeps the question open", v.ear.state == "asking" and ear.phase == "asking")
+	v._press()
+	_ok("Stop before a yes calls it off", v.ear.state == "off" and ear.phase == "done")
 	for c in [["not-allowed", "denied"], ["audio-capture", "denied"], ["network", "offline"], ["no-speech", "silent"], ["boom", "failed"]]:
 		ear.phase = "off"
 		ear.text = ""
@@ -455,6 +479,16 @@ func _room_modes() -> void:
 	g._local_fallback("redistribute")
 	_ok("group: the same move again adds nothing", is_equal_approx(p, g.participation))
 	_ok("group: class time runs there too", g.has_node("RoomClock"))
+	var left := float(Game.lesson["period_left"])
+	g._busy = true
+	for i in 4:
+		await get_tree().process_frame
+	_ok("group: but not while an answer is on its way", float(Game.lesson["period_left"]) == left)
+	g._busy = false
+	g._done = true
+	for i in 4:
+		await get_tree().process_frame
+	_ok("group: nor behind the debrief", float(Game.lesson["period_left"]) == left)
 	g.queue_free()
 	Game.current_scenario_id = "lecture_fractions"
 	var l: Control = load("res://scenes/encounter/LectureScene.tscn").instantiate()
@@ -492,10 +526,56 @@ func _skill_record() -> void:
 	_ok("the skill record is there after a reload", JSON.stringify(Competency.snapshot()) == was and was.length() > 40, [was, JSON.stringify(Competency.snapshot())])
 	_ok("so are the talk counts and the second tries", GameState.talk_tries.size() > 0 and GameState.replays.size() > 0)
 
+## A tiny server on this computer: answers every request with {} after a while.
+var _srv := TCPServer.new()
+var _peers: Array = []
+var _got: Array = []
+func _process(_d: float) -> void:
+	while _srv.is_listening() and _srv.is_connection_available():
+		_peers.append([_srv.take_connection(), Time.get_ticks_msec(), PackedByteArray()])
+	for p in _peers.duplicate():
+		p[0].poll()
+		if p[0].get_available_bytes() > 0:
+			p[2].append_array(p[0].get_data(p[0].get_available_bytes())[1])
+		if Time.get_ticks_msec() - p[1] > 400:
+			_got.append(p[2].get_string_from_utf8())
+			p[0].put_data("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}".to_utf8_buffer())
+			_peers.erase(p)
+
+func _damaged() -> void:
+	var keep := FileAccess.get_file_as_string(Edition.SAVE_PATH)
+	var d: Dictionary = JSON.parse_string(keep)
+	d["competency"] = {"theta": {"noticing": null, "elicit_reasoning": 0.5}, "n": [], "beta": {"x": "y"}}
+	d["talk_tries"] = {"a": [], "b": 2}
+	var f := FileAccess.open(Edition.SAVE_PATH, FileAccess.WRITE)
+	f.store_string(JSON.stringify(d))
+	f.close()
+	GameState.start_over()
+	GameState.load_game()
+	_ok("a damaged save loads what it can", is_equal_approx(float(Competency.theta["elicit_reasoning"]), 0.5) and GameState.talk_tries == {"b": 2}, GameState.talk_tries)
+
 func _sign_in(old: String) -> void:
 	_ok("the usual save is byte for byte the same", FileAccess.get_file_as_string(OLD) == old)
 	var session := Telemetry.session_id
-	Edition.leave()                      # what Auth.login does on success
+	# Signing in while an upload of the new edition is still on its way.
+	_srv.listen(0, "127.0.0.1")
+	var base: String = Auth.api_base
+	Auth.api_base = "http://127.0.0.1:%d" % _srv.get_local_port()
+	Telemetry._net = true
+	Telemetry.flush()
+	Auth.login("TEST-CLASS", "Test Person", "x")       # the answer takes a while; the edition is over at once
+	_ok("the edition ends when sign-in is sent, not when it is answered", not Edition.on())
+	Telemetry._net = false
+	for i in 3:
+		Telemetry.log_event({"event": "test_class", "i": i})
+	var kept := _events().size()
+	await get_tree().create_timer(1.2).timeout
+	_ok("the late upload takes no event of the class session with it", _got.size() >= 2 and _events().size() >= kept and _since(0, "test_class").size() == 3, [_got.size(), kept, _events().size()])
+	_ok("the class session starts with its own start event", str(_events()[0]["event"]) == "session_start" and not _events()[0].has("edition"), _events()[0])
+	_ok("nothing of the new edition is waiting to go out", _events().all(func(x): return not x.has("edition")))
+	Auth.api_base = base
+	_srv.stop()
+	_ok("old badges are not news", load("res://scenes/ui/BadgeMoment.gd").take_news() == {"badges": [], "level": 0})
 	_ok("a class sign-in ends the new edition", not Edition.on() and Telemetry.session_id != session and not Telemetry.session_id.begins_with("new"))
 	_ok("the usual progress is back", GameState.teacher_xp == 321 and GameState.talk_tries.is_empty() and GameState.replays.is_empty())
 	var fresh := JSON.stringify(Competency.snapshot()["theta"])

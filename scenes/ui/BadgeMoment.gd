@@ -15,6 +15,11 @@ var _t := 0.0
 var _hue := Color("f0bd4a")
 var _open_a := 0.0
 
+## Another save has been read in: its badges are not news.
+static func forget() -> void:
+	_badges_seen = null
+	_level_seen = 0
+
 ## Something new since the last look? -> {badges: [...], level: n or 0}; also marks it seen.
 static func take_news() -> Dictionary:
 	var now: Array = GameState.badges.duplicate()

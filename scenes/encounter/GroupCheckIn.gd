@@ -69,7 +69,7 @@ func _ready() -> void:
 	_apply_adaptive_difficulty()
 	_refresh()
 	if Edition.on():
-		add_child(RoomClock.new().over(_layer, Vector2(840, 8), func(): return members.map(func(m): return str(m.get("persona_id", ""))), _leave))
+		add_child(RoomClock.new().over(_layer, Vector2(840, 8), func(): return members.map(func(m): return str(m.get("persona_id", ""))), _leave, func(): return _busy or _done))
 	_set_dialogue("You crouch by the table. They're mid-task. Watch first, then ask how they're thinking.")
 	_set_coach("Coach Vee: Observe or Probe to see their thinking. Press once the mistake is out. Redistribute if one kid won't stop talking.")
 

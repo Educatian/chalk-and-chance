@@ -42,10 +42,10 @@ func login(p_class: String, p_name: String, p_password: String) -> void:
 	if not configured():
 		login_failed.emit("Sign-in isn't set up yet.")
 		return
+	load("res://scripts/Edition.gd").leave()   # a class always plays the usual edition, from the moment it is asked for
 	_post("/auth/login", {"class_code": p_class, "name": p_name, "password": p_password}, false,
 		func(ok: bool, data):
 			if ok and typeof(data) == TYPE_DICTIONARY and data.has("token"):
-				load("res://scripts/Edition.gd").leave()   # a class always plays the usual edition
 				token = str(data["token"])
 				user_id = str(data.get("user_id", ""))
 				display_name = str(data.get("display_name", p_name))

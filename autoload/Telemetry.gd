@@ -51,10 +51,19 @@ func _ready() -> void:
 	# scan is a backstop). Raw mouse events capture the click either way.
 	get_tree().node_added.connect(_on_node_added)
 
-## Leaving the new edition (a class sign-in): nothing of it may run on under the class session.
+## Leaving the new edition (a class sign-in): nothing of it may run on under the class session, and an
+## upload of it that is still on its way must not touch the new session's events when it lands.
+var _run := 0
 func start_new_session() -> void:
-	session_id = "sess_%d_%d" % [int(Time.get_unix_time_from_system()), (Time.get_ticks_usec() % 100000)]
+	_run += 1
+	_flush_in_flight = false
+	_buffer.clear()
 	_conversation_events.clear()
+	session_id = Edition.session_id("sess_%d_%d" % [int(Time.get_unix_time_from_system()), (Time.get_ticks_usec() % 100000)])
+	_session_start_ms = Time.get_ticks_msec()
+	_path = "user://telemetry/%s.jsonl" % session_id
+	_f = FileAccess.open(_path, FileAccess.WRITE)
+	log_event({"event": "session_start", "engine": Engine.get_version_info().get("string", ""), "client": _client_context()})
 
 func _on_node_added(n: Node) -> void:
 	if n is Button:
@@ -457,7 +466,10 @@ func flush() -> void:
 	var payload := _buffer.duplicate()
 	_flush_in_flight = true
 	_last_flush_ms = Time.get_ticks_msec()
+	var run := _run
 	var on_done := func(ok: bool, _data):
+		if run != _run:
+			return
 		_flush_in_flight = false
 		if not ok:
 			return

@@ -107,9 +107,12 @@ func _process(_d: float) -> void:
 func _press() -> void:
 	if enc._busy or enc._resolved or asking():
 		return
-	if ear.listening():              # the second tap
+	if ear.listening():              # the second tap; before the browser has said yes it calls the whole thing off
 		_down = 0
-		ear.stop()
+		if ear.state == "asking":
+			ear.cancel()
+		else:
+			ear.stop()
 		return
 	if not ear.supported():
 		ear._to("unsupported")
@@ -122,6 +125,9 @@ func _press() -> void:
 	ear.start()
 
 func _let_go() -> void:
+	if ear.state == "asking":        # you let go to answer the browser's question: the mic stays on after a yes, until Stop
+		_down = 0
+		return
 	if _down > 0 and Time.get_ticks_msec() - _down >= TAP_MS:
 		ear.stop()
 	_down = 0
@@ -148,6 +154,8 @@ func _preview() -> void:
 ## How the turn that was just sent came about: {via: menu|typed|voice, edited}.
 func take(said: String) -> Dictionary:
 	var out := {"via": "menu", "edited": false}
+	if said == "":              # a move from the menu; words still waiting in the box stay as they are
+		return out
 	if _heard == "":
 		_heard = _taken
 	_taken = ""

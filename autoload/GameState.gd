@@ -623,6 +623,10 @@ func load_game() -> void:
 	if Edition.on():
 		Competency.restore(parsed.get("competency", {}))
 		var _tt = parsed.get("talk_tries", {})
-		talk_tries = _tt if typeof(_tt) == TYPE_DICTIONARY else {}
+		talk_tries = {}
+		if typeof(_tt) == TYPE_DICTIONARY:
+			for k in _tt:
+				if typeof(_tt[k]) in [TYPE_FLOAT, TYPE_INT]:
+					talk_tries[str(k)] = int(_tt[k])
 		var _rp = parsed.get("replays", [])
 		replays = _rp if typeof(_rp) == TYPE_ARRAY else []

@@ -45,7 +45,8 @@ static func link_asks(search: String, hash_part: String) -> bool:
 static func force(state: bool) -> void:
 	_state = 1 if state else 0
 
-## A class sign-in always plays the usual edition. What was played before it goes out under its own
+## A class sign-in always plays the usual edition, from the moment it is sent: "Play" still works while
+## the answer is on its way, so waiting for the answer would let a new-edition talk run into the class. What was played before it goes out under its own
 ## label first; then the usual save is read back in. Does nothing when the edition is off.
 static func leave() -> void:
 	if not on():
@@ -61,6 +62,10 @@ static func leave() -> void:
 	GameState.start_over()
 	GameState.load_game()
 	GameState.apply_language()
+	load("res://scripts/UiText.gd").apply_text_scale()
+	Music.apply_settings()
+	load("res://scenes/ui/BadgeMoment.gd").forget()
+	Auth.get_tree().call_group("edition_sign", "queue_free")
 
 static func session_id(plain: String) -> String:
 	return ("%s-%s" % [ID, plain]) if on() else plain
@@ -81,6 +86,7 @@ static func add_sign(parent: Control, at: Vector2, text: String) -> void:
 		return
 	var l := Label.new()
 	l.name = "EditionSign"
+	l.add_to_group("edition_sign")
 	l.text = text
 	l.position = at
 	l.add_theme_font_size_override("font_size", load("res://scripts/UiText.gd").fs(12))

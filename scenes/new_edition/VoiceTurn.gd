@@ -108,6 +108,8 @@ func _process(_d: float) -> void:
 			_to(reason(err))
 	elif state == "listening" and Time.get_ticks_msec() - _t0 > LIMIT_MS:
 		stop()
+	elif state == "asking" and Time.get_ticks_msec() - _t0 > LIMIT_MS:
+		cancel()
 	elif state == "working" and Time.get_ticks_msec() - _t0 > ANSWER_MS:
 		var late := str(now.get("text", "")).strip_edges()
 		cancel()
@@ -138,7 +140,7 @@ static func words(s: String) -> String:
 	return {
 		"off": "Mic off. Hold the button and speak, or type.",
 		"asking": "Your browser is asking about the mic...",
-		"listening": "Mic on. Let go when you are done.",
+		"listening": "Mic on. Let go or press Stop when you are done.",
 		"working": "Mic off. Writing down what you said...",
 		"heard": "Mic off. Fix the words if you need to, then press Say.",
 		"denied": "Mic blocked by the browser or not found. Type your turn instead.",

@@ -56,14 +56,15 @@ func build(e: Control) -> void:
 	paper = StudentPaper.new()
 	enc._layer.add_child(paper)
 	clock = RoomClock.new()
-	add_child(clock.over(enc._layer, Vector2(206, 14), func(): return [enc.persona_id], leave.bind("bell")))
+	add_child(clock.over(enc._layer, Vector2(206, 14), func(): return [enc.persona_id], _go_on))
+	clock.bell.connect(_halt.bind("bell"))    # the talk is over when it rings, not when the card is pressed
 	_leave_btn = Hands.unlogged(Button.new())
 	_leave_btn.name = "LeaveTalk"
 	_leave_btn.text = "Leave"
 	_leave_btn.tooltip_text = "Go back to the room. What they worked out so far stays."
 	UiKit.style_board_button(_leave_btn, UiText.fs(12), 2)
 	_leave_btn.position = Vector2(284, 12)
-	_leave_btn.pressed.connect(leave.bind("left"))
+	_leave_btn.pressed.connect(leave)
 	enc._layer.add_child(_leave_btn)
 	_leave_btn.size = Vector2(62, 62)
 	voice = VoiceRow.new()
@@ -86,6 +87,7 @@ func begin() -> void:
 		enc._pj.progress = (kept["progress"] as Dictionary).duplicate()
 		enc._pj._landed = str(kept["landed"])
 		_bridged = bool(kept["bridged"])
+		enc._turns = int(kept["turns"])          # the pace counts the whole talk, not the last visit
 		paper.turn_over()
 		enc._set_coach("Coach Vee: you're back. %s still has what you two worked out before." % enc.display_name)
 	else:
@@ -216,12 +218,18 @@ func _keep() -> void:
 	if Game.lesson.get("active", false) and not enc._resolved:
 		var talks: Dictionary = Game.lesson.get("talks", {})
 		talks[enc.persona_id] = {"understanding": enc.understanding, "progress": enc._pj.progress.duplicate(), "landed": enc._pj._landed,
-			"asset": enc._asset_learned, "bridged": _bridged}
+			"asset": enc._asset_learned, "bridged": _bridged, "turns": enc._turns}
 		Game.lesson["talks"] = talks
 	GameState.save_game()
 
-func leave(how := "left") -> void:
+func leave() -> void:
 	if _ended != "" or enc._resolved or (enc._busy and not enc._thinking):
+		return
+	_halt("left")
+	_go_on()
+
+func _halt(how: String) -> void:
+	if _ended != "" or enc._resolved:
 		return
 	_ended = how
 	enc._close_mat()
@@ -242,6 +250,8 @@ func leave(how := "left") -> void:
 	_log("talk_end", {"how": how, "try": tries, "turns": turns.size(), "understanding": enc.understanding, "cleared": false})
 	GameState.save_game()
 	Telemetry.flush()
+
+func _go_on() -> void:
 	if turns.is_empty():
 		_to_room()
 	else:

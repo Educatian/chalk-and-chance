@@ -13,14 +13,16 @@ var running := true
 var _face: Label
 var _present: Callable
 var _leave: Callable
+var _held: Callable              # true while class time should stand still (an answer on its way, a debrief open)
 var _layer: Control
 var _rang := false
 
-func over(layer: Control, at: Vector2, present: Callable, leave: Callable) -> Node:
+func over(layer: Control, at: Vector2, present: Callable, leave: Callable, held := Callable()) -> Node:
 	name = "RoomClock"
 	_layer = layer
 	_present = present
 	_leave = leave
+	_held = held
 	_face = Label.new()
 	_face.name = "RoomClockFace"
 	_face.position = at
@@ -35,7 +37,7 @@ func over(layer: Control, at: Vector2, present: Callable, leave: Callable) -> No
 	return self
 
 func _process(delta: float) -> void:
-	if not running or _rang or not Game.lesson.get("active", false):
+	if not running or _rang or (_held.is_valid() and _held.call()) or not Game.lesson.get("active", false):
 		return
 	tick(minf(delta, 0.25))
 
@@ -92,4 +94,11 @@ func _ring() -> void:
 		_leave.call())
 	card.add_child(b)
 	b.size = Vector2(220, 62)
+	for side in ["focus_next", "focus_previous", "focus_neighbor_left", "focus_neighbor_right", "focus_neighbor_top", "focus_neighbor_bottom"]:
+		b.set(side, NodePath("."))
 	b.grab_focus()
+
+## While the card is up, keys belong to it alone (moves have number keys).
+func _unhandled_key_input(_e: InputEvent) -> void:
+	if _rang and _layer.has_node("BellCard"):
+		get_viewport().set_input_as_handled()

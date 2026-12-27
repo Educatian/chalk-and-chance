@@ -60,7 +60,7 @@ func restore(d) -> void:
 		var from = d.get(key, {})
 		if typeof(from) == TYPE_DICTIONARY:
 			for k in from:
-				if key in ["beta", "nb"] or str(k) in SKILLS:
+				if typeof(from[k]) in [TYPE_FLOAT, TYPE_INT] and (key in ["beta", "nb"] or str(k) in SKILLS):
 					(get(key) as Dictionary)[str(k)] = float(from[k])
 
 func load_cloud_summary(rows: Array) -> void:
