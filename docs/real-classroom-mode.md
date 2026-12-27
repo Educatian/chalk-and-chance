@@ -1,4 +1,4 @@
-# Real classroom mode: agreements, the disruption that comes back, and the silent class
+# Real classroom mode: agreements, the disruption that comes back, the silent class, and work time
 
 A separate piece of about four minutes. Before the bell the player picks two of three class
 agreements and does each by hand. Then one of the eight pupils starts talking during a fractions lesson. Stopping it is
@@ -6,12 +6,17 @@ easy. Whether it comes back soon and loud, or later and quieter, depends on whet
 response touched the reason. At the end of the lesson the teacher asks a question and nobody answers.
 The rewind is not built.
 
+The start card also offers a second lesson, "Walk the room": four minutes of desk work in which several
+pupils need the teacher at once. See "The class that never stops" below.
+
 | Part | File |
 |---|---|
 | Who talks, why, and who gives which idea, drawn per play | `scripts/realclass/Casting.gd` |
 | Rules: causes, returns, repeats, talk-back | `scripts/realclass/ReturnModel.gd` |
 | Rules for the silent class: hands, freezing, who is heard | `scripts/realclass/SilentModel.gd` |
 | The silent class by hand, and its two bars | `scenes/realclass/Question.gd`, `QuestionBoard.gd` |
+| Rules for work time: who needs help, how long they wait | `scripts/realclass/WorkModel.gd` |
+| Work time: walking, the view, helping, edge marks | `scenes/realclass/WorkTime.gd`, `WorkRoom.gd` |
 | Every timing and strength | `data/real_class/tuning.json` |
 | Every line, English and Korean, and where it came from | `data/real_class/lines.json` |
 | The mode's own diary | `scripts/realclass/RealClassLog.gd` |
@@ -100,9 +105,27 @@ Decided while building, because the design leaves it open:
 |---|---|---|
 | The work is too hard | An empty page, an eraser going back and forth, crumbs | Start one together |
 | Would rather be with the friend at the next desk | Turns to the friend again and again while drawing | Moving either desk |
-| Wants attention | Taps the desk while the teacher faces the class; works when the teacher turns to the board | A job, then naming how it went |
+| Wants attention | Keeps checking whether the teacher is looking, taps, holds up a drawing of the teacher, then goes back to pretending to work; stops when the teacher turns to the board or stands close | A job, then naming how it went |
 
 The game never names the cause, or a better choice, before the ending. No choice costs anything.
+
+## The class that never stops
+
+The teacher walks freely (arrow keys, WASD, or tapping the floor or a desk) and the view follows. While one
+pupil is being helped the lesson clock and everyone else keep going.
+
+- Four pupils besides the talker get stuck, each about four times, at drawn moments. At most three things are open at
+  once, the disruption included. Some raise a hand at once; some go quiet, only stop writing, and raise a hand
+  after 15 seconds. A hand left up for 30 seconds comes down with the head on the desk, and goes up again later.
+- One pupil also has the same reason to disrupt as in the board lesson, with the same rules and strengths.
+- Helping means shading the first part together. The teacher can also leave a pupil with the next step and come back.
+- A raised hand or talking out of view is heard from that side and gets a mark with the pupil's face at the edge
+  of the view. Tapping the mark walks there. Nothing is told by sound alone. A pupil who is quietly stuck, or has
+  given up waiting, gets no mark: noticing them is what walking round is for.
+- Who gets stuck, when, and in which way is drawn per play, by its own draw. The rules never see who it is.
+- The ending shows one line for each of the five pupils: stuck without a hand up, hand up, teacher beside them, talking. No score.
+
+`?dev_screen=worktime` (debug web builds only) starts there; `&dev_agreed=signal,token` sets the agreements.
 
 ## What it leaves alone
 

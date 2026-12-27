@@ -13,9 +13,12 @@ var kr := false
 var open := true                       # can be drawn on now
 var note := ""                         # shown over the bar while it cannot
 var done: Array = []
+var pace := 0.3                         # seconds a pupil takes for theirs
+var turns := false                     # one part at a time: you, then them
 var _hit: Array = []                   # per part: which strips of it have chalk
 var _auto := {}
 var _theirs := {}                      # parts the student shaded
+var _next := -1                         # tapped while they were still at theirs: yours once they are done
 var _down := false
 var _from := Vector2.ZERO
 var _moved := 0.0
@@ -62,21 +65,30 @@ func next_part() -> int:
 	return -1
 
 func shade(i: int, theirs := false) -> void:
-	if i < 0 or i in done or is_done() or _auto.has(i) or done.size() + _auto.size() >= a:
+	if i < 0 or i in done or is_done() or _auto.has(i) or done.size() + _auto.size() >= a or turns and not _auto.is_empty():
 		return
 	if theirs:
 		_theirs[i] = true
 	_auto[i] = 0.0
 
 func _process(dt: float) -> void:
+	if _next >= 0 and open and _auto.is_empty():
+		shade(_next if not _next in done else next_part())
+		_next = -1
 	for i in _auto.keys():
-		_auto[i] = float(_auto[i]) + dt / (0.3 if Juice.motion_ok() else 0.01)
+		_auto[i] = float(_auto[i]) + dt / ((pace if _theirs.has(i) else 0.3) if Juice.motion_ok() else 0.01)
 		for c in int(COLS * minf(1.0, _auto[i])):
 			_hit[i][c] = true
 		if _auto[i] >= 1.0:
 			_auto.erase(i)
 			_finish(i)
 		queue_redraw()
+
+## Whatever is being shaded right now is done at once.
+func hurry() -> void:
+	for i in _auto.keys():
+		_auto.erase(i)
+		_finish(i)
 
 func _finish(i: int) -> void:
 	if i in done:
@@ -94,6 +106,9 @@ func _gui_input(e: InputEvent) -> void:
 		if e.pressed:
 			touched.emit()
 			_down = open and not is_done()
+			if turns and not open and not is_done():
+				var i := _at(e.position)                  # a second tap on a finished part asks for nothing
+				_next = -1 if i in done else i
 			_from = e.position
 			_pen = e.position
 			_moved = 0.0
@@ -116,6 +131,8 @@ func _gui_input(e: InputEvent) -> void:
 		touched.emit()
 		if open:
 			shade(next_part())
+		elif turns and not is_done():
+			_next = next_part()
 		accept_event()
 
 func _stroke(p0: Vector2, p1: Vector2) -> void:

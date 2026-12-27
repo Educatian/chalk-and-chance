@@ -3,6 +3,7 @@ extends Node
 ## Prints REAL PASS/FAIL.
 ## Run: godot --headless --path . res://scenes/dev/RealClassTest.tscn
 const ReturnModel = preload("res://scripts/realclass/ReturnModel.gd")
+const WorkModel = preload("res://scripts/realclass/WorkModel.gd")
 const RealClassLog = preload("res://scripts/realclass/RealClassLog.gd")
 const Casting = preload("res://scripts/realclass/Casting.gd")
 const SilentModel = preload("res://scripts/realclass/SilentModel.gd")
@@ -50,7 +51,7 @@ func _return_after(cause: String, what: String, seed_: int) -> float:
 		m.respond("name")
 	return _until(m, "loud")
 
-## REAL_PART=rules, door+signal (any pair), wait (any way), notice, pupils or lesson runs that part alone, so the
+## REAL_PART=rules, door+signal (any pair), wait (any way), notice, workrules, walk, work_hard (or friend, attention), pupils or lesson runs that part alone, so the
 ## parts can run side by side, each with its own APPDATA. Without it, everything runs.
 func _ready() -> void:
 	var part := OS.get_environment("REAL_PART")
@@ -64,6 +65,13 @@ func _ready() -> void:
 			await _check_question(way)
 	if part in ["", "notice"]:
 		await _check_notice_me()
+	if part in ["", "workrules"]:
+		_check_work_rules()
+	if part in ["", "walk"]:
+		await _check_walk()
+	for cause in ReturnModel.CAUSES:
+		if part in ["", "work_" + cause]:
+			await _check_work(cause)
 	if part in ["", "pupils"]:
 		await _check_pupils()
 	if part in ["", "lesson"]:
@@ -450,6 +458,175 @@ func _check_notice_me() -> void:
 		s.queue_free()
 		await get_tree().process_frame
 	_ok("and that is the same for all eight (%d way)" % seen.size(), seen.size() == 1)
+
+## The class that never stops: who gets stuck is as even as who talks, and it never piles up.
+func _check_work_rules() -> void:
+	var T: Dictionary = _new("hard").T["work"]
+	var n := {}
+	var kinds := {}
+	for p in Casting.pupils():
+		n[p] = 0
+		for k in WorkModel.KINDS:
+			kinds[p + k] = 0
+	var wrong := 0
+	for s in 3000:
+		for play in 8:
+			var talker: String = Casting.draw(s, play)["who"]
+			var plan := Casting.work(s, play, talker, T["slots"])
+			var who := {}
+			for d in plan:
+				who[d["who"]] = true
+				kinds[d["who"] + d["kind"]] += 1
+				wrong += int(d["who"] == talker)
+			wrong += int(who.size() != 4)
+			for p in who:
+				n[p] += 1
+	var v := _spread(n)
+	_ok("four need a hand, never the talker, all eight about equally often (%d to %d of 24000)" % v, wrong == 0 and v[0] > 11550 and v[1] < 12450)
+	var even: float = 24000.0 * T["slots"].size() / 24.0
+	v = _spread(kinds)
+	_ok("and no kind of trouble goes with a pupil (%d to %d)" % v, v[0] > 0.94 * even and v[1] < 1.06 * even)
+	_ok("the same seed gives the same plan", Casting.work(12, 3, PRIYA, T["slots"]) == Casting.work(12, 3, PRIYA, T["slots"]))
+	var most := 0
+	var pairs := 0
+	var ups := []
+	for s in 60:
+		var m = WorkModel.new().setup(Casting.work(s, 0, PRIYA, T["slots"]), T)
+		var t := 0.0
+		var both := false
+		while t < 240.0:                               # nobody ever comes
+			t += DT
+			m.tick(DT, t, false)
+			most = maxi(most, m.open())
+			both = both or m.hands().size() == 2
+		pairs += int(both)
+		ups.append(m.log.filter(func(e): return e["what"] == "down").size())
+	_ok("never more than three desks at once, and two hands up at some point in every lesson (%d, %d of 60)" % [most, pairs], most == 3 and pairs == 60)
+	_ok("nobody waits for ever: hands go down and come back (%s)" % [_spread({0: ups.min(), 1: ups.max()})], ups.min() > 1)
+	var m = WorkModel.new().setup([{"at": 1.0, "who": PRIYA, "kind": "start", "parts": 6}], T)
+	for i in 300:
+		m.tick(DT, i * DT, false)
+	m.come(PRIYA)
+	m.step(PRIYA, 2, false)
+	m.leave(PRIYA)
+	_ok("leave halfway: the page keeps what is on it, and trying alone comes first", m.state(PRIYA) == "alone" and m.desks[PRIYA]["cells"] == {2: false})
+	for i in int(float(T["alone_for"]) / DT) + 2:
+		m.tick(DT, m.t + DT, false)
+	_ok("then the hand is up again, with their own part done", m.state(PRIYA) == "hand" and m.desks[PRIYA]["cells"] == {2: false, 0: true})
+	m.come(PRIYA)
+	for c in [0, 1, 3]:
+		if m.step(PRIYA, c, c == 0):
+			m.finish(PRIYA)
+	_ok("four parts and the page is done", m.open() == 0 and m.log.map(func(e): return e["what"]) == ["hand", "visit", "left", "hand", "visit", "done"])
+
+func _work_scene(data: Dictionary) -> Control:
+	var s = load("res://scenes/realclass/WorkTime.tscn").instantiate()
+	add_child(s)
+	s.setup({"seed": 9, "play": 0, "log_path": DIARY, "agreed": ["signal", "token"]}.merged(data, true))
+	return s
+
+## Walking: from every desk to every other, without going through one.
+func _check_walk() -> void:
+	var s := _work_scene({})
+	s.set_process(false)
+	var r = s._room
+	r.set_process(false)
+	var bad := 0
+	var slow := 0.0
+	for a in r.seats:
+		for b in r.seats:
+			if a == b:
+				continue
+			r.teacher.position = r.beside(a)
+			r.walk_to(r.beside(b))
+			var steps := 0
+			while r.walking() and steps < 400:
+				r._walk(0.033)
+				steps += 1
+				bad += int(r._blocked(r.teacher.position))
+			bad += int(r.teacher.position.distance_to(r.beside(b)) > 2.0)
+			slow = maxf(slow, steps * 0.033)
+	_ok("every desk can be reached from every other, round the desks (%d bad, longest %.1f s)" % [bad, slow], bad == 0 and slow < 6.0)
+	r.teacher.position = r.beside(PRIYA)
+	var hit := 0
+	var rnd := RandomNumberGenerator.new()
+	rnd.seed = 3
+	for i in 3000:                                   # leaning on the keys
+		if i % 40 == 0:
+			rnd.randi()
+		r.steer(Vector2.from_angle(float(int(i / 40.0) * 7919 % 8) * PI / 4.0), 0.033)
+		hit += int(r._blocked(r.teacher.position))
+	_ok("held keys never push you into a desk (%d)" % hit, hit == 0)
+	s.queue_free()
+	await get_tree().process_frame
+
+## Whole lessons, played by a simple rule: go to whoever has a hand up, see to the noise, leave one page halfway.
+func _check_work(cause: String) -> void:
+	Engine.time_scale = 8.0
+	var before := _hash("user://savegame.json")
+	var s := _work_scene({"cause": cause, "play": ReturnModel.CAUSES.find(cause)})
+	var r = s._room
+	var left := ""
+	var kept := false
+	var most := 0
+	var meanwhile := false
+	var unseen := 0
+	var marked := 0
+	var fixed := false
+	var fit: String = ReturnModel.FITS[cause]
+	while not s.over:
+		await get_tree().process_frame
+		most = maxi(most, s.work.open() + int(s.model.audible()))
+		meanwhile = meanwhile or s.helping != "" and (s.model.audible() or s.work.hands().size() > 0)
+		if s.model.t > 1.0 and not s.over:
+			var want: Array = s.work.hands() + ([r.talker] if s.model.audible() else [])
+			for p in want.filter(func(q): return not r.on_page(q)):
+				unseen += 1
+				marked += int(s.marks.any(func(m): return m["pid"] == p))
+		if s.helping != "":
+			if s._sheet != null and s._sheet.open:
+				if left == "" and s._lent.is_empty() and s._sheet.done.size() == 2 and s.work.desks[s.helping]["kind"] != "check":
+					left = s.helping
+					s._leave_page()
+					r.walk_to(Vector2(1000, 420) if r.teacher.position.x < 500 else Vector2(0, 420))
+					kept = s.work.desks[left]["cells"].size() == 2
+					await get_tree().create_timer(1.0).timeout
+				else:
+					s._sheet.shade(s._sheet.next_part())
+			continue
+		if s.busy != "" or r.walking() or r.out != "":
+			continue
+		if s.model.audible():
+			if s.target == r.talker and not fixed:
+				fixed = true
+			r.walk_to(r.beside(r.talker))
+		elif s.target == r.talker and s.model.fit < 1.0 and s.model.returns >= 0 and not s.model.log.is_empty():
+			if fit == "seat":
+				s._use("seat")
+				await get_tree().create_timer(0.4).timeout
+				s._move_to(r.spots.find(r.free_spots()[0]))
+			elif fit == "job" and s._job_done == r.talker:
+				s._use("name")
+			else:
+				s._use(fit)
+			await get_tree().create_timer(0.3).timeout
+		elif not s.work.hands().is_empty():
+			r.walk_to(r.beside(s.work.hands()[0]))
+	var done: int = s.work.log.filter(func(e): return e["what"] == "done").size()
+	await get_tree().create_timer(1.4).timeout
+	var rev = s.get_child(s.get_child_count() - 1)
+	var text := ""
+	for d in rev.rows() + rev.visits():
+		text += d["text"] + "\n"
+	_ok("%s: a whole lesson in %.0f s: %d pages finished, one left halfway and kept %s, at most %d things at once, something else going on while helping %s, talker met (%.1f)" % [cause, s.model.t, done, kept, most, meanwhile, s.model.fit],
+		s.model.t < 256.0 and done >= 4 and kept and most <= 3 and meanwhile and s.model.fit >= 1.0)
+	_ok("%s: out of sight is always marked at the edge (%d of %d)" % [cause, marked, unseen], unseen > 20 and marked >= unseen * 0.97)
+	_ok("%s: the last pages are whole sentences" % cause, rev.lanes().size() == 5 and text != "" and not "{" in text and not "v_" in text and not "_work" in text)
+	s.queue_free()
+	await get_tree().process_frame
+	var last: Dictionary = RealClassLog.read(DIARY).back()
+	_ok("the diary has it, the game's save does not", last["lesson"] == "work" and last["work"].size() > 5 and _hash("user://savegame.json") == before)
+	Engine.time_scale = 1.0
 
 ## Every pupil as the talker in the real scene, with the same seed and the same moves.
 func _check_pupils() -> void:

@@ -106,13 +106,14 @@ func _dev_room_hook() -> bool:
 	for s in [["dev_large", "large_text"], ["dev_still", "reduced_motion"]]:
 		if str(JavaScriptBridge.eval(q + ".get('%s') || ''" % s[0], true)) == "1":
 			GameState.settings[s[1]] = true
-	if screen == "realclass":      # dev_case=a|b|c picks a cause without naming it
+	if screen in ["realclass", "worktime"]:      # dev_case=a|b|c picks a cause without naming it
 		var c := ["a", "b", "c"].find(str(JavaScriptBridge.eval(q + ".get('dev_case') || ''", true)))
-		SceneRouter.change_scene("res://scenes/realclass/RealClass.tscn", {"cause": ["friend", "attention", "hard"][c] if c >= 0 else "",
+		var agreed := str(JavaScriptBridge.eval(q + ".get('dev_agreed') || ''", true))
+		SceneRouter.change_scene("res://scenes/realclass/%s.tscn" % ("WorkTime" if screen == "worktime" else "RealClass"), ({} if agreed == "" else {"agreed": Array(agreed.split(","))}).merged({"cause": ["friend", "attention", "hard"][c] if c >= 0 else "",
 			"seed": int(str(JavaScriptBridge.eval(q + ".get('dev_seed') || '7'", true))),
 			"who": str(JavaScriptBridge.eval(q + ".get('dev_who') || ''", true)),        # a pupil id, to look at one case
 			"play": int(str(JavaScriptBridge.eval(q + ".get('dev_play') || '0'", true))),
-			"question": str(JavaScriptBridge.eval(q + ".get('dev_question') || ''", true))})      # e.g. door,signal: skips to the question
+			"question": str(JavaScriptBridge.eval(q + ".get('dev_question') || ''", true))}))      # e.g. door,signal: skips to the question
 		return true
 	if screen == "import":
 		SceneRouter.change_scene("res://scenes/ui/ImportLesson.tscn")

@@ -80,14 +80,14 @@
   "intro_1": {
    "from": "added",
    "where": "Start card",
-   "en": "A fifth-grade fractions lesson, about four minutes. Shade each picture on the board. While you draw, your back is to the class.",
-   "ko": "5학년 분수 수업, 4분쯤 걸려요. 칠판의 그림을 색칠하면서 수업해요. 그리는 동안에는 아이들을 등지게 돼요."
+   "en": "Fifth graders and fractions, about four minutes. At the board, you teach and keep an eye on the class. Or walk the room while everyone works alone.",
+   "ko": "5학년 분수 시간, 4분쯤 걸려요. 칠판 앞에서 수업하면서 아이들을 살피거나, 각자 문제를 푸는 동안 교실을 돌아다녀요."
   },
   "intro_2": {
    "from": "added",
    "where": "Start card",
-   "en": "Keep an eye on the class while you teach. Tap a student to walk over and look closer. To help someone, use the things on your tray, or drag them to that desk.",
-   "ko": "수업하면서 아이들도 살펴봐요. 학생을 누르면 옆으로 가서 자세히 볼 수 있어요. 도와줄 때는 아래 물건을 누르거나 그 학생 책상으로 끌어다 놓아요."
+   "en": "Tap a student to walk over and look closer. When you are beside someone, the things you can do appear below.",
+   "ko": "학생을 누르면 옆으로 가서 자세히 볼 수 있어요. 곁에 서면 할 수 있는 일이 아래에 나와요."
   },
   "intro_3": {
    "from": "added",
@@ -98,8 +98,8 @@
   "start": {
    "from": "added",
    "where": "Button",
-   "en": "Next",
-   "ko": "다음"
+   "en": "At the board",
+   "ko": "칠판 앞에서 수업하기"
   },
   "leave": {
    "from": "added",
@@ -976,6 +976,222 @@
    "where": "Button",
    "en": "Next",
    "ko": "다음"
+  },
+  "start_work": {
+   "from": "added",
+   "where": "How it starts",
+   "en": "Walk the room",
+   "ko": "교실을 돌며 돕기"
+  },
+  "work_open": {
+   "from": "added",
+   "where": "While they work",
+   "en": "Work on your own for now. Hand up if you get stuck.",
+   "ko": "이제 각자 풀어 보자. 막히면 손 들어."
+  },
+  "work_walk": {
+   "from": "added",
+   "where": "While they work",
+   "en": "Walk with the arrow keys, or press where you want to go. Stop beside a student to help.",
+   "ko": "방향키로 걷거나 가고 싶은 곳을 눌러요. 학생 곁에 서면 도와줄 수 있어요."
+  },
+  "h_start": {
+   "from": "added",
+   "where": "While they work",
+   "en": "I don't know where to start.",
+   "ko": "어디서부터 하는지 모르겠어요."
+  },
+  "h_check": {
+   "from": "added",
+   "where": "While they work",
+   "en": "Can you check this with me?",
+   "ko": "이거 같이 봐 주실래요?"
+  },
+  "h_quiet": {
+   "from": "added",
+   "where": "While they work",
+   "en": "I'm stuck. I wasn't sure when to ask.",
+   "ko": "막혔어요. 언제 물어볼지 몰라서요."
+  },
+  "h_back": {
+   "from": "added",
+   "where": "While they work",
+   "en": "I got this far.",
+   "ko": "여기까지 했어요."
+  },
+  "h_done": {
+   "from": "added",
+   "where": "While they work",
+   "en": "Okay. I can do the next one.",
+   "ko": "아, 다음 건 혼자 할 수 있어요."
+  },
+  "h_later": {
+   "from": "added",
+   "where": "While they work",
+   "en": "Try the next part. I'll be back.",
+   "ko": "다음 칸 해 보고 있어. 금방 올게."
+  },
+  "h_leave": {
+   "from": "added",
+   "where": "While they work",
+   "en": "Shade a part, then they do one. You can walk away any time.",
+   "ko": "한 칸 색칠하면 다음 칸은 학생이 해요. 언제든 자리를 떠도 돼요."
+  },
+  "sum_work": {
+   "from": "added",
+   "where": "Ending",
+   "en": "While the class worked",
+   "ko": "각자 푸는 동안 있었던 일"
+  },
+  "lanes": {
+   "from": "added",
+   "where": "Ending",
+   "en": "Yellow: a hand was up. Pale yellow: stuck, no hand up. Teal: you were there. Purple: talking.",
+   "ko": "노란색은 손을 든 시간, 연노란색은 손을 안 들고 막혀 있던 시간, 초록색은 선생님이 곁에 있던 시간, 보라색은 떠든 시간이에요."
+  },
+  "show_attention_work": {
+   "from": "added",
+   "where": "Ending",
+   "en": "{name} wanted you to notice, and kept looking at you and holding up a drawing of you.",
+   "ko": "선생님의 관심을 받고 싶었어요. 자꾸 선생님을 보면서 선생님을 그린 그림을 들어 보였어요."
+  },
+  "w_attention_work": {
+   "from": "added",
+   "where": "Ending",
+   "en": "{name} still wanted you to notice.",
+   "ko": "아직 선생님의 관심을 더 받고 싶어 했어요."
+  },
+  "v_hand": {
+   "from": "added",
+   "where": "Ending",
+   "en": "You went to {name}, who had waited {s} seconds.",
+   "ko": "{s}초 기다린 {name}에게 갔어요."
+  },
+  "v_soon": {
+   "from": "added",
+   "where": "Ending",
+   "en": "You went straight to {name}.",
+   "ko": "{name}에게 바로 갔어요."
+  },
+  "v_quiet": {
+   "from": "added",
+   "where": "Ending",
+   "en": "You noticed {name} was stuck before a hand went up.",
+   "ko": "손을 들기 전에 {name}가 막힌 걸 알아챘어요."
+  },
+  "v_back": {
+   "from": "added",
+   "where": "Ending",
+   "en": "You went back to {name}.",
+   "ko": "{name}에게 다시 갔어요."
+  },
+  "v_other": {
+   "from": "added",
+   "where": "Ending",
+   "en": "{name} was waiting, too.",
+   "ko": "{name}도 기다리고 있었어요."
+  },
+  "v_others": {
+   "from": "added",
+   "where": "Ending",
+   "en": "{name} were waiting, too.",
+   "ko": "{name}도 기다리고 있었어요."
+  },
+  "v_talking": {
+   "from": "added",
+   "where": "Ending",
+   "en": "{name} was talking.",
+   "ko": "{name}는 떠들고 있었어요."
+  },
+  "v_left": {
+   "from": "added",
+   "where": "Ending",
+   "en": "You left {name} partway through.",
+   "ko": "{name}를 돕다가 자리를 떴어요."
+  },
+  "v_down": {
+   "from": "added",
+   "where": "Ending",
+   "en": "{name} put the hand down after waiting {s} seconds.",
+   "ko": "{name}는 {s}초 기다리다가 손을 내렸어요."
+  },
+  "v_bell": {
+   "from": "added",
+   "where": "Ending",
+   "en": "{name} was still waiting when the bell rang.",
+   "ko": "종이 울릴 때 {name}가 아직 기다리고 있었어요."
+  },
+  "v_bell_two": {
+   "from": "added",
+   "where": "Ending",
+   "en": "{name} were still waiting when the bell rang.",
+   "ko": "종이 울릴 때 {name}가 아직 기다리고 있었어요."
+  },
+  "r_more": {
+   "from": "added",
+   "where": "Ending",
+   "en": "It happened once more.",
+   "ko": "그 뒤로 한 번 더 그랬어요."
+  },
+  "r_more_times": {
+   "from": "added",
+   "where": "Ending",
+   "en": "It happened {n} more times.",
+   "ko": "그 뒤로 {n}번 더 그랬어요."
+  },
+  "paper_work": {
+   "from": "added",
+   "where": "Teacher",
+   "en": "Let's do this one together.",
+   "ko": "이건 같이 해 보자."
+  },
+  "name_work_2": {
+   "from": "added",
+   "where": "Teacher",
+   "en": "You kept at it. Good.",
+   "ko": "끝까지 해 보고 있네. 좋아."
+  },
+  "h_start_2": {
+   "from": "added",
+   "where": "Student",
+   "en": "How do I start this one?",
+   "ko": "이건 어떻게 시작해요?"
+  },
+  "h_check_2": {
+   "from": "added",
+   "where": "Student",
+   "en": "What comes next here?",
+   "ko": "여기 다음은 뭐예요?"
+  },
+  "h_quiet_2": {
+   "from": "added",
+   "where": "Student",
+   "en": "I got stuck a while ago.",
+   "ko": "아까부터 막혔어요."
+  },
+  "h_done_2": {
+   "from": "added",
+   "where": "Student",
+   "en": "Oh, I see it now.",
+   "ko": "아, 이제 알겠어요."
+  },
+  "show_hard_work": {
+   "from": "added",
+   "where": "Ending",
+   "en": "The work was too hard to start. At first {name} kept erasing and got very little down.",
+   "ko": "문제가 어려워서 시작을 못 했어요. 처음에는 자꾸 지우기만 하고 거의 적지 못했어요."
+  },
+  "r_did": {
+   "from": "added",
+   "where": "Ending",
+   "en": "You did that once more.",
+   "ko": "그 뒤로 한 번 더 했어요."
+  },
+  "r_did_times": {
+   "from": "added",
+   "where": "Ending",
+   "en": "You did that {n} more times.",
+   "ko": "그 뒤로 {n}번 더 했어요."
   }
  }
 }

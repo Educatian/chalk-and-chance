@@ -81,3 +81,26 @@ static func question(seed_: int, n: int, first: String, pairs: Dictionary) -> Di
 		if not ideas.has(p):
 			ideas[p] = others.pop_back()
 	return {"first": first, "talkers": talkers, "slower": shuffled(pupils().filter(func(p): return p != first), r), "ideas": ideas}
+
+## The working lesson: which three need a hand besides the talker, when, and with what. Everyone but the
+## talker is equally likely, and each kind of trouble comes once in the first three and once in the next.
+static func work(seed_: int, n: int, talker: String, slots: Array) -> Array:
+	var r := rng(seed_, "work", n)
+	var four := shuffled(pupils().filter(func(p): return p != talker), r).slice(0, 4)
+	var out := []
+	var kinds := []
+	var order := []
+	var had := {}
+	for i in slots.size():
+		if i % 3 == 0:
+			kinds = shuffled(["start", "check", "quiet"], r)
+		if i % 4 == 0:
+			var last: String = order[3] if i > 0 else ""
+			order = shuffled(four, r)
+			if order[0] == last:                  # nobody twice in a row
+				order.reverse()
+		var who: String = order[i % 4]
+		var parts: int = [5, 6, 8].filter(func(n): return n != had.get(who, 0))[r.randi_range(0, 1)]       # a new problem each time
+		had[who] = parts
+		out.append({"at": float(slots[i]) + r.randf_range(-2.0, 2.0), "who": who, "kind": kinds[i % 3], "parts": parts})
+	return out

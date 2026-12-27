@@ -16,6 +16,7 @@ const DID := Color("2b8288")
 
 var model: RefCounted
 var talker := ""
+var _work: RefCounted                   # the lesson of walking round, if it was that one
 var _quiz: RefCounted                   # the question nobody answered, when the class got that far
 var _page: Control
 var _todo: Array = []                   # lines still to be shown: what does not fit goes on the next page, never under the edge
@@ -63,6 +64,154 @@ func build(m: RefCounted, who: String, quiz: RefCounted = null) -> void:
 	_page.add_child(line)
 	_y = line.position.y + 50.0
 	_fill()
+
+## After the working lesson: who needed you when, and where you were.
+func build_work(m: RefCounted, who: String, work: RefCounted, waiting: Array) -> void:
+	model = m
+	talker = who
+	_work = work
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	var dim := ColorRect.new()
+	dim.color = Color(0.06, 0.05, 0.12, 0.66)
+	dim.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	add_child(dim)
+	_page = Control.new()
+	_page.size = UiText.DESIGN
+	_page.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(_page)
+	UiText.keep_centered(_page)
+	var said := short_rows() + visits()
+	said.sort_custom(func(a, b): return float(a["t"]) < float(b["t"]))
+	_todo = [{"head": Lines.say("sum_you")}] + said
+	if not waiting.is_empty():
+		_todo.append({"text": Lines.say("v_bell" if waiting.size() == 1 else "v_bell_two").format({"name": Lines.names(waiting)})})
+	if not m.agreed.is_empty():
+		_todo.append({"head": Lines.say("sum_open")})
+		var began: bool = m.log.any(func(e): return e["what"] == "start")
+		for k in m.agreed:
+			_todo.append({"text": Lines.say("o_door_late" if k == "door" and began else "o_" + k)})
+	_sheet("sum_work")
+	var line := Control.new()
+	line.position = Vector2(LEFT, 66)
+	line.size = Vector2(WIDE, 42.0 * lanes().size() + 20.0)
+	line.mouse_filter = MOUSE_FILTER_IGNORE
+	line.draw.connect(_draw_lanes.bind(line))
+	_page.add_child(line)
+	_y = line.position.y + line.size.y + 6.0
+	var t := Lines.say("lanes")
+	_text(_page, t, Rect2(LEFT, _y, WIDE, 0), 14, INK)
+	_y += _tall(t, WIDE, 14) + 8.0
+	_text(_page, Lines.about("sum_showing", talker), Rect2(LEFT, _y, WIDE, 20), 13, Color("9b3540"))
+	_y += _tall("A", WIDE, 13) + 3.0
+	t = Lines.about("show_" + str(m.cause) + ("_work" if m.cause in ["attention", "hard"] else ""), talker, Casting.friend_of(talker))
+	_text(_page, t, Rect2(LEFT, _y, WIDE, 0), 14, INK)
+	_y = FLOOR                                          # the rest starts on the next page
+	_fill()
+
+## The talker's part without the repeats: each reason once, and how often it came back for that reason.
+func short_rows() -> Array:
+	var out := []
+	var seen := {}
+	for d in rows():
+		var t := str(d["text"])
+		if d["w"] in ["near", "faded"]:
+			continue
+		if d["w"] == "back":
+			if seen.has(t):
+				seen[t]["more"] += 1
+				continue
+			seen[t] = d
+			d["more"] = 0
+		elif d["w"] in ["name", "other_name"]:
+			if seen.has(t):
+				seen[t]["more"] += 1
+				continue
+			seen[t] = d
+			d["more"] = 0
+		out.append(d)
+	for d in seen.values():
+		if d["more"] > 0:
+			d["text"] += " " + Lines.say(("r_more" if d["w"] == "back" else "r_did") + ("" if d["more"] == 1 else "_times")).format({"n": d["more"]})
+	return out
+
+func lanes() -> Array:
+	var who := []
+	for e in _work.log:
+		if not e["who"] in who:
+			who.append(e["who"])
+	who.sort_custom(func(a, b): return Casting.pupils().find(a) < Casting.pupils().find(b))
+	return who + [talker]
+
+## One row for each pupil something happened with: waiting in yellow, talking in purple, you beside them in green.
+func _draw_lanes(n: Control) -> void:
+	var span := maxf(float(model.T["work"]["length"]), model.t)
+	var x0 := 128.0
+	var w := n.size.x - x0
+	var f := get_theme_default_font()
+	var who := lanes()
+	for i in who.size():
+		var y := i * 42.0
+		n.draw_texture_rect_region(load("res://assets/v3/cast/%s_seat.png" % who[i]), Rect2(0, y, 38, 40), Rect2(4, 3, 32, 34))
+		n.draw_string(f, Vector2(44, y + 26), Lines.who(who[i]), HORIZONTAL_ALIGNMENT_LEFT, 82, mini(UiText.fs(14), 18), INK)
+		n.draw_rect(Rect2(x0, y + 10, w, 22), Color("e9dcc0"))
+		if who[i] == talker:
+			var from := -1.0
+			for e in model.log + [{"t": model.t, "what": "end"}]:
+				if e["what"] in ["start", "back"]:
+					from = float(e["t"])
+				elif from >= 0.0 and not str(e["what"]).begins_with("other_"):
+					n.draw_rect(Rect2(x0 + from / span * w, y + 12, maxf(3.0, (float(e["t"]) - from) / span * w), 18), NOISE)
+					from = -1.0
+			for e in model.log:                              # what you did there
+				if e["what"] in ["near", "say", "paper", "seat", "job", "name"]:
+					n.draw_rect(Rect2(x0 + float(e["t"]) / span * w - 1.0, y + 12, 5, 18), DID)
+			continue
+		var up := -1.0
+		var by := -1.0
+		var still := -1.0                                 # stuck, no hand yet
+		for e in _work.log.filter(func(d): return d["who"] == who[i]) + [{"t": model.t, "what": "end"}]:
+			var t := float(e["t"])
+			var what := str(e["what"])
+			if still >= 0.0 and what in ["hand", "visit", "end"]:
+				n.draw_rect(Rect2(x0 + still / span * w, y + 12, maxf(3.0, (t - still) / span * w), 18), Color("f3d998"))
+				still = -1.0
+			if up >= 0.0 and what in ["visit", "down", "end"]:
+				n.draw_rect(Rect2(x0 + up / span * w, y + 12, maxf(3.0, (t - up) / span * w), 18), Color("e2ad3a"))
+				up = -1.0
+			if by >= 0.0 and what in ["left", "done", "end"]:
+				n.draw_rect(Rect2(x0 + by / span * w, y + 12, maxf(3.0, (t - by) / span * w), 18), DID)
+				by = -1.0
+			if what in ["stuck", "down", "left"]:
+				still = t
+			elif what == "hand":
+				up = t
+			elif what == "visit":
+				by = t
+	for m in 5:
+		var x := x0 + m * 60.0 / span * w
+		n.draw_string(f, Vector2(x - (0.0 if m == 0 else (26.0 if m == 4 else 12.0)), who.size() * 42.0 + 12), "%d:00" % m, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("8a7a66"))
+
+## Where you went, and who else wanted you just then.
+func visits() -> Array:
+	var said := []
+	for e in _work.log:
+		var name_ := Lines.names([e["who"]])
+		var t := ""
+		match str(e["what"]):
+			"visit":
+				t = Lines.say("v_back" if e["back"] else ("v_quiet" if e["from"] == "quiet" else ("v_soon" if int(e["wait"]) < 4 else "v_hand"))).format({"name": name_, "s": e["wait"]})
+				if not e["others"].is_empty():
+					t += " " + Lines.say("v_other" if e["others"].size() == 1 else "v_others").format({"name": Lines.names(e["others"])})
+				if e["talking"] != "":
+					t += " " + Lines.about("v_talking", e["talking"])
+			"left":
+				t = Lines.say("v_left").format({"name": name_})
+			"down":
+				t = Lines.say("v_down").format({"name": name_, "s": int(e["wait"])})
+			_:
+				continue
+		said.append({"t": e["t"], "text": t, "noise": e["what"] == "down"})
+	return said
 
 func _sheet(head: String) -> void:
 	for c in _page.get_children():
@@ -137,7 +286,7 @@ func _fill() -> void:
 		_buttons([["again", 114.0, false, again.emit], ["done", 618.0, true, closed.emit]])
 
 func _more() -> void:
-	_sheet("k_head" if _at_quiz else "sum_head")
+	_sheet("k_head" if _at_quiz else ("sum_work" if _work != null else "sum_head"))
 	_fill()
 	_opens = QUIET
 
@@ -243,7 +392,7 @@ func rows() -> Array:
 		var who := str(e.get("who", talker))
 		var t := ""
 		if w == "back":
-			t = Lines.about("r_back_soft" if float(e["strength"]) < 0.9 else "r_back", who) + " " + Lines.about(why(model.cause, e), who, friend)
+			t = Lines.about("r_back_soft" if float(e["strength"]) < 0.9 else "r_back", who) + " " + Lines.about(why(model.cause, e) + ("_work" if _work != null and why(model.cause, e) == "w_attention" else ""), who, friend)
 		elif w == "signal" and float(e["pull"]) < 0.8:
 			t = Lines.say("r_signal_weak")
 		elif w == "say" and int(e["same"]) > 1:
@@ -252,8 +401,8 @@ func rows() -> Array:
 			t = Lines.about("r_" + w.trim_prefix("other_"), who)
 		else:
 			t = Lines.about("r_" + w, who)
-		said.append({"t": e["t"], "text": t, "noise": w in ["start", "back", "faded", "talk_back"]})
-	if said.is_empty():
+		said.append({"t": e["t"], "w": w, "text": t, "noise": w in ["start", "back", "faded", "talk_back"]})
+	if said.is_empty() and _work == null:
 		said.append({"t": 0, "text": Lines.say("r_none"), "noise": false})
 	return said
 

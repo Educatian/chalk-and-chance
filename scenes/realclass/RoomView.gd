@@ -20,6 +20,10 @@ const SKIN := {"priya_quiet": Color("ce8d5a"), "deshawn_offtask": Color("da9640"
 	"talia_dominator": Color("fcc18a"), "marcus_volatile": Color("f6a558"), "meilin_anxious": Color("f7cd9e"), "diego_ell": Color("f2975d")}
 signal arrived
 
+var layout: Dictionary = SEATS           # a wider room has its own places (WorkRoom)
+var spots: Array = SPOTS
+var apart_at := APART
+var reach := 260.0                       # how far the noise pulls at others
 var talker := ""                        # who talks this time, and who sits at the next desk
 var friend := ""
 var chosen := ""                        # the pupil the things on the tray are for
@@ -84,7 +88,7 @@ func build(style: String, rules: RefCounted, cast: Dictionary) -> void:
 	friend = Casting.friend_of(talker)
 	_draws = Casting.rng(cast["seed"], "room", cast["play"])
 	arrive = Casting.shuffled(Casting.pupils(), _draws)
-	_home = SEATS.duplicate()
+	_home = layout.duplicate()
 	var bg := Sprite2D.new()
 	bg.texture = Art.tex("res://assets/v3/stage/realclass_%s.png" % style)
 	bg.centered = false
@@ -98,7 +102,7 @@ func build(style: String, rules: RefCounted, cast: Dictionary) -> void:
 	_people = Node2D.new()
 	_people.y_sort_enabled = true
 	add_child(_people)
-	for pid in SEATS:
+	for pid in layout:
 		_seat(pid)
 	teacher = Node2D.new()
 	teacher.position = FRONT
@@ -161,7 +165,7 @@ func _sprite(file: String, at: Vector2) -> Sprite2D:
 
 func _seat(pid: String) -> void:
 	var h := Node2D.new()
-	h.position = SEATS[pid]
+	h.position = layout[pid]
 	_people.add_child(h)
 	_down_tex[pid] = [Art.tex("res://assets/v3/cast/%s_seat.png" % pid), Art.tex("res://assets/v3/realclass/%s_down.png" % pid)]
 	var sh := _shadow(104, 34)
@@ -409,7 +413,7 @@ func _pose(pid: String, dt: float) -> void:
 			lift = -absf(sin(_t * 9.0)) * 5.0 * minf(1.0, float(model.strength))
 	elif model.audible() and pid == friend and not apart() and model.cause != "attention":
 		f = [2, 2, 8, 2][int(_t * 2.2) % 4]
-	elif model.spreading() and seat_pos(pid).distance_to(seat_pos(talker)) < 260.0:
+	elif model.spreading() and seat_pos(pid).distance_to(seat_pos(talker)) < reach:
 		f = _side(pid, seat_pos(talker))
 	elif copying > 0.0:
 		f = [5, 7, 5, 5][int(beat * 2.0) % 4]
@@ -420,6 +424,10 @@ func _pose(pid: String, dt: float) -> void:
 		f = 6 if fposmod(beat, 3.1) < 0.14 else 0
 	if s["busy"] and (pid != talker or not clued() and model.cause != "hard"):      # that page stays blank
 		_copy(s, float(lines_done), dt * 0.45)
+	_put(pid, f, lift)
+
+func _put(pid: String, f: int, lift: float) -> void:
+	var s: Dictionary = seats[pid]
 	s["frame"] = f
 	var low := f in [5, 7]                  # eyes on the page have their own frames here
 	(s["spr"] as Sprite2D).texture = _down_tex[pid][int(low)]
@@ -435,8 +443,12 @@ func _copy(s: Dictionary, most: float, step: float) -> void:
 func clued() -> bool:
 	return stage == "" and (model.t >= float(model.T["first"]["clue"]) or model.phase != "calm")
 
+## What the talker sounds like, from wherever they sit.
+func _noise(cue: String, db: float) -> void:
+	Sfx.play(cue, db, 1.0)
+
 func apart() -> bool:
-	return _home[talker].distance_to(_home[friend]) > APART
+	return _home[talker].distance_to(_home[friend]) > apart_at
 
 ## The clue: what the talker does when not (yet) talking.
 func _pose_d(s: Dictionary, dt: float) -> int:
@@ -448,13 +460,13 @@ func _pose_d(s: Dictionary, dt: float) -> int:
 		if _hum <= 0.0:
 			_hum = 1.15
 			var v := linear_to_db(clampf(float(model.strength), 0.2, 1.2))
-			Sfx.play("whisper", v + 1.0, 1.0)
+			_noise("whisper", v + 1.0)
 			if c == "attention":
-				Sfx.play("drum", v, 1.0)
+				_noise("drum", v)
 		if c == "attention":
 			_show = 1.0
 			return [to_you(), 8, to_you(), 8][int(_t * 1.8) % 4]       # to you, and then: did you see?
-		return [toward, toward, 8, toward][int(_t * 2.2) % 4]
+		return 8 if int(_t * 2.2) % 9 == 4 else toward       # to the friend, hardly ever to the front
 	var write := [5, 7, 5, 5][int(_t * 2.0) % 4] as int
 	if settled:
 		s["busy"] = copying > 0.0
@@ -486,7 +498,7 @@ func _pose_d(s: Dictionary, dt: float) -> int:
 			var was := _act
 			_act = fposmod(_act + dt, ACT)
 			if was < 0.9 and _act >= 0.9 or was < 1.3 and _act >= 1.3:
-				Sfx.play("drum", -4.0, 1.0)
+				_noise("drum", -4.0)
 			if _act < 0.9:                        # is anybody looking?
 				return to_you()
 			if _act < 1.7:                        # tap, tap, eyes still on you
@@ -596,7 +608,7 @@ func _draw_ask(pid: String, n: Node2D) -> void:
 	var ink := Color("221a2c")
 	var move := Juice.motion_ok()
 	if pick == pid:
-		n.draw_rect(Rect2(-3, 13, 42, 11), Color("f0bd4a"), false, 2.0)
+		n.draw_rect(Rect2(-5, 13, 40, 11), Color("f0bd4a"), false, 2.0)
 	if quiz.phase == "talk" and pid in quiz.talkers():
 		var side := 1.0 if _side(pid, seat_pos(partners().get(pid, pid))) == 3 else -1.0
 		var c := Vector2(18 + side * 28.0, -26)
@@ -746,7 +758,7 @@ func _draw_top(pid: String, n: Node2D) -> void:
 		n.draw_rect(Rect2(x + 1, 8, 4, 4), Color("4b64a4"))
 		n.draw_rect(Rect2(x + 3, 10, 5, 5), ink)
 		n.draw_rect(Rect2(x + 4, 11, 4, 4), skin)
-	elif s["busy"]:
+	elif s["busy"] and out != pid:
 		var x := 14.0 + (sin(_t * 7.0 + float(s["off"])) * 3.0 if move else 0.0)
 		n.draw_line(Vector2(x, 10), Vector2(x + 5, 5), ink, 2.4)
 		n.draw_line(Vector2(x, 10), Vector2(x + 5, 5), Color("f0bd4a"), 1.2)
@@ -763,9 +775,9 @@ func _draw_top(pid: String, n: Node2D) -> void:
 		_draw_ask(pid, n)
 		return
 	if pid == chosen and stage == "":          # the things on the tray are for this one
-		n.draw_rect(Rect2(-3, 13, 42, 11), Color("f0bd4a"), false, 2.0)
+		n.draw_rect(Rect2(-5, 13, 40, 11), Color("f0bd4a"), false, 2.0)
 	if pid == pick and stage == "":
-		n.draw_rect(Rect2(-5, 11, 46, 15), Color("cf5550"), false, 2.0)
+		n.draw_rect(Rect2(-7, 11, 44, 15), Color("cf5550"), false, 2.0)
 	if pid != talker or out == pid:
 		return
 	if drumming():                             # tap, tap, tap on the desk edge
@@ -824,7 +836,7 @@ func show_spots(on: bool) -> void:
 func free_spots() -> Array:
 	if chosen == "":
 		return []
-	return SPOTS.filter(func(p): return _home[chosen].distance_to(p) > 30.0 and _home[Casting.friend_of(chosen)].distance_to(p) > APART)
+	return spots.filter(func(p): return _home[chosen].distance_to(p) > 30.0 and _home[Casting.friend_of(chosen)].distance_to(p) > apart_at)
 
 func _draw_board(n: Node2D) -> void:
 	var ink := Color("221a2c")
@@ -879,8 +891,8 @@ func _draw_spots() -> void:
 
 func spot_at(page: Vector2) -> int:
 	var p := to_room(page)
-	for i in SPOTS.size():
-		if Rect2(SPOTS[i].x - 62, SPOTS[i].y - 120, 124, 140).has_point(p) and SPOTS[i] in free_spots():
+	for i in spots.size():
+		if Rect2(spots[i].x - 62, spots[i].y - 120, 124, 140).has_point(p) and spots[i] in free_spots():
 			return i
 	return -1
 
@@ -930,7 +942,7 @@ func hand_out(pid: String) -> void:
 	_people.add_child(n)
 	var home := Vector2(seat_pos(pid).x - 58, 400)
 	var stops := [home] if seat_pos(pid).y < 300.0 else []
-	stops += Casting.ROWS[0].filter(func(p): return p != pid and _home[p] == SEATS[p]).slice(0, 3).map(func(p): return Vector2(seat_pos(p).x, 400))
+	stops += Casting.ROWS[0].filter(func(p): return p != pid and _home[p] == layout[p]).slice(0, 3).map(func(p): return Vector2(seat_pos(p).x, 400))
 	stops.append(home)
 	if seat_pos(pid).y < 300.0:
 		stops.append(seat_pos(pid) + Vector2(-58, 8))

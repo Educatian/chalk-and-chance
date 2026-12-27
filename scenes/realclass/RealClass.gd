@@ -254,8 +254,13 @@ func _build_start() -> void:
 	_start.add_child(box)
 	for k in ["intro_1", "intro_2", "intro_3"]:
 		_label(Lines.say(k), Rect2(0, 0, 530, 0), 14, Color("3a2a3a"), box)
-	_button(Lines.say("start"), Rect2(500, 366 - short, 246, 62), _open, true, _start).name = "Start"
+	_button(Lines.say("start"), Rect2(486, 366 - short, 260, 62), _open, true, _start).name = "Start"
+	_button(Lines.say("start_work"), Rect2(214, 366 - short, 260, 62), _to_work, false, _start).name = "Work"
 	(_start.get_node("Start") as Button).grab_focus()
+
+## The other lesson: the class works on its own and you walk round.
+func _to_work() -> void:
+	SceneRouter.change_scene("res://scenes/realclass/WorkTime.tscn", {"from": from, "log_path": log_path})
 
 ## Before the bell: two agreements to choose and practise.
 func _open() -> void:
@@ -274,6 +279,10 @@ func _agreed(what: Array) -> void:
 	model.agree(what)
 	_room.class_starts(what)
 	_room.walk_to(RoomView.FRONT)
+	_build_signal(what)
+	_begin()
+
+func _build_signal(what: Array) -> void:
 	if "signal" in what:
 		_signal_b = _button("", Rect2(860, 6, 92, 104 if GameState.ui_font_delta() > 0 else 78), _raise_hand)
 		_signal_b.name = "Signal"
@@ -289,7 +298,6 @@ func _agreed(what: Array) -> void:
 		var l := _label(Lines.say("t_signal"), Rect2(2, 48, 88, 26), 13, Color("221a2c"), _signal_b)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.add_theme_constant_override("line_spacing", -4)
-	_begin()
 
 func _raise_hand() -> void:
 	if not playing or busy != "" or not model.phase in ["calm", "loud", "stopping"]:
@@ -568,7 +576,7 @@ func _use(id: String) -> void:
 				if _hint.text == none:
 					_tell_hint("")
 				return
-			_say("teacher", Lines.say("name_job" if _job_done == target else "name_work"))
+			_say("teacher", Lines.say("name_job" if _job_done == target else _praise()))
 			if _job_done == target:
 				_job_done = ""
 			_named[target] = model.t               # the same words again straight away would mean little
@@ -586,6 +594,9 @@ func _use(id: String) -> void:
 		"job":
 			busy = "job"
 			_go_beside(_give_job)
+
+func _praise() -> String:
+	return "name_work"
 
 func _picked(pid: String) -> void:
 	var id := picking
@@ -728,7 +739,7 @@ func _move_to(i: int) -> void:
 		model.fit = 0.0                            # and moving them back together undoes it
 
 func _moving(i: int) -> void:
-	await _room.move_desk(target, RoomView.SPOTS[i])
+	await _room.move_desk(target, _room.spots[i])
 	busy = ""
 
 func _give_job() -> void:
@@ -826,7 +837,7 @@ func probe() -> Dictionary:
 	var k := get_viewport().get_screen_transform()
 	var q: Vector2 = _room.to_page(_room.seat_pos(cast["who"]) + Vector2(0, -100)) + o
 	out["desk"] = [(k * q).x, (k * q).y]
-	out["spots"] = RoomView.SPOTS.map(func(s): var v: Vector2 = k * (_room.to_page(s + Vector2(0, -40)) + o); return [v.x, v.y])
+	out["spots"] = _room.spots.map(func(s): var v: Vector2 = k * (_room.to_page(s + Vector2(0, -40)) + o); return [v.x, v.y])
 	var s: Control = _sheet if _sheet != null else _board
 	var r: Rect2 = s.bar()
 	var a: Vector2 = k * (r.position + s.position + o)
@@ -836,7 +847,7 @@ func probe() -> Dictionary:
 	for pid in _room.seats:
 		var v: Vector2 = k * (_room.to_page(_room.seat_pos(pid) + Vector2(0, -100)) + o)
 		out["who"][pid] = [v.x, v.y]
-	out["free"] = _room.free_spots().map(func(at): return RoomView.SPOTS.find(at))
+	out["free"] = _room.free_spots().map(func(at): return _room.spots.find(at))
 	if _question != null:
 		var z: RefCounted = _question.quiz
 		out["ask"] = {"t": snappedf(z.t, 0.1), "phase": z.phase, "busy": _question.busy, "hands": z.hands, "cards": z.cards, "ready": z.ready, "settled": z.settled,
