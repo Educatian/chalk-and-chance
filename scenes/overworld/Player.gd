@@ -1,6 +1,6 @@
 extends Node2D
 ## Grid-locked, tween-stepped movement like a Pokemon overworld (GAME_CONCEPT.md 9.3).
-## Arrow keys move; Z / Enter (ui_accept) interacts with the faced tile.
+## Arrow keys move; Z, Enter or Space interacts with the faced tile.
 ## Visual priority: 4-dir walk sheet (AnimatedSprite2D) > static sprite > placeholder rect.
 
 const Art = preload("res://scripts/Art.gd")
@@ -30,6 +30,7 @@ var _bump_tween: Tween = null
 var _path: Array = []             # tap/click-to-walk: remaining tiles to step through
 var _path_face := Vector2i.ZERO   # after the path, face this way (toward a tapped student)
 var _path_talk := false           # ...and talk to them
+var _talk_frame := -1             # the frame Z went down; ui_accept has no Z in it
 
 ## Walk along a tile path (from InputFeel.grid_path); optionally face and talk at the end.
 func walk_path(path: Array, face: Vector2i = Vector2i.ZERO, talk: bool = false) -> void:
@@ -133,6 +134,8 @@ func _held_dir() -> Vector2i:
 
 ## Taps that land while a step is still tweening are buffered, not dropped.
 func _unhandled_input(event: InputEvent) -> void:
+	if InputFeel.is_talk_press(event):
+		_talk_frame = Engine.get_process_frames()
 	if not _moving or not (event is InputEventKey or event is InputEventJoypadButton or event is InputEventAction):
 		return
 	if not event.is_pressed() or event.is_echo():
@@ -196,8 +199,8 @@ func _process(delta: float) -> void:
 		_walking = true
 		_start_walk()
 		_try_move(dir)
-	elif Input.is_action_just_pressed("ui_accept"):
-		# ui_accept already covers Enter and Space; a raw is_key_pressed check here
+	elif Input.is_action_just_pressed("ui_accept") or _talk_frame == Engine.get_process_frames():
+		# ui_accept covers Enter and Space, _talk_frame covers Z. A raw is_key_pressed check
 		# would re-trigger the interaction every frame while the key is held.
 		_walking = false
 		_turn_hold = 0.0

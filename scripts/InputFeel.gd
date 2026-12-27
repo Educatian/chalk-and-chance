@@ -58,6 +58,18 @@ static func is_skip_press(event: InputEvent) -> bool:
 	return false
 
 
+## True for a fresh press of Z, the key the classroom prompt names. With a Korean keyboard
+## active the browser reports the letter as a Hangul one, so the key's position counts too,
+## except where another Latin letter sits there (W on a French keyboard walks).
+static func is_talk_press(event: InputEvent) -> bool:
+	if not (event is InputEventKey) or not event.pressed or event.echo:
+		return false
+	var k := event as InputEventKey
+	if k.ctrl_pressed or k.alt_pressed or k.meta_pressed:
+		return false
+	return k.keycode == KEY_Z or (k.physical_keycode == KEY_Z and not (k.keycode >= KEY_A and k.keycode <= KEY_Z))
+
+
 ## Remembers the last direction tapped while a step was in flight, for a short window,
 ## so a quick tap during a step is not lost (input buffering, cf. "Celeste & Forgiveness").
 class MoveBuffer:

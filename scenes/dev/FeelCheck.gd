@@ -24,6 +24,8 @@ func _key(code: Key, pressed := true, echo := false) -> InputEventKey:
 func _ready() -> void:
 	_check_hotkeys()
 	_check_skip()
+	_check_talk_key()
+	await _check_talk_in_room()
 	_check_move_buffer()
 	_check_grid_path()
 	await _check_hotkey_press()
@@ -182,6 +184,60 @@ func _check_skip() -> void:
 	pad.pressed = true
 	_ok("pad button skips", InputFeel.is_skip_press(pad))
 	_ok("mouse motion does not skip", not InputFeel.is_skip_press(InputEventMouseMotion.new()))
+
+func _check_talk_key() -> void:
+	_ok("Z talks", InputFeel.is_talk_press(_key(KEY_Z)))
+	_ok("holding Z does not talk again", not InputFeel.is_talk_press(_key(KEY_Z, true, true)))
+	_ok("letting go of Z does not talk", not InputFeel.is_talk_press(_key(KEY_Z, false)))
+	_ok("X does not talk", not InputFeel.is_talk_press(_key(KEY_X)))
+	var hangul := _key(0x314B as Key)   # what the Z key types on a Korean keyboard
+	hangul.physical_keycode = KEY_Z
+	_ok("Z on a Korean keyboard talks", InputFeel.is_talk_press(hangul))
+	var french_w := _key(KEY_W)
+	french_w.physical_keycode = KEY_Z
+	_ok("W on a French keyboard still walks", not InputFeel.is_talk_press(french_w))
+	var undo := _key(KEY_Z)
+	undo.ctrl_pressed = true
+	_ok("Ctrl+Z does not talk", not InputFeel.is_talk_press(undo))
+
+## A room with one student everywhere, to count how often a key opens a talk.
+class OneStudentRoom:
+	extends Node2D
+	const TILE := 32
+	const PX_PER_TEXEL := 2.0
+	var input_locked := false
+	var talks := 0
+	func npc_at(_t: Vector2i) -> Dictionary: return {"persona_id": "x"}
+	func is_walkable(_t: Vector2i) -> bool: return false
+	func start_encounter(_n: Dictionary) -> void: talks += 1
+
+func _press_key(code: Key) -> void:
+	for down in [true, false]:
+		Input.parse_input_event(_key(code, down))
+		await get_tree().process_frame
+		await get_tree().process_frame
+
+## The key named in "Press Z to talk" reaches the player, once per press, like Enter and Space.
+func _check_talk_in_room() -> void:
+	var room := OneStudentRoom.new()
+	add_child(room)
+	var player = load("res://scenes/overworld/Player.gd").new()
+	player.overworld = room
+	room.add_child(player)
+	await get_tree().process_frame
+	for k in [KEY_Z, KEY_ENTER, KEY_SPACE]:
+		room.talks = 0
+		await _press_key(k)
+		_ok("%s opens one talk" % OS.get_keycode_string(k), room.talks == 1)
+	room.talks = 0
+	await _press_key(KEY_X)
+	_ok("X opens none", room.talks == 0)
+	room.input_locked = true
+	await _press_key(KEY_Z)
+	room.input_locked = false
+	await get_tree().process_frame
+	_ok("Z behind an open card opens none, then or later", room.talks == 0)
+	room.queue_free()
 
 func _check_move_buffer() -> void:
 	var b := InputFeel.MoveBuffer.new()
