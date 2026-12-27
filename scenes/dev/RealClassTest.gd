@@ -78,6 +78,7 @@ func _ready() -> void:
 		_check_work_rules()
 	if part in ["", "walk"]:
 		await _check_walk()
+		await _check_friends()
 	for cause in ReturnModel.CAUSES:
 		if part in ["", "work_" + cause]:
 			await _check_work(cause)
@@ -492,11 +493,11 @@ func _check_work_rules() -> void:
 				who[d["who"]] = true
 				kinds[d["who"] + d["kind"]] += 1
 				wrong += int(d["who"] == talker)
-			wrong += int(who.size() != 4)
+			wrong += int(who.size() != 7)
 			for p in who:
 				n[p] += 1
 	var v := _spread(n)
-	_ok("four need a hand, never the talker, all eight about equally often (%d to %d of 24000)" % v, wrong == 0 and v[0] > 11550 and v[1] < 12450)
+	_ok("everyone but the talker needs a hand, all eight about equally often (%d to %d of 24000)" % v, wrong == 0 and v[0] > 20700 and v[1] < 21300)
 	var even: float = 24000.0 * T["slots"].size() / 24.0
 	v = _spread(kinds)
 	_ok("and no kind of trouble goes with a pupil (%d to %d)" % v, v[0] > 0.94 * even and v[1] < 1.06 * even)
@@ -551,6 +552,9 @@ func _check_work_rules() -> void:
 func _check_pages() -> void:
 	var bad := 0
 	var seen := {}
+	var looks := {}
+	var full := 0
+	var hand := 0
 	for parts in [5, 6, 8]:
 		for look in 400:
 			var p: RefCounted = PageModel.new().setup("lines", parts, look * 37)
@@ -568,21 +572,28 @@ func _check_pages() -> void:
 			p.they_do(p.theirs())
 			bad += int(not p.is_done())
 			p = PageModel.new().setup("count", parts, look)
-			bad += int(p.is_done() or p.wrote == parts or p.wrote == p.top or p.cells.size() != p.top)
-			p.touch(0)
+			bad += int(p.is_done() or p.wrote == parts or p.wrote <= p.top or p.cells.size() != p.top)
+			for i in 2:
+				p.touch(i)
+			bad += int(p.ready())
+			p.touch(2)
+			looks["%s%s%d" % [p.by_hand, p.want, p.wrote]] = true
 			bad += int(not p.alone() or p.wrote != parts or p.over > 0)
 			p = PageModel.new().setup("fine", parts, look)
-			bad += int(p.is_done() or p.cells.size() != p.top - 2 or p.cells.is_empty() or p.top >= parts or p.wrote != parts or p.ready())
+			bad += int(p.is_done() or p.cells.is_empty() or p.top >= parts or p.wrote != parts or p.ready())
+			full += int(p.cells.size() == p.top)
+			hand += int(p.by_hand)
 			p.hold(1, 2.3)
 			p.drop(1)
 			bad += int(p.lines[1] != 2.0)                            # a right line goes back
 			p.tick()
 			bad += int(not p.alone() or p.over > 0)
 	_ok("uneven lines, a wrong count, or nothing at all: each plain on the page, each put right by a bit from you and the rest from them (%d, %d places)" % [bad, seen.size()], bad == 0 and seen.size() > 12)
+	_ok("how it is drawn gives nothing away: a page that is fine can be finished or not, by hand or in print (%d, %d of 1200; %d looks of a wrong count)" % [full, hand, looks.size()], full > 200 and full < 600 and hand > 400 and hand < 800 and looks.size() > 40)
 	var T: Dictionary = _new("hard").T["work"]
 	var ends := []
 	for kind in PageModel.KINDS:
-		var m = WorkModel.new().setup([{"at": 0.0, "who": PRIYA, "kind": kind, "parts": 6, "look": 3}], T)
+		var m = WorkModel.new().setup([{"at": 0.0, "who": PRIYA, "kind": kind, "parts": 6, "look": 14}], T)
 		m.tick(DT, DT, false)
 		var p: RefCounted = m.come(PRIYA)["page"]
 		match kind:
@@ -661,6 +672,43 @@ func _check_walk() -> void:
 	s.queue_free()
 	await get_tree().process_frame
 
+## Everything about the friend goes to one classmate, for all eight, side by side and across the room.
+func _check_friends() -> void:
+	var wrong := []
+	for pid in Casting.pupils():
+		for far in [false, true]:
+			var s := _work_scene({"cause": "friend", "who": pid})
+			var r = s._room
+			s.work.plan.clear()
+			r.teacher.position = Vector2(480, 408)
+			if far:
+				r.chosen = pid
+				r._home[pid] = r.free_spots()[0]
+				(r.seats[pid]["h"] as Node2D).position = r._home[pid]
+			for loud in [false, true]:
+				s.model.t = 20.0
+				s.model.phase = "loud" if loud else "calm"
+				s.model.strength = 1.0
+				s.model.next_in = 1.0
+				s.model.loud_for = 0.0
+				var other: String = r.friend
+				var to := 0
+				var back := 0
+				var front := 0
+				var sent := 0
+				for i in 430:
+					s.model.next_in = 1.0
+					r._process(1.0 / 60.0)
+					to += int(r.seats[pid]["frame"] == r._side(pid, r.seat_pos(other)))
+					back += int(r.seats[other]["frame"] == r._side(other, r.seat_pos(pid)))
+					front += int(r.seats[pid]["frame"] == 8 or r.seats[other]["frame"] == 8)
+					sent += int(r._slip.visible)
+				if to < 250 or back < 100 or front > 0 or (sent == 0) != (loud and not far):
+					wrong.append([pid, far, loud, to, back, front, sent])
+			s.queue_free()
+			await get_tree().process_frame
+	_ok("two friends: turned to each other, a note between them, never a face for the teacher; the same for all eight, near and far (%s)" % [wrong], wrong.is_empty())
+
 ## Whole lessons, played by a simple rule: go to whoever has a hand up, see to the noise, leave one page halfway.
 func _check_work(cause: String) -> void:
 	Engine.time_scale = 8.0
@@ -704,7 +752,7 @@ func _check_work(cause: String) -> void:
 							pg.hold(pg.off[0], pg.off[0] + 1.0)
 							s._sheet._drop_at(pg.off[0])
 						elif pg.kind == "count":
-							s._sheet._tap_part(0)
+							s._sheet._tap_part(pg.touched.size())
 						else:
 							s._sheet._tap_box()
 			continue
@@ -733,9 +781,9 @@ func _check_work(cause: String) -> void:
 	for d in rev.rows() + rev.visits():
 		text += d["text"] + "\n"
 	_ok("%s: a whole lesson in %.0f s: %d pages finished, one left halfway and kept %s, at most %d things at once, something else going on while helping %s, talker met (%.1f)" % [cause, s.model.t, done, kept, most, meanwhile, s.model.fit],
-		s.model.t < 256.0 and done >= 5 and kept and kinds.size() == 3 and most <= 3 and meanwhile and s.model.fit >= 1.0)
+		s.model.t < 256.0 and done >= 8 and kept and kinds.size() == 3 and most <= 3 and meanwhile and s.model.fit >= 1.0)
 	_ok("%s: out of sight is always marked at the edge (%d of %d)" % [cause, marked, unseen], unseen > 20 and marked >= unseen * 0.97)
-	_ok("%s: the last pages are whole sentences" % cause, rev.lanes().size() == 5 and text != "" and not "{" in text and not "v_" in text and not "_work" in text)
+	_ok("%s: the last pages are whole sentences" % cause, rev.lanes().size() == 8 and text != "" and not "{" in text and not "v_" in text and not "_work" in text)
 	s.queue_free()
 	await get_tree().process_frame
 	var last: Dictionary = RealClassLog.read(DIARY).back()

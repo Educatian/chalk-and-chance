@@ -39,8 +39,8 @@ def open_eyes(f, pid):
         f[29:31, 17:23] = f[27, 20]
 
 
-def hands_down(f, side):
-    teal, dark = f[37, 11].copy(), np.array((22, 58, 62, 255), np.uint8)
+def hands_down(f, side, top=34):
+    teal, dark = f[37, 11].copy(), np.array((52, 122, 122, 255), np.uint8)
     if side == 0:
         shade = f[38, 11].copy()
         for y in range(33, 41):
@@ -48,7 +48,7 @@ def hands_down(f, side):
                 r, g, b, _ = [int(v) for v in f[y, x]]
                 if y >= 35 or (r > g + 12 and r > 60) or (y == 34 and max(r, g, b) < 90):
                     f[y, x] = teal
-            if y >= 34:
+            if y >= top:
                 f[y, 19] = dark                # the cardigan's edge, and an arm either side
                 f[y, 13] = f[y, 26] = dark
                 f[y, 12] = f[y, 27] = shade
@@ -80,7 +80,10 @@ def main():
     p = os.path.join(OUT, 'realclass', 'meilin_anxious_down.png')
     a = np.array(Image.open(p).convert('RGBA'))
     for i in (0, 1):
-        hands_down(a[:, i * 40:(i + 1) * 40], 0)
+        g = a[:, i * 40:(i + 1) * 40]
+        hands_down(g, 0, 37)
+        for y, x0, x1 in ((33, 16, 24), (34, 17, 23), (35, 18, 22)):       # her chin over a white collar
+            g[y, x0:x1] = (244, 192, 140, 255) if y == 33 else (226, 232, 238, 255)
     Image.fromarray(a).save(p)
 
 

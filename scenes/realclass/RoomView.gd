@@ -529,7 +529,7 @@ func _pose_d(s: Dictionary, dt: float) -> int:
 
 ## Two friends with something going on between them: the talker, when that is the reason, and the one it is for.
 func pair() -> bool:
-	return model.cause == "friend" and clued() and not apart() and out == "" and model.phase in ["calm", "loud"] and (model.audible() or not (model.fit >= 1.0 and not model.restless()))
+	return model.cause == "friend" and clued() and out == "" and model.phase in ["calm", "loud"] and (model.audible() or not (model.fit >= 1.0 and not model.restless()))
 
 ## Free to answer: not stuck on a page of their own.
 func _friend_free() -> bool:
@@ -537,17 +537,17 @@ func _friend_free() -> bool:
 
 func _friends(dt: float) -> void:
 	var on := pair()
-	_pass = fposmod(_pass + dt, PASS) if on and not model.audible() else 0.0
+	_pass = fposmod(_pass + dt, PASS if not model.audible() else 3.6) if on else 0.0
 	for p in [talker, friend]:                    # leaning across the gap
 		var other: String = friend if p == talker else talker
 		var lean: bool = on and (model.audible() or _pass > 0.2 and _pass < 5.2) and (p == talker or _friend_free())
 		var b: Node2D = seats[p]["body"]
 		b.position.x = move_toward(b.position.x, signf(seat_pos(other).x - seat_pos(p).x) * 9.0 if lean else 0.0, dt * 60.0)
-	_slip.visible = on and not model.audible() and not near and _friend_free() and _pass > 1.0 and _pass < 3.0
-	var go := smoothstep(1.4, 2.1, _pass)
+	_slip.visible = on and (not model.audible() or apart()) and not near and _friend_free() and _pass > 1.0 and _pass < 3.0
+	var go := smoothstep(1.4, 2.7 if apart() else 2.1, _pass)       # right across the room, if that is where the friend is
 	var a := seat_pos(talker) + Vector2(signf(seat_pos(friend).x - seat_pos(talker).x) * 46.0, -92)
 	var z := seat_pos(friend) + Vector2(signf(seat_pos(talker).x - seat_pos(friend).x) * 30.0, -84)
-	_slip.position = a.lerp(z, go if Juice.motion_ok() else roundf(go)) - Vector2(0, sin(go * PI) * 34.0)
+	_slip.position = a.lerp(z, go if Juice.motion_ok() else roundf(go)) - Vector2(0, sin(go * PI) * (90.0 if apart() else 34.0))
 
 ## The friend: turns round, reads it, laughs, and gets on with the work.
 func _pose_friend(s: Dictionary, beat: float) -> int:

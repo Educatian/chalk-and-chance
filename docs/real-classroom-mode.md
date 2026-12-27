@@ -16,7 +16,9 @@ pupils need the teacher at once. See "The class that never stops" below.
 | Rules for the silent class: hands, freezing, who is heard | `scripts/realclass/SilentModel.gd` |
 | The silent class by hand, and its two bars | `scenes/realclass/Question.gd`, `QuestionBoard.gd` |
 | Rules for work time: who needs help, how long they wait | `scripts/realclass/WorkModel.gd` |
-| Work time: walking, the view, helping, edge marks | `scenes/realclass/WorkTime.gd`, `WorkRoom.gd` |
+| What can be the matter with a pupil's page, and who does which bit | `scripts/realclass/PageModel.gd` |
+| The page under your hand | `scenes/realclass/PageSheet.gd` |
+| Work time: walking, the view, edge marks | `scenes/realclass/WorkTime.gd`, `WorkRoom.gd` |
 | Every timing and strength | `data/real_class/tuning.json` |
 | Every line, English and Korean, and where it came from | `data/real_class/lines.json` |
 | The mode's own diary | `scripts/realclass/RealClassLog.gd` |
@@ -97,14 +99,15 @@ Decided while building, because the design leaves it open:
 
 `?dev_screen=realclass&dev_question=door,signal` (debug web builds only) starts at the question.
 `&dev_who=priya_quiet`, `&dev_case=friend`, `&dev_seed=12` and `&dev_play=3` choose the roles there.
-`REAL_PART` runs one part of the test scene, so the parts can run side by side.
+`REAL_PART` runs one part of the test scene, so the parts can run side by side. The scene starts itself again with
+a fixed 1/60 s per frame, so a busy computer cannot make it fail.
 
 ## What the player can see
 
 | Cause | Before the first noise | What fits |
 |---|---|---|
 | The work is too hard | An empty page, an eraser going back and forth, crumbs | Start one together |
-| Would rather be with the friend at the next desk | Turns to the friend again and again while drawing | Moving either desk |
+| Would rather be with the friend at the next desk | Leans over to one classmate, a note goes across, the classmate reads it, looks back and laughs; neither ever looks at the teacher | Moving either desk |
 | Wants attention | Keeps checking whether the teacher is looking, taps, holds up a drawing of the teacher, then goes back to pretending to work; stops when the teacher turns to the board or stands close | A job, then naming how it went |
 
 The game never names the cause, or a better choice, before the ending. No choice costs anything.
@@ -118,7 +121,14 @@ pupil is being helped the lesson clock and everyone else keep going.
   once, the disruption included. Some raise a hand at once; some go quiet, only stop writing, and raise a hand
   after 15 seconds. A hand left up for 30 seconds comes down with the head on the desk, and goes up again later.
 - One pupil also has the same reason to disrupt as in the board lesson, with the same rules and strengths.
-- Helping means shading the first part together. The teacher can also leave a pupil with the next step and come back.
+- What is the matter shows on the page and is never said. **Uneven lines**: two dividing lines are in the wrong place;
+  slide one and the pupil slides the other. **A wrong count**: the bottom number was counted wrong; put a finger on the
+  parts and the pupil counts on and writes it again. **Nothing**: the page is right and unfinished; a tick in the box is enough.
+  Each kind comes once in every three pages, in a drawn order, never twice running, and none belongs to a pupil.
+- Doing the pupil's bit as well (both lines, writing the number, shading for them) works, but the pencil goes down and the
+  pupil sits looking at the teacher for 8 seconds. A tick on a page that is wrong brings the hand back up over the same mistake.
+- Walk off before helping and the page stays as it was; walk off after a first bit and the pupil finishes alone.
+- With a page open, left and right choose something on it, Enter does it, up and down walk away.
 - A raised hand or talking out of view is heard from that side and gets a mark with the pupil's face at the edge
   of the view. Tapping the mark walks there. Nothing is told by sound alone. A pupil who is quietly stuck, or has
   given up waiting, gets no mark: noticing them is what walking round is for.

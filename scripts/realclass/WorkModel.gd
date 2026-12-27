@@ -1,6 +1,6 @@
 extends RefCounted
-## The class that never stops: who gets stuck while everyone works, and how long they hold out. Four pupils
-## need a hand, sometimes two or three at a time; the talker is ReturnModel's business.
+## The class that never stops: who gets stuck while everyone works, and how long they hold out. Everyone but the
+## talker gets stuck now and then, sometimes two or three at a time; the talker is ReturnModel's business.
 ## Nothing here fails you or scores you. Pure rules: no nodes, no saves. Numbers are in
 ## data/real_class/tuning.json under "work", and they are design guesses.
 const PageModel = preload("res://scripts/realclass/PageModel.gd")
@@ -71,6 +71,11 @@ func tick(dt: float, now: float, noisy: bool) -> void:
 			"alone", "down":
 				d["wait"] += dt
 				d["clock"] -= dt
+				if d["state"] == "alone" and d["page"].ready() and d["clock"] < float(T["alone_for"]) * 0.75:
+					d["beat"] = float(d.get("beat", 0.0)) + dt
+					if d["beat"] > 1.0:                    # you can see it get done
+						d["beat"] = 0.0
+						d["page"].they_do(d["page"].theirs())
 				if d["clock"] <= 0.0:
 					if d["state"] == "alone" and d["page"].alone():       # you had got them going
 						_close(pid, {"alone": true})
@@ -99,7 +104,10 @@ func come(pid: String, talking := "") -> Dictionary:
 
 ## Nothing is left to do on it. Whoever had their own part done for them sits and waits to be told what is next.
 func finish(pid: String) -> void:
-	_close(pid, {"over": desks[pid]["page"].over})
+	var p: RefCounted = desks[pid]["page"]
+	if p.ticked and p.kind == "fine":
+		_note("tick", pid, {"right": true, "over": p.over})
+	_close(pid, {"over": p.over if p.all_yours() else 0})
 
 func _close(pid: String, more: Dictionary) -> void:
 	_note("done", pid, more)
@@ -117,6 +125,6 @@ func leave(pid: String) -> void:
 	d["wait"] = 0.0
 	d["clock"] = float(T["alone_for"])
 	if d["page"].ticked:
-		_note("tick", pid, {"right": d["kind"] == "fine"})
+		_note("tick", pid, {"right": d["kind"] == "fine" or d["page"].ready(), "over": d["page"].over})
 	else:
 		_note("left", pid, {"going": d["page"].ready()})

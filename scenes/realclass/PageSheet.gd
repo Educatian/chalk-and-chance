@@ -67,7 +67,7 @@ func _part(p: Vector2) -> int:
 func _line(p: Vector2) -> int:
 	if bar().grow_individual(0, 12, 0, 12).has_point(p):
 		for i in b - 1:
-			if absf(p.x - _x(page.lines[i])) < (17.0 if page.kind == "lines" else 8.0) and not (_move.size() > 1 and _move[0] == "line" and _move[1] == i):
+			if absf(p.x - _x(page.lines[i])) < (17.0 if page.by_hand else 8.0) and not (_move.size() > 1 and _move[0] == "line" and _move[1] == i):
 				return i
 	return -1
 
@@ -276,20 +276,20 @@ func _draw() -> void:
 	draw_rect(Rect2(7, 7, size.x - 14, size.y - 14), Color("fdf8ea"))
 	var f := UiKit.pixel_font()
 	var mid := size.y * 0.5
-	var by_hand: bool = page.kind == "count"
-	var num := PENCIL if by_hand else PRINT
+	var count: bool = page.kind == "count"
+	var num := PENCIL
 	_num(f, str(a), Vector2(52, mid - 22), 32, num)
 	draw_rect(Rect2(33, mid - 2, 38, 4), num)
 	var writing: bool = not _move.is_empty() and _move[0] == "write"
-	if by_hand and (page.wrote == b or writing):              # rubbed out, and written again
+	if count and (page.wrote == b or writing):              # rubbed out, and written again
 		for i in 5:
 			draw_line(Vector2(36 + i * 7, mid + 34), Vector2(42 + i * 7, mid + 12), Color(PENCIL, 0.22), 3.0)
 	if not writing or _at > 0.55:
-		_num(f, str(b if writing else page.wrote), Vector2(52, mid + 24), 32, YOURS if by_hand and page.wrote == b and page.over > 0 else num)
+		_num(f, str(b if writing else page.wrote), Vector2(52, mid + 24), 32, YOURS if count and page.wrote == b and page.over > 0 else num)
 	for i in b:
 		var r := _cell(i)
 		if page.cells.has(i):
-			_shade(r, 1.0, PENCIL if page.cells[i] and page.kind != "count" else (YOURS if page.kind == "fine" else PRINT.lightened(0.35)))
+			_shade(r, 1.0, PENCIL if page.cells[i] else YOURS)
 		elif not _move.is_empty() and _move[0] == "shade" and _move[1] == i:
 			_shade(r, _at, PENCIL)
 	draw_rect(bar(), PRINT, false, 3.0)
@@ -298,7 +298,7 @@ func _draw() -> void:
 		var mine := _grab == i
 		if mine:
 			draw_rect(Rect2(x - 6, bar().position.y - 6, 12, bar().size.y + 12), Color(Color("f0bd4a"), 0.75))
-		if page.kind == "lines":                       # drawn by hand
+		if page.by_hand:
 			for k in 6:
 				var h := bar().size.y / 6.0
 				draw_rect(Rect2(x - 2.0 + [0, 1, 0, -1, 0, 1][(k + i) % 6], bar().position.y + k * h, 4, h + 1), PENCIL)

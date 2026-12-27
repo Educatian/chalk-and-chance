@@ -223,7 +223,7 @@ func _pose(pid: String, dt: float) -> void:
 		"with":
 			f = 5 if int(beat * 2.0) % 4 != 1 else 7
 			s["busy"] = bool(work.desks[pid].get("busy", false))
-			if work.desks[pid]["page"].over > 0 and not s["busy"]:       # you are doing it: pencil down, looking at you
+			if work.desks[pid]["page"]._last_yours and work.desks[pid]["page"].over > 0 and not s["busy"]:       # you are doing it: pencil down, looking at you
 				f = _side(pid, teacher.position)
 		"idle":                                       # and now?
 			f = 6 if fposmod(beat, 2.3) < 0.14 else _side(pid, teacher.position)

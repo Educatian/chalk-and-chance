@@ -12,6 +12,7 @@ const MARK := 32.0
 var work: RefCounted
 var helping := ""                        # whose page lies in front of you
 var _praised := 0
+var _keyed := 0
 var _pages := 0
 var _lent_n := -1
 var marks: Array = []                    # what is going on out of sight: {pid, what, at, to}
@@ -265,6 +266,9 @@ func _input(e: InputEvent) -> void:
 			if e.is_action(a):
 				get_viewport().set_input_as_handled()       # arrows walk; Tab reaches the buttons
 				if e.pressed and _sheet is PageSheet and a in ["ui_left", "ui_right"]:
+					if _keyed < 3 and _sheet.sel < 0:
+						_keyed += 1
+						_tell_hint(Lines.say("h_keys"))
 					_sheet.arrow(1 if a == "ui_right" else -1)
 				return
 		if e.pressed and not e.echo:
@@ -349,7 +353,7 @@ func _help(pid: String, asked := true) -> void:
 		var was: String = work.state(pid)
 		d = work.come(pid, cast["who"] if model.audible() else "")
 		var said: int = work.log.filter(func(e): return e["what"] == "visit").size() % 3        # never says which kind of trouble it is
-		_say(pid, Lines.say("h_ticked" if d["page"].tick_before else ("h_back" if back else ("h_quiet" if was == "quiet" else "h_look" + ["", "_2", "_3"][said]))), 3.2)
+		_say(pid, Lines.say("h_ticked" if d["page"].tick_before else ("h_back" if back else ("h_quiet" + ["", "_2"][said % 2] if was == "quiet" else "h_look" + ["", "_2", "_3"][said]))), 3.2)
 		_sheet = PageSheet.new()
 		_sheet.position = Vector2(8, 420)
 		_sheet.size = Vector2(944, 112)
@@ -357,7 +361,7 @@ func _help(pid: String, asked := true) -> void:
 		_sheet.setup(d["page"])
 		_sheet.think = float(work.T["think"])
 		_sheet.skin = WorkRoom.SKIN.get(pid, _sheet.skin)
-		_sheet.touched.connect(func(): _tell_hint(""))
+		_sheet.acted.connect(func(_w): _tell_hint(""))
 		_sheet.acted.connect(_on_page)
 		_sheet.finished.connect(_page_done)
 		_pages += 1
@@ -401,10 +405,10 @@ func _page_done() -> void:
 	if not p.is_done():                                 # your tick: the page goes back, and they go on with it
 		_shut = 0.7
 		_say(helping, Lines.say("h_nod" + ("" if _pages % 2 == 1 else "_2")), 2.4)
-	elif p.over > 0:
+	elif p.all_yours():
 		_shut = 1.6
 	else:
-		_say(helping, Lines.say("h_done_" + p.kind).format({"n": p.parts, "w": p.parts - p.top}), 2.4)
+		_say(helping, Lines.say("h_right" if p.ticked and p.over == 0 else "h_done_" + p.kind).format({"n": p.parts, "w": p.first}), 2.4)
 
 func _praise() -> String:
 	_praised += 1
@@ -446,7 +450,7 @@ func _close_page() -> void:
 	if _lent.is_empty():
 		if work.state(helping) == "with":
 			if work.desks[helping]["page"].is_done():
-				if work.desks[helping]["page"].over > 0:
+				if work.desks[helping]["page"].all_yours():
 					_say(helping, Lines.say("h_next"), 3.0)
 				work.finish(helping)
 			else:                                        # ticked
@@ -665,7 +669,7 @@ func probe() -> Dictionary:
 	if _sheet is PageSheet:
 		var p: RefCounted = _sheet.page
 		var here := func(x: float, y: float) -> Array: return spot.call(_sheet.position + Vector2(x, y))
-		out["page"] = {"kind": p.kind, "parts": p.parts, "off": p.off, "wrote": p.wrote, "touched": p.touched.size(), "open": _sheet.open, "over": p.over,
+		out["page"] = {"kind": p.kind, "parts": p.parts, "off": p.off, "want": p.want, "ready": p.ready(), "wrote": p.wrote, "touched": p.touched.size(), "open": _sheet.open, "over": p.over,
 			"lines": range(p.lines.size()).map(func(i): return here.call(_sheet._x(p.lines[i]), 56.0)), "right": range(p.lines.size()).map(func(i): return here.call(_sheet._x(i + 1.0), 56.0)),
 			"cells": range(p.parts).map(func(i): return here.call(_sheet._cell(i).get_center().x, 56.0) + [p.cells.has(i)]), "box": here.call(_sheet.box().get_center().x, 56.0), "number": here.call(52.0, 80.0)}
 	out["noise"] = model.audible()

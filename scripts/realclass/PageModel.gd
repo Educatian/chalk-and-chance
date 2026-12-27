@@ -1,8 +1,9 @@
 extends RefCounted
 ## The page a stuck pupil has in front of them, and what is the matter with it. Three things can be:
 ##   lines  the bar was divided by hand and two of the lines are in the wrong place
-##   count  the shaded parts were counted against the rest, so the bottom number is wrong
-##   fine   nothing is wrong and two parts are still to do; all it needs is your tick
+##   count  the bottom number was counted wrong: only the parts that are not shaded, or one too many or too few
+##   fine   nothing is wrong, finished or with a part or two still to do; all it needs is your tick
+## How a page is drawn says nothing about which it is: any of them can be divided by hand or in print.
 ## You do a bit, the pupil does the rest. Doing their bit as well is possible, and counted in `over`.
 ## Pure rules: no nodes, no saves, no score.
 const KINDS := ["lines", "count", "fine"]
@@ -12,6 +13,8 @@ var kind := ""
 var parts := 6
 var top := 3
 var wrote := 6                         # the bottom number as it stands on the page
+var by_hand := true                     # the bar was divided with a pencil
+var want: Array = []                   # the parts that get shaded
 var lines: Array = []                  # where each dividing line stands, in parts from the left
 var off: Array = []                    # the lines that are still wrong
 var cells := {}                        # shaded parts -> true if the pupil did it
@@ -19,6 +22,8 @@ var touched: Array = []                # parts counted so far, in order
 var ticked := false
 var tick_before := false               # a tick that turned out to be too soon
 var yours := 0                         # what you have put right
+var first := 6                         # the bottom number as they had it
+var _last_yours := false
 var over := 0                          # what you did that was theirs to do
 
 func setup(kind_: String, parts_: int, look: int) -> RefCounted:
@@ -37,12 +42,23 @@ func setup(kind_: String, parts_: int, look: int) -> RefCounted:
 			for n in 2:
 				lines[off[n]] += 0.44 * (1.0 if (look / (31 + n * 34)) % 2 == 0 else -1.0)
 		"count":
-			top = 3 if parts == 8 and look % 2 == 0 else 2
-			wrote = parts - top
+			top = 2 + look % (parts - 3)
+			var said := [parts - 1, parts + 1]
+			if parts - top > top:                  # what most of them do
+				said += [parts - top, parts - top]
+			wrote = said[(look / 11) % said.size()]
+			by_hand = (look / 5) % 2 == 0
 		"fine":
-			top = 3 + look % (parts - 3)
-	for i in (top - 2 if kind == "fine" else top):
-		cells[i] = true
+			top = 2 + look % (parts - 2)
+			by_hand = (look / 5) % 2 == 0
+	first = wrote
+	want = range(top)
+	if (look / 3) % 3 == 0:                    # not always from the left
+		want = range(parts - top, parts)
+	elif (look / 3) % 3 == 1 and top * 2 <= parts + 1:
+		want = range(top).map(func(i): return i * 2)
+	for i in (maxi(1, top - (look / 13) % 3) if kind == "fine" else top):
+		cells[want[i]] = true
 	return self
 
 func is_done() -> bool:
@@ -51,7 +67,7 @@ func is_done() -> bool:
 			return off.is_empty()
 		"count":
 			return wrote == parts
-	return cells.size() >= top
+	return cells.size() >= top and (ticked or over > 0)
 
 ## You have done enough for the pupil to go on without you.
 func ready() -> bool:
@@ -61,7 +77,7 @@ func ready() -> bool:
 		"lines":
 			return yours > 0
 		"count":
-			return not touched.is_empty()
+			return touched.size() >= 3           # past the ones they counted
 	return ticked or over > 0
 
 ## A line under your finger; it never passes the ones beside it.
@@ -77,6 +93,7 @@ func drop(i: int) -> bool:
 		return false
 	off.erase(i)
 	yours += 1
+	_last_yours = true
 	if off.is_empty():
 		over += 1                             # the second one was theirs
 	return true
@@ -94,14 +111,16 @@ func write() -> bool:
 		return false
 	wrote = parts
 	yours += 1
+	_last_yours = true
 	over += 1
 	return true
 
 func shade(i: int) -> bool:
-	if kind != "fine" or cells.has(i) or is_done():
+	if kind != "fine" or cells.has(i) or not i in want:
 		return false
 	cells[i] = false
 	over += 1
+	_last_yours = true
 	return true
 
 func tick() -> void:
@@ -119,12 +138,17 @@ func theirs() -> Array:
 				if not i in touched:
 					return ["count", i]
 			return ["write", 0]
-	for i in parts:
+	for i in want:
 		if not cells.has(i):
 			return ["shade", i]
 	return []
 
+## The last bit was theirs, and you did it.
+func all_yours() -> bool:
+	return over > 0 and is_done() and _last_yours
+
 func they_do(move: Array) -> void:
+	_last_yours = false
 	match str(move[0]):
 		"line":
 			lines[move[1]] = float(int(move[1]) + 1)

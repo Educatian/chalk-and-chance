@@ -1136,8 +1136,8 @@
   "h_quiet_2": {
    "from": "added",
    "where": "Student",
-   "en": "I got stuck a while ago.",
-   "ko": "아까부터 막혔어요."
+   "en": "I was hoping you'd come by.",
+   "ko": "선생님이 오시길 기다렸어요."
   },
   "h_done_2": {
    "from": "added",
@@ -1190,8 +1190,8 @@
   "h_hands": {
    "from": "added",
    "where": "While they work",
-   "en": "Look at the page first. Lines slide, parts can be counted, the box takes your tick.",
-   "ko": "먼저 종이를 봐요. 선은 밀 수 있고, 칸은 셀 수 있고, 네모에는 확인 표시를 해요."
+   "en": "Look at the page first. Lines slide, parts can be counted, a tick says it is right so far.",
+   "ko": "먼저 종이를 봐요. 선은 밀 수 있고, 칸은 셀 수 있고, 지금까지 맞으면 네모에 표시해요."
   },
   "h_free": {
    "from": "added",
@@ -1270,6 +1270,24 @@
    "where": "Ending",
    "en": "You did {name}'s part as well, and {name} waited to be told what came next.",
    "ko": "{name}가 할 부분까지 해 주자, {name}는 다음에 할 일을 기다렸어요."
+  },
+  "h_right": {
+   "from": "added",
+   "where": "Student",
+   "en": "Oh, it was right.",
+   "ko": "아, 맞게 했네요."
+  },
+  "h_keys": {
+   "from": "added",
+   "where": "While they work",
+   "en": "Left and right choose, Enter does it. Up or down walks away.",
+   "ko": "왼쪽, 오른쪽으로 고르고 엔터로 해요. 위, 아래를 누르면 자리를 떠요."
+  },
+  "v_nod_over": {
+   "from": "added",
+   "where": "Ending",
+   "en": "The page was fine. You did a bit that {name} could have done, then ticked it.",
+   "ko": "종이는 맞게 되어 있었어요. {name}가 할 수 있는 부분을 조금 해 주고 확인 표시를 했어요."
   }
  }
 }

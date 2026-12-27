@@ -93,7 +93,7 @@ func build_work(m: RefCounted, who: String, work: RefCounted, waiting: Array) ->
 	_sheet("sum_work")
 	var line := Control.new()
 	line.position = Vector2(LEFT, 66)
-	line.size = Vector2(WIDE, 42.0 * lanes().size() + 20.0)
+	line.size = Vector2(WIDE, _row_h() * lanes().size() + 20.0)
 	line.mouse_filter = MOUSE_FILTER_IGNORE
 	line.draw.connect(_draw_lanes.bind(line))
 	_page.add_child(line)
@@ -134,6 +134,9 @@ func short_rows() -> Array:
 			d["text"] += " " + Lines.say(("r_more" if d["w"] == "back" else "r_did") + ("" if d["more"] == 1 else "_times")).format({"n": d["more"]})
 	return out
 
+func _row_h() -> float:
+	return 42.0 if lanes().size() < 6 else 27.0
+
 func lanes() -> Array:
 	var who := []
 	for e in _work.log:
@@ -149,9 +152,11 @@ func _draw_lanes(n: Control) -> void:
 	var w := n.size.x - x0
 	var f := get_theme_default_font()
 	var who := lanes()
+	var tall := _row_h()
+	var k := tall / 42.0
 	for i in who.size():
-		var y := i * 42.0
-		n.draw_texture_rect_region(load("res://assets/v3/realclass/%s_seat.png" % who[i]), Rect2(0, y, 38, 40), Rect2(4, 3, 32, 34))
+		var y := i * tall - (42.0 - tall) * 0.5
+		n.draw_texture_rect_region(load("res://assets/v3/realclass/%s_seat.png" % who[i]), Rect2(6, y + 21 - 20 * k, 38 * k, 40 * k), Rect2(4, 3, 32, 34))
 		n.draw_string(f, Vector2(44, y + 26), Lines.who(who[i]), HORIZONTAL_ALIGNMENT_LEFT, 82, mini(UiText.fs(14), 18), INK)
 		n.draw_rect(Rect2(x0, y + 10, w, 22), Color("e9dcc0"))
 		if who[i] == talker:
@@ -189,7 +194,7 @@ func _draw_lanes(n: Control) -> void:
 				by = t
 	for m in 5:
 		var x := x0 + m * 60.0 / span * w
-		n.draw_string(f, Vector2(x - (0.0 if m == 0 else (26.0 if m == 4 else 12.0)), who.size() * 42.0 + 12), "%d:00" % m, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("8a7a66"))
+		n.draw_string(f, Vector2(x - (0.0 if m == 0 else (26.0 if m == 4 else 12.0)), who.size() * tall + 12), "%d:00" % m, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("8a7a66"))
 
 ## Where you went, and who else wanted you just then.
 func visits() -> Array:
@@ -210,7 +215,7 @@ func visits() -> Array:
 					var after: Array = _work.log.filter(func(d): return d["who"] == e["who"] and d["t"] > e["t"])
 					key = "v_going" if e["going"] and not after.is_empty() and after[0]["what"] == "done" else "v_left"
 				elif e["what"] == "tick":
-					key = "v_nod" if e["right"] else "v_tick"
+					key = ("v_nod" if int(e["over"]) == 0 else "v_nod_over") if e["right"] else "v_tick"
 				elif int(e.get("over", 0)) > 0:
 					key = "v_over"
 				for i in range(said.size() - 1, -1, -1):

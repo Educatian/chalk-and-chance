@@ -82,11 +82,11 @@ static func question(seed_: int, n: int, first: String, pairs: Dictionary) -> Di
 			ideas[p] = others.pop_back()
 	return {"first": first, "talkers": talkers, "slower": shuffled(pupils().filter(func(p): return p != first), r), "ideas": ideas}
 
-## The working lesson: which three need a hand besides the talker, when, and with what. Everyone but the
-## talker is equally likely, and each kind of trouble comes once in the first three and once in the next.
+## The working lesson: who needs a hand, when, and with what. Everyone but the talker does,
+## in a drawn order, and each kind of trouble comes once in every three.
 static func work(seed_: int, n: int, talker: String, slots: Array) -> Array:
 	var r := rng(seed_, "work", n)
-	var four := shuffled(pupils().filter(func(p): return p != talker), r).slice(0, 4)
+	var rest := pupils().filter(func(p): return p != talker)
 	var out := []
 	var kinds := []
 	var asks := []
@@ -99,12 +99,12 @@ static func work(seed_: int, n: int, talker: String, slots: Array) -> Array:
 			if kinds[0] == before:
 				kinds.reverse()
 			asks = shuffled([true, true, false], r)       # one in three puts no hand up, whatever the trouble
-		if i % 4 == 0:
-			var last: String = order[3] if i > 0 else ""
-			order = shuffled(four, r)
+		if i % 7 == 0:
+			var last: String = order[6] if i > 0 else ""
+			order = shuffled(rest, r)
 			if order[0] == last:                  # nobody twice in a row
 				order.reverse()
-		var who: String = order[i % 4]
+		var who: String = order[i % 7]
 		var parts: int = [5, 6, 8].filter(func(n): return n != had.get(who, 0))[r.randi_range(0, 1)]       # a new problem each time
 		had[who] = parts
 		out.append({"at": float(slots[i]) + r.randf_range(-2.0, 2.0), "who": who, "kind": kinds[i % 3], "parts": parts, "look": r.randi_range(0, 99999), "quiet": not asks[i % 3]})
