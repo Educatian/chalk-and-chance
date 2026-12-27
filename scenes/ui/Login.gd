@@ -6,6 +6,8 @@ const BrandLogo = preload("res://scripts/BrandLogo.gd")
 const Art = preload("res://scripts/Art.gd")
 const Crisp = preload("res://scripts/Crisp.gd")
 const Walker = preload("res://scenes/overworld/Walker.gd")
+const Hands = preload("res://scripts/Hands.gd")
+const RealLines = preload("res://scripts/realclass/Lines.gd")
 ## Landing and learner sign-in. The demo path stays one click, while class sign-in remains
 ## available for saved course progress.
 
@@ -84,6 +86,18 @@ func _ready() -> void:
 	open_form.visible = not is_course
 	_apply_button_style(open_form, false)
 	_menu.add_child(open_form)
+
+	# A separate mode with its own page and its own diary; the lessons and their records are not part of it.
+	var real := Hands.unlogged(Button.new())
+	real.name = "RealClassroom"
+	real.text = RealLines.say("entry")
+	real.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	real.custom_minimum_size = Vector2(col_w, HubUi.TAP)
+	real.visible = not is_course
+	_apply_button_style(real, false)
+	real.pressed.connect(func(): SceneRouter.change_scene("res://scenes/realclass/RealClass.tscn", {"from": "res://scenes/ui/Login.tscn"}))
+	_menu.add_child(real)
+	open_form.pressed.connect(func(): real.visible = not real.visible)      # the form needs the room
 
 	# The class form folds away until asked for (course links open it straight away).
 	_class_box = VBoxContainer.new()

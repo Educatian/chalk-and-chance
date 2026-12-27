@@ -85,3 +85,11 @@ for at in (0, .055):
 put(b, wood(.1, 320, 50), .06, .5); save('snip', b, .34)
 m = int(.09 * SR); save('lift', band(m, 900, 4200) * hump(m, .3) + .3 * np.sin(2 * np.pi * np.linspace(260, 420, m) * t(.09)[:m]) * hump(m, .3), .16)
 m = int(.3 * SR); save('toss', band(m, 500, 3600) * hump(m, .45) ** 2, .22)
+# the real-classroom mode: two children whispering (no words), and a pencil drummed on a desk
+b = np.zeros(int(1.1 * SR)); r = np.random.RandomState(5)
+for i in range(7):
+    m = int(r.uniform(.07, .14) * SR); put(b, band(m, 900 + 300 * (i % 3), 3400) * hump(m, .35), .02 + i * .145 + r.uniform(0, .03), r.uniform(.6, 1))
+save('whisper', b, .20)
+b = np.zeros(int(.5 * SR))
+for i, g in enumerate((1, .7, .9)): put(b, wood(.09, 410 + 30 * i, 55, .5), .13 * i, g)
+save('drum', b, .34)

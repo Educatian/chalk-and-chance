@@ -113,7 +113,7 @@ func _build_library() -> void:
 	# The one big cue: a student's idea opens up. A held breath, then a rising warm chord.
 	# Baked: too long to synthesise at boot on a phone.
 	for baked in ["open_mind", "chalk_a", "chalk_b", "wipe", "cards", "tock", "chair", "rumble", "bell", "clearing",
-			"knock", "knock_soft", "dull", "snip", "lift", "toss"]:   # tools/bake_sfx.py
+			"knock", "knock_soft", "dull", "snip", "lift", "toss", "whisper", "drum"]:   # tools/bake_sfx.py
 		_streams[baked] = load("res://assets/audio/sfx/%s.wav" % baked)
 	_streams["stamp"] = _render([_noise(0.07, 0.30, 0.0, 700.0, true), _tone(C4 * 0.5, 0.12, 0.30, "sine")])
 	_streams["step_a"] = _render([_noise(0.05, 0.16, 0.0, 700.0), _sweep(120.0, 80.0, 0.045, 0.16, "sine")])

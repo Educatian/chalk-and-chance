@@ -1,0 +1,608 @@
+extends Control
+## Real classroom, first part: a disruption that comes back. About two minutes of fractions while
+## Deshawn starts talking. No score, no fail, no live AI. It reads the language, text-size, motion
+## and classroom-look settings and touches nothing else of the main game: no save, no events, no uploads.
+const ReturnModel = preload("res://scripts/realclass/ReturnModel.gd")
+const RealClassLog = preload("res://scripts/realclass/RealClassLog.gd")
+const Lines = preload("res://scripts/realclass/Lines.gd")
+const RoomView = preload("res://scenes/realclass/RoomView.gd")
+const ShadeStrip = preload("res://scenes/realclass/ShadeStrip.gd")
+const Review = preload("res://scenes/realclass/RealClassReview.gd")
+const Hands = preload("res://scripts/Hands.gd")
+const UiKit = preload("res://scripts/UiKit.gd")
+const UiText = preload("res://scripts/UiText.gd")
+const FIGURES := [[1, 2], [1, 4], [3, 4], [1, 8], [3, 8], [2, 4], [5, 8], [1, 3], [2, 3], [1, 6], [5, 6], [4, 8]]
+const TRAY := ["paper", "seat", "job", "say", "name"]
+const D := "deshawn_offtask"
+
+var model: RefCounted
+var log_path := RealClassLog.PATH
+var from := "res://scenes/ui/Hub.tscn"
+var playing := false
+var busy := ""                          # the thing you are in the middle of
+var over := false
+var _page: Control
+var _room: Node2D
+var _board: Control
+var _sheet: Control
+var _tray := {}
+var _clock: ColorRect
+var _bubbles := {}
+var _cards: Control
+var _hint: Label
+var _start: Control
+var _fig := 0
+var _turned := 0.0                      # keeps facing the board this long after the last stroke
+var _said_at := {}
+var _job_done := false
+var _drag := ""
+var _ghost: Control
+var _press := Vector2.ZERO
+var _desk_held := false
+var _seed := 0
+var _raw := true
+
+## The main game's recorder notes every key, click and half-minute. While this mode is open it is
+## paused with its own switches, so nothing done here is written to or sent with that stream.
+func _enter_tree() -> void:
+	_raw = Telemetry.capture_raw_input
+	Telemetry.capture_raw_input = false
+	Telemetry.set_process(false)
+
+func _exit_tree() -> void:
+	Telemetry.capture_raw_input = _raw
+	Telemetry.set_process(true)
+
+func setup(data: Dictionary) -> void:
+	from = str(data.get("from", from))
+	_seed = int(data.get("seed", randi()))
+	log_path = str(data.get("log_path", log_path))
+	var cause := str(data.get("cause", ""))
+	if not cause in ReturnModel.CAUSES:
+		cause = RealClassLog.next_cause(ReturnModel.CAUSES, log_path)
+	model = ReturnModel.new().setup(cause, _seed)
+	_build()
+
+## The scene stack has no size of its own, so take the window's: taps on the room land here.
+func _fill() -> void:
+	set_anchors_preset(PRESET_TOP_LEFT)
+	size = get_viewport_rect().size
+
+func _build() -> void:
+	_fill()
+	get_viewport().size_changed.connect(_fill)
+	var back := ColorRect.new()
+	back.color = Color("221a2c")
+	back.mouse_filter = MOUSE_FILTER_IGNORE
+	back.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	add_child(back)
+	_page = Control.new()
+	_page.size = UiText.DESIGN
+	_page.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(_page)
+	UiText.keep_centered(_page)
+	_room = RoomView.new()
+	_page.add_child(_room)
+	_room.build("kr" if bool(GameState.get_setting("korean_classroom", false)) else "us", model)
+	var base := ColorRect.new()                         # the ledge under the board: the desk you teach from
+	base.color = Color("3a2a26")
+	base.position = Vector2(-400, 410)
+	base.size = Vector2(1760, 600)
+	base.mouse_filter = MOUSE_FILTER_STOP
+	_page.add_child(base)
+	var edge := ColorRect.new()
+	edge.color = Color("a4683a")
+	edge.position = Vector2(-400, 410)
+	edge.size = Vector2(1760, 4)
+	_page.add_child(edge)
+	_board = ShadeStrip.new()
+	_board.position = Vector2(8, 420)
+	_board.size = Vector2(456, 112)
+	_page.add_child(_board)
+	_board.setup(FIGURES[0][0], FIGURES[0][1], false, _room._style == "kr")
+	_board.touched.connect(_on_board)
+	_board.finished.connect(_on_figure)
+	_build_tray()
+	_build_top()
+	_build_start()
+
+func _button(text: String, r: Rect2, cb: Callable, primary := false, on: Node = null) -> Button:
+	var b := Hands.unlogged(Button.new())
+	b.text = text
+	b.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if primary:
+		UiKit.style_primary(b, UiText.fs(14))
+	else:
+		UiKit.style_button(b, UiText.fs(14))
+	b.pressed.connect(cb)
+	(on if on != null else _page).add_child(b)
+	b.position = r.position
+	b.size = r.size
+	return b
+
+func _label(text: String, r: Rect2, px: int, c: Color, on: Node = null) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(r.size.x, 0)
+	l.add_theme_font_size_override("font_size", UiText.fs(px))
+	l.add_theme_color_override("font_color", c)
+	l.mouse_filter = MOUSE_FILTER_IGNORE
+	(on if on != null else _page).add_child(l)
+	l.position = r.position
+	l.size = r.size
+	return l
+
+func _build_tray() -> void:
+	for i in TRAY.size():
+		var id: String = TRAY[i]
+		var b := _button("", Rect2(472 + i * 97, 420, 93, 112), _use.bind(id))
+		b.tooltip_text = Lines.say("t_" + id)
+		b.name = "Tray_" + id
+		var pic := TextureRect.new()
+		pic.texture = load("res://assets/v3/ui/rc_%s.png" % id)
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		pic.mouse_filter = MOUSE_FILTER_IGNORE
+		b.add_child(pic)
+		pic.position = Vector2(16, 6)
+		pic.size = Vector2(60, 48)
+		var l := _label(Lines.say("t_" + id), Rect2(3, 56, 87, 52), 13, Color("221a2c"), b)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		l.add_theme_constant_override("line_spacing", -4)
+		b.gui_input.connect(_on_tray_input.bind(id, b))
+		_tray[id] = b
+
+func _build_top() -> void:
+	var p := UiKit.panel("plate")
+	p.position = Vector2(8, 6)
+	p.size = Vector2(330, 40)
+	_page.add_child(p)
+	_label(Lines.say("title"), Rect2(22, 10, 306, 20), 13, Color("f2eedd"))
+	var t := ColorRect.new()                             # the period running out: a bar, no countdown to beat
+	t.color = Color("14201d")
+	t.position = Vector2(22, 34)
+	t.size = Vector2(302, 5)
+	_page.add_child(t)
+	_clock = ColorRect.new()
+	_clock.color = Color("83b0a3")
+	_clock.position = t.position
+	_clock.size = Vector2(0, 5)
+	_page.add_child(_clock)
+	_button(Lines.say("leave"), Rect2(852, 6, 100, 62), _leave).name = "Leave"
+	_hint = _label("", Rect2(280, 380, 400, 24), 14, Color("fdf8ea"))
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(0.13, 0.10, 0.17, 0.88)
+	bg.set_content_margin_all(6)
+	_hint.add_theme_stylebox_override("normal", bg)
+	_hint.hide()
+
+func _build_start() -> void:
+	_start = Control.new()
+	_start.size = UiText.DESIGN
+	_page.add_child(_start)
+	var dim := ColorRect.new()
+	dim.color = Color(0.06, 0.05, 0.12, 0.6)
+	dim.position = Vector2(-400, 0)
+	dim.size = Vector2(1760, 1200)
+	_start.add_child(dim)
+	var card := UiKit.panel("paper")
+	card.position = Vector2(180, 74)
+	card.size = Vector2(600, 372)
+	_start.add_child(card)
+	var h := _label(Lines.say("title"), Rect2(216, 100, 530, 30), 24, Color("221a2c"), _start)
+	h.add_theme_font_override("font", UiKit.pixel_font())
+	var box := VBoxContainer.new()
+	box.position = Vector2(216, 150)
+	box.add_theme_constant_override("separation", 10)
+	_start.add_child(box)
+	for k in ["intro_1", "intro_2", "intro_3"]:
+		_label(Lines.say(k), Rect2(0, 0, 530, 0), 14, Color("3a2a3a"), box)
+	_button(Lines.say("start"), Rect2(500, 366, 246, 62), _begin, true, _start).name = "Start"
+	(_start.get_node("Start") as Button).grab_focus()
+
+func _begin() -> void:
+	_start.queue_free()
+	_start = null
+	playing = true
+	Sfx.play("bell", -10.0)
+	_board.grab_focus()
+
+func _leave() -> void:
+	SceneRouter.change_scene(from)
+
+# --- the lesson ------------------------------------------------------------------------------------
+
+func _on_board() -> void:
+	if not playing or busy != "" and busy != "seat":
+		return
+	if busy == "seat":
+		_cancel()
+	if not _room.at_front():
+		if not _room.walking():
+			_room.walk_to(RoomView.FRONT)
+		return
+	if not _board.is_done():
+		_turned = 1.4
+		_room.writing = true
+
+func _on_figure() -> void:
+	_turned = 0.5
+	_room.lines_done += 1
+	_room.copying = float(model.T["lesson"]["copy_time"])
+	_fig += 1
+
+func _process(dt: float) -> void:
+	if model == null or not playing or over:
+		return
+	_steer(dt)
+	_turned -= dt
+	if _turned <= 0.0 or not _room.at_front():
+		_room.writing = false
+	if not _room.out_of_seat:
+		model.tick(dt, _room.near, not _room.writing)
+	elif model.phase != "answer":
+		model.t += dt
+	var length := float(model.T["lesson"]["length"])
+	_clock.size.x = 302.0 * clampf(model.t / length, 0.0, 1.0)
+	# The next picture goes up once most of the class has the last one.
+	if _board.is_done() and _room.copying <= 0.0 and model.phase != "watched":
+		_board.new_figure(FIGURES[_fig % FIGURES.size()][0], FIGURES[_fig % FIGURES.size()][1])
+	var front: bool = _room.at_front()
+	_board.open = front and model.phase != "watched" and busy == ""
+	var note := ""
+	if not front and busy == "" and not _room.walking():
+		note = Lines.say("board_away")
+	elif _board.is_done() and front:
+		note = Lines.say("board_copy")
+	if note != _board.note:
+		_board.note = note
+		_board.queue_redraw()
+	var free: bool = busy == "" and model.phase in ["calm", "loud", "stopping"]
+	for id in _tray:
+		(_tray[id] as Button).disabled = not free or (id == "name" and not _nameable())
+	_place_bubbles()
+	if (model.t >= length and free and not _room.walking()) or model.t >= float(model.T["lesson"]["hard_stop"]):
+		_end()
+
+func _nameable() -> bool:
+	return model.can_name() and not _room.out_of_seat and (_job_done or float(_room.seats[D]["paper"]) >= 0.5)
+
+func _steer(dt: float) -> void:
+	if busy in ["job", "talk", "sheet"] or model.phase in ["answer", "watched"]:
+		return
+	var v := Vector2(float(Input.is_action_pressed("ui_right")) - float(Input.is_action_pressed("ui_left")),
+		float(Input.is_action_pressed("ui_down")) - float(Input.is_action_pressed("ui_up")))
+	if v != Vector2.ZERO:
+		if busy == "seat":
+			_cancel()
+		_room.steer(v, dt)
+
+func _input(e: InputEvent) -> void:
+	if not playing or over:
+		return
+	if e is InputEventKey:
+		for a in ["ui_left", "ui_right", "ui_up", "ui_down"]:      # arrows walk; Tab reaches the buttons
+			if e.is_action(a) and busy != "talk":
+				get_viewport().set_input_as_handled()
+				return
+		if e.pressed and not e.echo:
+			var n: int = e.keycode - KEY_1
+			if n >= 0 and n < TRAY.size() and not (_tray[TRAY[n]] as Button).disabled:
+				get_viewport().set_input_as_handled()
+				_use(TRAY[n])
+			elif e.is_action("ui_cancel") and busy == "seat":
+				get_viewport().set_input_as_handled()
+				_cancel()
+	elif _desk_held and e is InputEventMouseMotion:
+		_room.hold_desk(_page_at(e.position))
+	elif _desk_held and e is InputEventMouseButton and not e.pressed:
+		_desk_held = false
+		_drop_desk(_page_at(e.position))
+
+func _page_at(p: Vector2) -> Vector2:
+	return p - _page.position
+
+## A tap in the room: a student to walk over to, a spot for the desk, or the floor.
+func _gui_input(e: InputEvent) -> void:
+	if not (playing and not over and e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT):
+		return
+	var p := _page_at(e.position)
+	if p.y > 410.0 or model.phase in ["answer", "watched"]:
+		return
+	if busy == "seat":
+		var i: int = _room.spot_at(p)
+		if i >= 0:
+			_move_to(i)
+		elif _room.over_desk(p):
+			_desk_held = true
+		else:
+			_cancel()
+		return
+	if busy != "":
+		return
+	var who: String = _room.who_at(p)
+	if who != "":
+		_room.walk_to(_room.beside(who))
+	else:
+		var q: Vector2 = _room.to_room(p)
+		_room.walk_to(RoomView.FRONT if q.x < 215.0 else Vector2(clampf(q.x, 60.0, 860.0), RoomView.FRONT_Y))
+
+# --- what you can do about it ----------------------------------------------------------------------------
+
+func _on_tray_input(e: InputEvent, id: String, b: Button) -> void:
+	if b.disabled:
+		return
+	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+		if e.pressed:
+			_press = e.position
+			_drag = id
+		elif _drag != "":
+			var had := _ghost != null
+			_drag = ""
+			if had:
+				var at: Vector2 = b.position + e.position
+				_ghost.queue_free()
+				_ghost = null
+				_drop(id, at)
+	elif e is InputEventMouseMotion and _drag == id:
+		if _ghost == null and e.position.distance_to(_press) > 16.0:
+			var g := TextureRect.new()
+			g.texture = load("res://assets/v3/ui/rc_%s.png" % id)
+			g.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			g.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			g.mouse_filter = MOUSE_FILTER_IGNORE
+			_page.add_child(g)
+			g.size = Vector2(90, 72)
+			_ghost = g
+			Sfx.play("lift", -4.0)
+			if id == "seat":
+				_room.show_spots(true)
+		if _ghost != null:
+			_ghost.position = b.position + e.position - Vector2(45, 60)
+
+func _drop(id: String, at: Vector2) -> void:
+	_room.show_spots(false)
+	if at.y > 412.0:                        # put back
+		Sfx.play("toss", -8.0)
+		return
+	var i: int = _room.spot_at(at) if id == "seat" else -1
+	if i >= 0:
+		busy = "seat"
+		_go_beside(func(): _move_to(i))
+	elif _room.over_desk(at):
+		_use(id)
+	else:
+		Sfx.play("toss", -8.0)
+
+func _go_beside(then: Callable) -> void:
+	var goal: Vector2 = _room.beside(D)
+	if _room.teacher.position.distance_to(goal) > 6.0:
+		_room.walk_to(goal)
+		await _room.arrived
+	if is_inside_tree() and not over:
+		then.call()
+
+func _use(id: String) -> void:
+	if not playing or busy != "" or (_tray[id] as Button).disabled:
+		return
+	match id:
+		"say":
+			_tell()
+		"name":
+			_say("teacher", Lines.say("name_job" if _job_done else "name_work"))
+			_job_done = false
+			model.respond("name")
+			_cheer()
+		"paper":
+			busy = "sheet"
+			_go_beside(_first_step)
+		"seat":
+			busy = "seat"
+			_go_beside(func():
+				_room.show_spots(true)
+				_tell_hint(Lines.say("seat_pick")))
+		"job":
+			busy = "job"
+			_go_beside(_give_job)
+
+func _tell_hint(t: String) -> void:
+	_hint.text = t
+	_hint.visible = t != ""
+
+func _cancel() -> void:
+	busy = ""
+	_desk_held = false
+	_room.show_spots(false)
+	_tell_hint("")
+
+## A small lift when something is named; the same whatever the cause.
+func _cheer() -> void:
+	Sfx.play("look", -2.0, 1.1)
+
+func _wait(s: float) -> void:
+	await get_tree().create_timer(s, false).timeout
+
+func _tell() -> void:
+	busy = "talk"
+	_say("teacher", Lines.say("say"))
+	var back: bool = model.respond("say")
+	if not back:
+		await _wait(0.7)
+		busy = ""
+		return
+	await _wait(1.1)
+	_say(D, Lines.say("talkback"), 60.0)
+	await _wait(0.5)
+	_cards = Control.new()
+	_page.add_child(_cards)
+	var cover := ColorRect.new()
+	cover.color = Color("3a2a26")
+	cover.position = Vector2(-400, 414)
+	cover.size = Vector2(1760, 600)
+	_cards.add_child(cover)
+	var i := 0
+	for k in ["short", "later", "argue"]:
+		var b := _button(Lines.say(k), Rect2(8 + i * 316, 420, 312, 112), _answer.bind(k), false, _cards)
+		b.name = "Say_" + k
+		if i == 0:
+			b.grab_focus()
+		i += 1
+
+func _answer(how: String) -> void:
+	_cards.queue_free()
+	_cards = null
+	_unsay(D)
+	_say("teacher", Lines.say(how))
+	model.answer(how)
+	if how == "argue":
+		Sfx.play("dull", -2.0)
+		await _wait(float(model.T["talk_back"]["watch"]) - 1.0)
+	elif how == "short":
+		await _wait(1.0)
+		_room.walk_to(RoomView.FRONT)
+	busy = ""
+
+## The sheet slides across the desk: you shade the first part, and the next is theirs.
+func _first_step() -> void:
+	_say("teacher", Lines.say("paper"))
+	await _wait(1.3)
+	_say(D, Lines.say("stuck" if model.cause == "hard" and model.fit < 1.0 else "know"), 4.5)
+	_sheet = ShadeStrip.new()
+	_sheet.position = Vector2(8, 420)
+	_sheet.size = Vector2(944, 112)
+	_page.add_child(_sheet)
+	_sheet.setup(2, 4, true, false)
+	_tell_hint(Lines.say("paper_yours"))
+	_sheet.grab_focus()
+	Sfx.play("cards", -4.0)
+	if Juice.motion_ok():
+		_sheet.position.y = 540
+		create_tween().tween_property(_sheet, "position:y", 420.0, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	while is_instance_valid(_sheet) and _sheet.done.is_empty():
+		await _sheet.part_done
+	_sheet.open = false
+	_tell_hint("")
+	var hard: bool = model.cause == "hard" and model.fit < 1.0
+	await _wait(1.0 if hard else 0.3)
+	_sheet.shade(_sheet.next_part(), true)
+	await _wait(0.7)
+	model.respond("paper")
+	if hard:
+		_say(D, Lines.say("oh"))
+		_room.seats[D]["paper"] = maxf(1.0, float(_room.seats[D]["paper"]))
+	await _wait(0.9)
+	_sheet.queue_free()
+	_sheet = null
+	busy = ""
+
+func _drop_desk(p: Vector2) -> void:
+	var i: int = _room.spot_at(p)
+	if i >= 0:
+		_move_to(i)
+	else:
+		_room.move_desk(_room.teacher.position + Vector2(77, -2))
+		_cancel()
+
+func _move_to(i: int) -> void:
+	busy = "moving"
+	_tell_hint("")
+	_say("teacher", Lines.say("seat"))
+	model.respond("seat")
+	await _room.move_desk(RoomView.SPOTS[i])
+	busy = ""
+
+func _give_job() -> void:
+	_say("teacher", Lines.say("job"))
+	await _wait(1.0)
+	_say(D, Lines.say("sure"), 1.4)
+	model.respond("job")
+	busy = ""                                   # you can carry on teaching while the sheets go round
+	_job_done = false
+	await _room.hand_out()
+	_job_done = true
+
+# --- speech -------------------------------------------------------------------------------------------------
+
+func _say(who: String, text: String, secs := 3.0) -> void:
+	_unsay(who)
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", UiKit.speech(10))
+	p.mouse_filter = MOUSE_FILTER_IGNORE
+	_page.add_child(p)
+	var l := Label.new()
+	l.text = text
+	l.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	l.add_theme_font_size_override("font_size", UiText.fs(14))
+	l.add_theme_color_override("font_color", Color("221a2c"))
+	l.mouse_filter = MOUSE_FILTER_IGNORE
+	p.add_child(l)
+	var w := l.get_theme_font("font").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, UiText.fs(14)).x
+	if w > 250.0:
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size.x = 250.0
+	_bubbles[who] = p
+	_said_at[who] = Time.get_ticks_msec() + int(secs * 1000.0)
+	_place_bubbles()
+
+func _unsay(who: String) -> void:
+	if _bubbles.has(who):
+		(_bubbles[who] as Control).queue_free()
+		_bubbles.erase(who)
+
+func _place_bubbles() -> void:
+	for who in _bubbles.keys():
+		if Time.get_ticks_msec() > int(_said_at[who]):
+			_unsay(who)
+			continue
+		var p: PanelContainer = _bubbles[who]
+		p.reset_size()
+		var at: Vector2 = _room.teacher_head() if who == "teacher" else _room.head(who)
+		var x := at.x - p.size.x + 30.0 if who == "teacher" else at.x - 10.0
+		p.position = Vector2(clampf(x, 8.0, 952.0 - p.size.x), clampf(at.y - p.size.y - 4.0, 50.0, 400.0 - p.size.y))
+	if _bubbles.size() == 2:                     # two people talking: one above the other, never on top
+		var a: PanelContainer = _bubbles["teacher"]
+		var b: PanelContainer = _bubbles[D] if _bubbles.has(D) else a
+		if a != b and a.get_rect().intersects(b.get_rect()):
+			a.position.x = clampf(b.position.x - a.size.x - 8.0, 8.0, 952.0)
+			if a.get_rect().intersects(b.get_rect()):
+				a.position.y = b.position.y + b.size.y + 6.0
+
+# --- the end ---------------------------------------------------------------------------------------------------
+
+func _end() -> void:
+	over = true
+	Sfx.play("bell", -6.0)
+	for who in _bubbles.keys():
+		_unsay(who)
+	_tell_hint("")
+	RealClassLog.add({"cause": model.cause, "seed": _seed, "language": Lines.lang(), "length": snappedf(model.t, 0.1),
+		"returns": model.returns, "events": model.log}, log_path)
+	await _wait(0.9)
+	var r: Control = Review.new()
+	add_child(r)
+	r.build(model)
+	r.again.connect(func(): SceneRouter.change_scene("res://scenes/realclass/RealClass.tscn", {"from": from}))
+	r.closed.connect(_leave)
+
+## Debug builds only: where things are, so a script can use its hands. Never names the cause.
+func probe() -> Dictionary:
+	if _room == null:
+		return {}
+	var o := _page.position
+	var out := {"t": snappedf(model.t, 0.1), "phase": model.phase, "busy": busy, "over": over, "near": _room.near, "front": _room.at_front(), "open": _board.open, "done": _board.is_done()}
+	var k := get_viewport().get_screen_transform()
+	var q: Vector2 = _room.to_page(_room.seat_pos(D) + Vector2(0, -100)) + o
+	out["desk"] = [(k * q).x, (k * q).y]
+	out["spots"] = RoomView.SPOTS.map(func(s): var v: Vector2 = k * (_room.to_page(s + Vector2(0, -40)) + o); return [v.x, v.y])
+	var s: Control = _sheet if _sheet != null else _board
+	var r: Rect2 = s.bar()
+	var a: Vector2 = k * (r.position + s.position + o)
+	var b: Vector2 = k * (r.end + s.position + o)
+	out["bar"] = [a.x, a.y, b.x, b.y, s.a, s.b]
+	return out

@@ -1,0 +1,104 @@
+"""The real-classroom mode: the room seen from the board, one plain desk, and the things on your tray.
+Room at 2 px per texel; desks at 2.5 like the people. Design (0, 0) of the 480-wide page is at x 120."""
+import os, sys
+import numpy as np
+from PIL import Image
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from paint import C, RAMP as R, INK, hx, rng, OUT   # noqa: E402
+
+F = 62                                                     # back wall meets floor
+P = R['paper']
+
+
+def window(c, x, y, w, h):
+    c.r(x - 2, y - 2, w + 4, h + 5, INK); c.r(x - 1, y - 1, w + 2, h + 2, R['cream'][4])
+    c.r(x, y, w, h, INK); c.r(x + 1, y + 1, w - 2, h - 2, R['sky'][4])
+    c.r(x + 1, y + h - 13, w - 2, 12, R['leaf'][3])
+    for i in range(0, w - 2, 5):
+        c.r(x + 1 + i, y + h - 15 - rng(x, i) % 4, 4, 5, R['leaf'][3 + rng(i, x) % 2])
+    c.r(x + 7, y + 6, 14, 3, R['sky'][5]); c.r(x + 10, y + 4, 8, 3, R['sky'][5])
+    c.r(x + w // 2 - 1, y, 2, h, INK); c.r(x + w // 2 - 1, y + 1, 1, h - 2, R['cream'][4])
+    c.r(x - 3, y + h + 1, w + 6, 3, INK); c.r(x - 2, y + h + 1, w + 4, 2, R['cream'][5])
+
+
+def room(style):
+    c = C(720, 215, ox=120)
+    us = style == 'us'
+    c.r(-120, 0, 720, F, hx('#efe2c6') if us else hx('#eee6d6'))
+    q = R['sage' if us else 'oak']
+    c.r(-120, F - 17, 720, 12, q[3]); c.r(-120, F - 19, 720, 3, INK); c.r(-120, F - 18, 720, 1, P[4])
+    for x in range(-120, 600, 13):
+        c.r(x, F - 15, 1, 10, q[2]); c.r(x + 1, F - 15, 1, 10, q[4])
+    c.r(-120, F - 5, 720, 5, INK); c.r(-120, F - 4, 720, 3, R['stone'][3])
+    for x in (-96, -12, 72, 288, 372, 456, 540):
+        window(c, x, 6, 56, 33)
+    # the back board with the class's work on it
+    c.r(143, 18, 128, 27, INK); c.r(144, 19, 126, 25, R['wood'][3]); c.r(146, 21, 122, 21, hx('#c79a62'))
+    for i, k in enumerate(('coral', 'gold', 'teal', 'plum', 'leaf', 'sky')):
+        x = 150 + i * 20
+        c.r(x, 23 + i % 2, 15, 16, P[3]); c.r(x, 23 + i % 2, 15, 15, P[5])
+        if i % 3 == 0:
+            for j in range(4): c.r(x + 2, 26 + j * 3, 3 + 2 * j, 2, R[k][3])
+        elif i % 3 == 1:
+            c.r(x + 3, 26, 9, 9, R[k][3]); c.r(x + 7, 26, 5, 9, R[k][5])
+        else:
+            c.r(x + 2, 27, 11, 3, R[k][3]); c.r(x + 2, 32, 5, 3, R[k][4])
+        c.r(x + 7, 22 + i % 2, 2, 2, R['coral'][3])
+    a, b = (hx('#e0d4be'), hx('#d6c9b0')) if us else (hx('#dcb27d'), hx('#d3a870'))
+    y, i = F, 0
+    for h in (13, 15, 17, 20, 23, 27, 31, 36):
+        for x in range(-120, 600, 30):
+            col = a if (x // 30 + i) % 2 else b
+            c.r(x, y, 30, h, col); c.r(x, y, 30, 1, col * 1.04); c.r(x, y + h - 1, 30, 1, col * .95)
+            for j in range(3):
+                g = rng(x, i, j, 9)
+                c.r(x + 2 + g % 25, y + 2 + (g >> 6) % (h - 4), 2, 1, col * (.93 if g & 1 else 1.05))
+        y += h; i += 1
+    yy, xx = np.mgrid[0:215, 0:720]                         # morning light through the windows
+    for x in (-96, -12, 72, 288, 372, 456):
+        x0 = x + 120 + (yy - F) * .55
+        m = (yy > F + 4) & (yy < F + 74) & (xx > x0) & (xx < x0 + 50)
+        c.a[m] = np.minimum(255, c.a[m] * 1.06 + 5)
+    c.grad(-120, F, 720, 8, .30, 0)
+    c.save('stage/realclass_%s.png' % style)
+
+
+def plain_desk(style):
+    im = np.array(Image.open(os.path.join(OUT, 'props', 'desk_%s_0.png' % style)).convert('RGBA'))
+    top = im[8, 4].copy()
+    im[4:14, 6:29] = top
+    Image.fromarray(im).save(os.path.join(OUT, 'props', 'desk_%s_plain.png' % style))
+
+
+def tools():
+    w, g = R['wood'], R['gold']
+    c = C(30, 24, clear=True)                               # a worksheet, first step on top
+    c.r(4, 1, 21, 22, INK); c.r(5, 2, 19, 20, P[4]); c.r(7, 5, 15, 5, INK)
+    for i in range(4): c.r(8 + i * 3 + (i > 1), 6, 3, 3, R['teal'][3] if i == 0 else P[5])
+    for y in (13, 16, 19): c.r(7, y, 14 - (y % 5), 1, P[1])
+    c.save('ui/rc_paper.png')
+    c = C(30, 24, clear=True)                               # a desk on the move
+    c.r(3, 6, 20, 11, INK); c.r(4, 7, 18, 6, w[4]); c.r(4, 7, 18, 1, w[5]); c.r(4, 13, 18, 3, w[2])
+    c.r(5, 17, 3, 5, INK); c.r(18, 17, 3, 5, INK)
+    c.r(21, 2, 6, 2, R['coral'][3]); c.r(25, 0, 2, 6, R['coral'][3]); c.r(27, 1, 2, 4, R['coral'][3]); c.r(28, 2, 2, 2, R['coral'][3])
+    c.save('ui/rc_seat.png')
+    c = C(30, 24, clear=True)                               # a stack of sheets to hand out
+    for i in range(5):
+        c.r(4 + i % 2, 16 - i * 3, 21, 6, INK); c.r(5 + i % 2, 17 - i * 3, 19, 4, P[4 if i % 2 else 3])
+    c.r(8, 6, 12, 1, P[1]); c.r(8, 8, 8, 1, P[1])
+    c.save('ui/rc_job.png')
+    c = C(30, 24, clear=True)                               # what you say: a speech bubble
+    c.r(3, 3, 24, 14, INK); c.r(4, 4, 22, 12, P[4]); c.r(8, 17, 6, 3, INK); c.r(9, 16, 4, 3, P[4]); c.r(8, 20, 2, 2, INK)
+    c.r(7, 7, 15, 2, R['navy'][2]); c.r(7, 11, 10, 2, R['navy'][2])
+    c.save('ui/rc_say.png')
+    c = C(30, 24, clear=True)                               # a good moment, spotted: an eye and a small spark
+    c.r(4, 9, 18, 9, INK); c.r(6, 8, 14, 11, INK); c.r(5, 10, 16, 7, P[5]); c.r(7, 9, 12, 9, P[5])
+    c.r(10, 10, 6, 7, R['teal'][2]); c.r(12, 12, 3, 3, INK); c.r(11, 11, 1, 1, P[5])
+    for x, y, a, b in ((24, 1, 2, 8), (21, 4, 8, 2)): c.r(x, y, a, b, g[3])
+    c.save('ui/rc_name.png')
+
+
+if __name__ == '__main__':
+    for s in ('us', 'kr'):
+        room(s); plain_desk(s)
+    tools()

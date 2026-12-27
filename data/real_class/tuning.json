@@ -1,0 +1,16 @@
+{
+  "_note": "Design guesses, not research findings. Nobody has measured these numbers. They were set by playing and should be changed after teachers try the piece. Times are seconds.",
+  "lesson": {"length": 120, "hard_stop": 150, "copy_time": 8.0},
+  "first": {"at": 20, "spread": 3},
+  "cue_lead": 3.5,
+  "jitter": 0.1,
+  "near": {"radius": 118, "after": 11},
+  "say": {"stop": 0.9, "after": 14, "repeat": 0.68, "least": 5},
+  "misfit": {"after": 9},
+  "fit": {"after": 33, "again": 42, "half": 22, "near_bonus": 1.6},
+  "name": {"alone": 17, "other": 2},
+  "strength": {"plain": 1.0, "half": 0.7, "fit": 0.42, "argued": 1.25},
+  "weak": {"below": 0.5, "lasts": 6},
+  "spread_after": 7,
+  "talk_back": {"near": 0.25, "far": 0.55, "most": 2, "short_after": 15, "later_after": 21, "argue_after": 6, "watch": 7}
+}

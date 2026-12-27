@@ -372,6 +372,15 @@ func _open_schedule() -> void:
 	HubUi.apply_button_style(close)
 	close.pressed.connect(func(): overlay.queue_free())
 	overlay.add_child(close)
+	var real := Hands.unlogged(Button.new())     # a separate mode, not one of the missions below
+	real.name = "RealClassroom"
+	real.text = RealLines.say("entry")
+	real.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	HubUi.apply_button_style(real)
+	real.pressed.connect(func(): SceneRouter.change_scene("res://scenes/realclass/RealClass.tscn"))
+	overlay.add_child(real)
+	real.position = Vector2(vp.x - 176 - 306, 26)
+	real.size = Vector2(296, HubUi.TAP)
 	var scroll := ScrollContainer.new()
 	scroll.follow_focus = true
 	scroll.position = Vector2(50, 94)
