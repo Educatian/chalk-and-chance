@@ -60,5 +60,8 @@
       ],
       "why": "Once she talks, say her idea back so the room takes it seriously."
     }
-  ]
+  ],
+  "role": "quiet_knower",
+  "asset_note": "Priya writes long book reviews and catches details nobody else does.",
+  "connect_share": "You read my review?"
 }

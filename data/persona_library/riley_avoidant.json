@@ -75,5 +75,8 @@
       ],
       "why": "Start from what Riley can do, so the gap feels safe to show."
     }
-  ]
+  ],
+  "role": "refuses",
+  "asset_note": "Riley builds complicated redstone machines in Minecraft and keeps a notebook of what works.",
+  "connect_share": "Like my redstone stuff?"
 }

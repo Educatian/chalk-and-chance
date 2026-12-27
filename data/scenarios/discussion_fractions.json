@@ -72,5 +72,45 @@
     }
   ],
   "badge": "echo",
-  "story_hook": "Desks in a U, everyone can see everyone. Whose ideas get heard depends on how long you wait and who you call on."
+  "story_hook": "Desks in a U, everyone can see everyone. Whose ideas get heard depends on how long you wait and who you call on.",
+  "cast_version": 2,
+  "cast": {
+    "talia_dominator": {
+      "role": "dominator",
+      "opening_line": "Ooh, ooh, me! I know this one! Can I say it? I always know it!",
+      "win_line": "...oh. Yeah. I guess somebody else can have a turn.",
+      "connect_line": "Like at club? I do kind of run everything there. ...I still know this one, though. Can I say it?"
+    },
+    "sam_withdrawn": {
+      "role": "withdrawn",
+      "opening_line": "(looking down at the desk, not raising a hand)",
+      "win_line": "...okay. Um. Maybe one fourth? 'Cause the pieces are bigger?",
+      "connect_line": "...you saw my drawings? Could I draw it instead of saying it? ...Okay. Four big pieces, eight little ones. So one fourth is bigger."
+    },
+    "diego_ell": {
+      "role": "skeptic",
+      "opening_line": "Okay, but who needs to know which fraction is bigger? You can just look at it.",
+      "win_line": "Huh. When you can't see both of them, you can't just look. I'd have to explain it, in Spanish or in English. Okay. Then I'd use it.",
+      "connect_line": "My cousin asked me which was more, and I showed her with an orange, in Spanish. ...Huh. That was this. Okay, so I do use it."
+    },
+    "jordan_skeptic": {
+      "role": "quiet_knower",
+      "opening_line": "(has two bars lined up on his paper and an answer under them; nobody has asked)",
+      "win_line": "Yeah, I had one fourth. I lined them up, so you can see it.",
+      "connect_line": "The bike? ...I line up the gears to see which one's bigger. I did the same thing here. I can show you."
+    },
+    "priya_quiet": {
+      "role": "needs_time",
+      "opening_line": "I know which one's bigger. I'm trying to find the right way to say why.",
+      "win_line": "It's the same whole, so more pieces means smaller pieces. One fourth is bigger. That's what I wanted to say.",
+      "connect_line": "Like a review? I always write a messy version first. ...Okay. Messy version: more pieces, smaller pieces. So one fourth is bigger."
+    },
+    "noah_g5_fractions": {
+      "role": "misconception",
+      "opening_line": "Which is bigger, one eighth or one fourth? ...One eighth. 'Cause eight's more than four.",
+      "win_line": "Ohh. More pieces means each piece is smaller. So one fourth IS bigger. Okay. I get it.",
+      "connect_line": "Wait, like the brownie. More people, smaller pieces. So one eighth is the smaller share. ...Huh. Okay.",
+      "misconception": "the fraction with the larger denominator is larger (1/8 > 1/4)"
+    }
+  }
 }

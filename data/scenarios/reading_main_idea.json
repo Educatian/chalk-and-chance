@@ -122,5 +122,51 @@
       ]
     }
   },
-  "story_hook": "A short article about honeybees. Most kids will grab the first detail and call it the main idea."
+  "story_hook": "A short article about honeybees. Most kids will grab the first detail and call it the main idea.",
+  "cast_version": 2,
+  "cast": {
+    "talia_dominator": {
+      "role": "withdrawn",
+      "target_label": "Warm wait, then elicit",
+      "opening_line": "(quiet, eyes on the page) I usually know it. I don't know this one.",
+      "win_line": "Maybe... it's mostly about how bees help flowers make seeds?",
+      "connect_line": "Like at club? I read the whole list, then I say what it's about. ...Okay. This whole list is bees helping plants make seeds. So maybe that's it?"
+    },
+    "sam_withdrawn": {
+      "role": "misconception",
+      "target_label": "Ask how Sam picked it, then push",
+      "opening_line": "The main idea is the first sentence, because it comes first.",
+      "win_line": "Ohh. This first sentence is just one detail. The main idea is what the whole thing's about.",
+      "connect_line": "Like a drawing? The eye is just one part of the fish. ...Oh. The first sentence is one part. The main idea is the whole fish.",
+      "misconception": "the main idea is the first sentence, because it comes first"
+    },
+    "diego_ell": {
+      "role": "quiet_knower",
+      "target_label": "Call on Diego on purpose",
+      "opening_line": "(has one sentence at the bottom of the page, in Spanish and then in English, and waits to be asked)",
+      "win_line": "I wrote that bees and flowers need each other. I wrote it in Spanish first, so I knew it was what I meant.",
+      "connect_line": "You want the Spanish one too? ...I have both. Nobody's said this one yet."
+    },
+    "jordan_skeptic": {
+      "role": "skeptic",
+      "target_label": "Take his question seriously, then press",
+      "opening_line": "Why does it matter what the 'main idea' is? I just read it.",
+      "win_line": "Okay, so it's like the headline. Tells you the point fast. That's actually useful.",
+      "connect_line": "Like when I look up how to fix a brake? I want the one line that says what's wrong. ...Huh. That's the main idea. Okay, I'd use that."
+    },
+    "priya_quiet": {
+      "role": "dominator",
+      "target_label": "Revoice her, then pass the turn",
+      "opening_line": "I have it! I have three, actually. Can I just read all of them?",
+      "win_line": "Okay. I'll say one, and somebody else can say if it fits.",
+      "connect_line": "My reviews? They're really long. ...I still want to read all three, though."
+    },
+    "noah_g5_fractions": {
+      "role": "needs_time",
+      "target_label": "Wait, then revoice the gist",
+      "opening_line": "I get what it's about. I can't get it into one sentence yet.",
+      "win_line": "Bees matter because they help plants make seeds. There. One sentence.",
+      "connect_line": "Like a comic with only one panel? ...Okay. There's a bee going flower to flower, and seeds behind it. Bees help plants make seeds. That's my sentence."
+    }
+  }
 }

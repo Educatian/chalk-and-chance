@@ -300,6 +300,15 @@ DIRECTION = {
                      3: {'class': 'chaos'}, 4: {'side': 'left'},
                      5: {'side': 'right', 'focus': ['noah_g5_fractions'], 'frames': {'noah_g5_fractions': 4}}},
 }
+# Beats whose people changed with the role table (data/roles.json). They are painted beside the
+# original frames as <beat>_c2.png; the game keeps the originals for the original casting.
+RECAST = {
+    'independent_fractions': {2: {'side': 'right', 'frames': {'sam_withdrawn': 5, 'riley_avoidant': 0}}},
+    'science_force_motion': {2: {}, 3: {'side': 'right', 'frames': {'marcus_volatile': 4}}},
+    'gym_capstone': {2: {'frames': {'deshawn_offtask': 4, 'noah_g5_fractions': 5, 'priya_quiet': 3, 'marcus_volatile': 2}},
+                     3: {'frames': {'deshawn_offtask': 4, 'noah_g5_fractions': 5, 'priya_quiet': 3, 'marcus_volatile': 0}},
+                     5: {'side': 'right', 'frames': {'deshawn_offtask': 4, 'noah_g5_fractions': 5, 'priya_quiet': 3, 'marcus_volatile': 0}}},
+}
 NAMED_FRAME = {'riley_avoidant': 5, 'sam_withdrawn': 5, 'talia_dominator': 4, 'marcus_volatile': 3}
 
 
@@ -329,7 +338,9 @@ def frame_for(sid, cfg, beat, look, idx, kind_override=None):
     beat = beat or {}
     who = beat.get('speaker', 'narrator')
     mood = beat.get('mood', 'neutral')
-    d = DIRECTION.get(sid, {}).get(int(idx), {}) if str(idx).isdigit() else {}
+    d = {}
+    if str(idx).isdigit():
+        d = RECAST.get(sid, {}).get(int(idx), DIRECTION.get(sid, {}).get(int(idx), {}))
     ids = [r['id'] for r in cfg.get('roster', [])]
     names = [n for n in mentioned(beat.get('text', '')) if n in ids] + [n for n in d.get('focus', []) if n in ids]
     kind = kind_override or ('wide' if who == 'narrator' else 'you' if who == 'you' else

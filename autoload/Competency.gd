@@ -5,7 +5,7 @@ extends Node
 ## per-competency ability, persisted across encounters within a session.
 ##
 ## Single-skill-per-move items make the multivariate update reduce to a per-skill Elo with
-## an item difficulty beta[tag::persona]. Difficulty is CALIBRATED at first sight from the
+## an item difficulty beta[tag::role]. Difficulty is CALIBRATED at first sight from the
 ## task model: a move that is a win_move for THIS student starts easier than an off-target one.
 
 const SKILLS := ["elicit_reasoning", "extend_thinking", "revoicing", "wait_time",
@@ -33,7 +33,7 @@ const B := 0.05
 
 var theta: Dictionary = {}   # skill -> ability (logit)
 var n: Dictionary = {}       # skill -> observation count (drives uncertainty)
-var beta: Dictionary = {}    # "tag::persona" -> item difficulty
+var beta: Dictionary = {}    # "tag::role" -> item difficulty
 var nb: Dictionary = {}
 
 func _ready() -> void:
@@ -72,11 +72,11 @@ func score_y(tag: String, judge: Dictionary, deltas: Dictionary) -> int:
 		_: return 0
 
 ## One Elo update from a completed turn.
-func observe(tag: String, persona_id: String, win_moves: Array, judge: Dictionary, deltas: Dictionary) -> void:
+func observe(tag: String, role_id: String, win_moves: Array, judge: Dictionary, deltas: Dictionary) -> void:
 	var skill: String = TAG_SKILL.get(tag, "")
 	if skill == "":
 		return
-	var item := "%s::%s" % [tag, persona_id]
+	var item := "%s::%s" % [tag, role_id]
 	if not beta.has(item):
 		beta[item] = -0.3 if (tag in win_moves) else 0.3   # task-model difficulty calibration
 		nb[item] = 0.0

@@ -103,7 +103,7 @@ async function rateLimit(env, ip, bucket) {
 const slug = (s) => (s || "").trim().toLowerCase().replace(/\s+/g, "_").slice(0, 40);
 const TELEMETRY_STRING_FIELDS = [
   "event", "session_id", "construct_id", "scenario_id", "mode", "scope", "tag", "source",
-  "item_id", "result", "reason", "rank", "badge", "profile", "persona_id", "emotion_shown",
+  "item_id", "result", "reason", "rank", "badge", "profile", "persona_id", "role_id", "cast_version", "emotion_shown",
 ];
 const TELEMETRY_NUMBER_FIELDS = [
   "turn", "score", "theta", "prob", "n", "progress", "comprehension", "attention",

@@ -76,5 +76,57 @@
     }
   ],
   "badge": "routine",
-  "story_hook": "The rows look calm. That doesn't mean anyone's working. You'll only find out by walking them."
+  "story_hook": "The rows look calm. That doesn't mean anyone's working. You'll only find out by walking them.",
+  "cast_version": 2,
+  "cast": {
+    "riley_avoidant": {
+      "role": "needs_time",
+      "opening_line": "I've got it in my head. I just don't know how to write it yet.",
+      "win_line": "Okay. More pieces, so each one's smaller. One fourth is bigger. I can write that.",
+      "connect_line": "Like when I sketch a machine before I build it? ...Okay. Four big blocks, or eight little ones. One fourth is bigger. I can write that now."
+    },
+    "marcus_volatile": {
+      "role": "anxious",
+      "opening_line": "I did six of them, but I think they're all wrong. I kept changing my answers.",
+      "win_line": "So drawing both bars first, that's what worked. Okay. I can do that on the rest.",
+      "connect_line": "...yeah. Sometimes a batch comes out wrong. We write down what we changed and try again. ...I don't know what to change here, though."
+    },
+    "deshawn_offtask": {
+      "role": "quiet_knower",
+      "opening_line": "(finished, pencil down; nobody has stopped at his desk yet)",
+      "win_line": "Yeah, I got that one. One fourth. Line the bars up and you can see it.",
+      "connect_line": "My maps? ...I kind of did that on number four. I drew it to scale. You want to see?"
+    },
+    "noah_g5_fractions": {
+      "role": "off_task",
+      "opening_line": "(turned around, talking) No, wait, what did they put on it? ...Oh. He was just telling me about lunch.",
+      "win_line": "Okay. I'm back on number two. Sorry.",
+      "connect_line": "Ha, yeah. I use a ruler on the brownies. ...Wait, is that what this is about?"
+    },
+    "meilin_anxious": {
+      "role": "misconception",
+      "opening_line": "One eighth is bigger than one fourth, because eight is bigger than four. I checked it twice.",
+      "win_line": "Oh. Eight pieces means every piece is smaller. So one fourth is bigger. I'll fix the other ones too.",
+      "connect_line": "Like when I put eight drawings on one page? They come out tiny. ...Oh. So one eighth is the small one. One fourth is bigger.",
+      "misconception": "the fraction with the larger denominator is larger (1/8 > 1/4)"
+    },
+    "sam_withdrawn": {
+      "role": "explodes",
+      "opening_line": "(slams the pencil down) I've done this one four times and it comes out different every time. I can't do it!",
+      "win_line": "...okay. Just this line. Then I'll see about the next one.",
+      "connect_line": "...you saw the anglerfish? ...Yeah. I draw those when I'm stuck. ...I'm still stuck."
+    },
+    "diego_ell": {
+      "role": "withdrawn",
+      "opening_line": "(looking down at the worksheet, one arm over the only answer he's started)",
+      "win_line": "...okay. Un cuarto. One fourth, because the pieces are bigger.",
+      "connect_line": "I can start in Spanish? ...Un cuarto es más grande. One fourth is bigger, because the pieces are bigger."
+    },
+    "priya_quiet": {
+      "role": "refuses",
+      "opening_line": "(slides the worksheet to the edge of the desk) I'm not doing the rest of these.",
+      "win_line": "...I did the first two. Then the top numbers were different and I didn't know what to do. I didn't want to say so.",
+      "connect_line": "You read my review? ...Okay. I got stuck when the top numbers changed, and I didn't want anybody to notice. Can we start with that one?"
+    }
+  }
 }

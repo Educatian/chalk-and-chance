@@ -67,5 +67,46 @@
   ],
   "badge": "bridge",
   "note": "Weinstein, Tomlinson-Clarke & Curran (2004) argue management is cultural. Use Connect to find what each student brings, and check your assumption before you correct.",
-  "story_hook": "You know these kids better since conferences. Find what each one already knows before you correct anything."
+  "story_hook": "You know these kids better since conferences. Find what each one already knows before you correct anything.",
+  "cast_version": 2,
+  "cast": {
+    "jordan_skeptic": {
+      "role": "misconception",
+      "opening_line": "One eighth of a turn is more than one fourth of a turn. Eight's the bigger number.",
+      "win_line": "Oh. Eight stops in one turn, so each one's a smaller turn. One fourth is more.",
+      "connect_line": "On the bike? More clicks in one turn, so each click is smaller. ...Oh. One eighth is the small one. One fourth is more.",
+      "misconception": "the fraction with the larger denominator is larger (1/8 > 1/4)"
+    },
+    "diego_ell": {
+      "role": "needs_time",
+      "target_label": "Comprehension checks + wait time (ELL)",
+      "opening_line": "I know the answer. I need a second to say it in English.",
+      "win_line": "Let me draw it. See? Cut in four, the pieces are bigger than cut in eight. So one fourth is bigger.",
+      "connect_line": "In Spanish first? Okay. Un cuarto es más grande... One fourth is bigger. And I can tell you why."
+    },
+    "riley_avoidant": {
+      "role": "off_task",
+      "opening_line": "(showing the next table a sketch) Wait, look, if you put the torch here, the door opens.",
+      "win_line": "Okay, okay. Putting it away. Where are we?",
+      "connect_line": "You know about redstone? ...Huh. Want to see how the door works?"
+    },
+    "sam_withdrawn": {
+      "role": "refuses",
+      "opening_line": "(turns the paper face down) I'm not sharing mine.",
+      "win_line": "...I drew it. I just didn't know how to write it as a fraction, and I didn't want to read it out loud.",
+      "connect_line": "You saw the octopus? ...It has eight arms, so one arm is one eighth of the arms. I didn't know if that counted. That's why I didn't want to share it."
+    },
+    "deshawn_offtask": {
+      "role": "skeptic",
+      "opening_line": "Why do the pieces have to be equal? When you cut a sandwich, nobody measures it.",
+      "win_line": "Okay. If they're not equal, you can't call it a fourth. That actually makes sense.",
+      "connect_line": "On a map? If my blocks weren't all the same size, you couldn't tell how far anything was. ...Okay. So that's why they have to be equal. That I'd use."
+    },
+    "noah_g5_fractions": {
+      "role": "withdrawn",
+      "opening_line": "(looking down, erasing the same spot over and over)",
+      "win_line": "...um. When I split something with my sister, we each get one half. Is that one?",
+      "connect_line": "You know about the brownie? ...Okay. We each got one half. With four people it'd be one fourth, and that's smaller."
+    }
+  }
 }

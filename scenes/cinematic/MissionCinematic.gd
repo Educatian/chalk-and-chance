@@ -404,7 +404,10 @@ func _frame_rect() -> TextureRect:
 func _frame_tex(name: String) -> Texture2D:
 	var sid := str(_cfg.get("id", ""))
 	var kr := bool(GameState.get_setting("korean_classroom", false))
-	for suf in (["_kr", ""] if kr else [""]):
+	# "_c2" frames show the recast roles; the original ones stay for the original casting.
+	var recast: bool = load("res://scripts/Cast.gd").active(_cfg)
+	var looks := (["_c2_kr"] if recast else []) + ["_kr"] if kr else []
+	for suf in looks + (["_c2"] if recast else []) + [""]:
 		for gen in ["v3", "v2"]:
 			var t: Texture2D = Art.tex("res://assets/%s/cinematic/%s/%s%s.png" % [gen, sid, name, suf])
 			if t != null:

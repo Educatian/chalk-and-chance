@@ -1,6 +1,7 @@
 """Story frames and mission pictures in the v3 look. Shot choice and direction (who is large, who
 is ringed, which way the class looks) come unchanged from tools/art/cinematic_frames.py; this file
-only repaints them. Writes assets/v3/cinematic/<mission>/<frame>[_kr].png and assets/v3/thumbs/."""
+only repaints them. Writes assets/v3/cinematic/<mission>/<frame>[_kr].png and assets/v3/thumbs/.
+Beats in cinematic_frames.RECAST go to <frame>_c2[_kr].png; `cinema.py recast` paints only those."""
 import json, os, sys
 from PIL import Image, ImageEnhance
 import numpy as np
@@ -128,7 +129,7 @@ def teacher(k, x, y, col=1):
     return go
 
 
-def main():
+def main(recast_only=False):
     F.room, F.class_layer, F.portrait, F.foreground_bust = room, class_layer, portrait, bust
     F.ring = lambda *a, **k: None if a[3] == 70 else ring(*a, **k)
     F.teacher_walking = teacher(1, 224, 116, 0)
@@ -140,11 +141,15 @@ def main():
         for look in ('us', 'kr'):
             shots = [('title', None, 'wide')] + [(str(i), b, None) for i, b in enumerate(c.get('intro', []))] + [('outro', {'speaker': 'vee', 'mood': 'warm', 'text': ''}, 'adult')]
             for name, beat, kind in shots:
+                recast = name.isdigit() and int(name) in F.RECAST.get(sid, {})
+                if recast_only and not recast:
+                    continue
                 f = F.frame_for(sid, cfg, beat, look, name, kind).convert('RGBA')
                 if beat and beat.get('speaker') == 'you':
                     teacher(1, 224, 118, 1)(f)
-                f.convert('RGB').quantize(160, dither=0).save(os.path.join(d, name + ('_kr' if look == 'kr' else '') + '.png'), optimize=True)
-        thumb(sid, cfg)
+                f.convert('RGB').quantize(160, dither=0).save(os.path.join(d, name + ('_c2' if recast else '') + ('_kr' if look == 'kr' else '') + '.png'), optimize=True)
+        if not recast_only:
+            thumb(sid, cfg)
 
 
 SEATS = {'ushape6': [(7, 4), (7, 6), (10, 8), (13, 8), (16, 4), (16, 6)],
@@ -174,4 +179,4 @@ def thumb(sid, cfg):
 
 
 if __name__ == '__main__':
-    main()
+    main('recast' in sys.argv[1:])
