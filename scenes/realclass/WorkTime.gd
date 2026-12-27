@@ -463,6 +463,7 @@ func _close_page() -> void:
 			_stayed = -99.0                              # that is settled until you have been somewhere else
 	_lent = {}
 	if _sheet != null:
+		_sheet.set_process(false)                       # put away: it has nothing more to say this frame
 		_sheet.queue_free()
 	_sheet = null
 	helping = ""

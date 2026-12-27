@@ -78,6 +78,7 @@ func _ready() -> void:
 		_check_work_rules()
 	if part in ["", "walk"]:
 		await _check_walk()
+		await _check_walk_off()
 		await _check_friends()
 	for cause in ReturnModel.CAUSES:
 		if part in ["", "work_" + cause]:
@@ -668,6 +669,28 @@ func _check_walk() -> void:
 		r.steer(Vector2.from_angle(float(int(i / 40.0) * 7919 % 8) * PI / 4.0), 0.033)
 		hit += int(r._blocked(r.teacher.position))
 	_ok("held keys never push you into a desk (%d)" % hit, hit == 0)
+	s.queue_free()
+	await get_tree().process_frame
+
+## You walk off at the very moment the pupil puts the last line right: it is finished, once, and nothing speaks after.
+func _check_walk_off() -> void:
+	var s := _work_scene({})
+	s.playing = true
+	var pg = load("res://scripts/realclass/PageModel.gd").new().setup("lines", 6, 0)
+	s.work.desks[PRIYA] = {"kind": "lines", "state": "hand", "wait": 0.0, "clock": 0.0, "page": pg, "came": 0}
+	s._room.teacher.position = s._room.beside(PRIYA)
+	s._help(PRIYA)
+	var late := [0]
+	s._sheet.finished.connect(func(): late[0] += 1)
+	pg.hold(pg.off[0], pg.off[0] + 1.0)
+	s._sheet._drop_at(pg.off[0])
+	s._sheet._begin(pg.theirs())
+	await get_tree().process_frame
+	s._leave_page()
+	for i in 3:
+		await get_tree().process_frame
+	var ends: int = s.work.log.filter(func(e): return e["what"] == "done").size()
+	_ok("walking off as the last line lands: finished %d time, %d words from a page that is gone" % [ends, late[0]], ends == 1 and late[0] == 0 and s.helping == "")
 	s.queue_free()
 	await get_tree().process_frame
 

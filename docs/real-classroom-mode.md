@@ -117,13 +117,14 @@ The game never names the cause, or a better choice, before the ending. No choice
 The teacher walks freely (arrow keys, WASD, or tapping the floor or a desk) and the view follows. While one
 pupil is being helped the lesson clock and everyone else keep going.
 
-- Four pupils besides the talker get stuck, each about four times, at drawn moments. At most three things are open at
-  once, the disruption included. Some raise a hand at once; some go quiet, only stop writing, and raise a hand
+- All seven pupils besides the talker get stuck, taking turns, fourteen times in all, at drawn moments. At most three things are open at
+  once, the disruption included. Most raise a hand at once; about one in three goes quiet, only stops writing, and raises a hand
   after 15 seconds. A hand left up for 30 seconds comes down with the head on the desk, and goes up again later.
 - One pupil also has the same reason to disrupt as in the board lesson, with the same rules and strengths.
 - What is the matter shows on the page and is never said. **Uneven lines**: two dividing lines are in the wrong place;
-  slide one and the pupil slides the other. **A wrong count**: the bottom number was counted wrong; put a finger on the
-  parts and the pupil counts on and writes it again. **Nothing**: the page is right and unfinished; a tick in the box is enough.
+  slide one and the pupil slides the other. **A wrong count**: the bottom number was counted wrong; put a finger on at
+  least two parts and the pupil counts on and writes it again. **Nothing**: the page is right, finished or not; a tick in the box is enough.
+  How a page is drawn does not give away its kind.
   Each kind comes once in every three pages, in a drawn order, never twice running, and none belongs to a pupil.
 - Doing the pupil's bit as well (both lines, writing the number, shading for them) works, but the pencil goes down and the
   pupil sits looking at the teacher for 8 seconds. A tick on a page that is wrong brings the hand back up over the same mistake.
@@ -133,7 +134,7 @@ pupil is being helped the lesson clock and everyone else keep going.
   of the view. Tapping the mark walks there. Nothing is told by sound alone. A pupil who is quietly stuck, or has
   given up waiting, gets no mark: noticing them is what walking round is for.
 - Who gets stuck, when, and in which way is drawn per play, by its own draw. The rules never see who it is.
-- The ending shows one line for each of the five pupils: stuck without a hand up, hand up, teacher beside them, talking. No score.
+- The ending shows one line for each of the eight pupils: stuck without a hand up, hand up, teacher beside them, talking. No score.
 
 `?dev_screen=worktime` (debug web builds only) starts there; `&dev_agreed=signal,token` sets the agreements.
 
