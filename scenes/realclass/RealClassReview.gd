@@ -294,7 +294,7 @@ func _buttons(what: Array) -> void:
 	_held = []
 	for d in what:
 		var b := Hands.unlogged(Button.new())
-		b.text = Lines.say(d[0])
+		b.text = Lines.say("more" if d[0] == "start" else d[0])
 		b.name = str(d[0]).capitalize()
 		b.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 		if d[2]:

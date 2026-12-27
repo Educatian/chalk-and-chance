@@ -525,8 +525,26 @@ func _work_scene(data: Dictionary) -> Control:
 	s.setup({"seed": 9, "play": 0, "log_path": DIARY, "agreed": ["signal", "token"]}.merged(data, true))
 	return s
 
+## From one lesson of the mode to the next, the way the router does it: the new one is in before the old one is out.
+func _check_recorder() -> void:
+	var raw: bool = Telemetry.capture_raw_input
+	Telemetry.capture_raw_input = true
+	var one: Control = load("res://scenes/realclass/RealClass.tscn").instantiate()
+	add_child(one)
+	one.queue_free()
+	var two := _work_scene({})
+	for i in 3:
+		await get_tree().process_frame
+	_ok("the main game's recorder stays paused from one lesson to the next", not Telemetry.capture_raw_input and not Telemetry.is_processing())
+	two.queue_free()
+	for i in 3:
+		await get_tree().process_frame
+	_ok("and it is back as it was after the last one", Telemetry.capture_raw_input and Telemetry.is_processing())
+	Telemetry.capture_raw_input = raw
+
 ## Walking: from every desk to every other, without going through one.
 func _check_walk() -> void:
+	await _check_recorder()
 	var s := _work_scene({})
 	s.set_process(false)
 	var r = s._room

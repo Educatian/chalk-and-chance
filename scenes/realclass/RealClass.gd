@@ -53,16 +53,22 @@ var _drag := ""
 var _ghost: Control
 var _press := Vector2.ZERO
 var _desk_held := false
-var _raw := true
+static var _raw := true
+static var _inside := 0                  # going from lesson to lesson, the new one is in before the old one is out
 
 ## The main game's recorder notes every key, click and half-minute. While this mode is open it is
 ## paused with its own switches, so nothing done here is written to or sent with that stream.
 func _enter_tree() -> void:
-	_raw = Telemetry.capture_raw_input
+	if _inside == 0:
+		_raw = Telemetry.capture_raw_input
+	_inside += 1
 	Telemetry.capture_raw_input = false
 	Telemetry.set_process(false)
 
 func _exit_tree() -> void:
+	_inside -= 1
+	if _inside > 0:
+		return
 	Telemetry.capture_raw_input = _raw
 	Telemetry.set_process(true)
 

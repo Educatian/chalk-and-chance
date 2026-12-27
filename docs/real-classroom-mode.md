@@ -131,7 +131,7 @@ pupil is being helped the lesson clock and everyone else keep going.
 
 - The diary is `user://real_class.json` on the player's device. The game save is not written.
 - The main game's recorder notes every key, click and half-minute. While this mode is open it is
-  paused with the recorder's own switches, and switched back on the way out. Its buttons are not logged.
+  paused with the recorder's own switches, and switched back on the way out. Going from one lesson to the next keeps it paused. Its buttons are not logged.
   The click that opens the mode is still recorded as a raw click, like any click on those pages.
   The next half-minute pulse after leaving counts the time spent here as time in the game.
 - Events already waiting from the main game can still go out in the usual way if the page loses focus.
