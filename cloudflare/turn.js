@@ -1,13 +1,13 @@
 // /turn pipeline ported from tools/llm_backend/app.py so the deployed web game gets
 // real Gemini students (judge-before-generate + frozen-persona anti-sycophancy + adaptive
-// coach). OpenRouter key is a Worker secret (OPENROUTER_API_KEY); never reaches the client.
+// coach). The provider and its key come from Worker settings (llm.js); no key reaches the client.
+import { llmTarget, llmFetch } from "./llm.js";
 import { RUBRIC, STUDENT_PROMPT, COACH_PROMPT } from "./gamedata.js";
 import { castPersona } from "./cast.js";
 import { UpstreamError, newDiag, callWithUpstreamRetry, includeRejected, finishDiag, truncateAtSentence, parseFirstJson, sentenceMarks } from "./diag.js";
 import { isKorean, studentRulesKo, coachRulesKo, LEAK_PATTERNS_KO, CONTENT_LEAK_PATTERNS_KO,
   CANNED_STUDENT_KO, COACH_TIPS_KO, heuristicClassifyKo, validateCoach } from "./locale.js";
 
-const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 const MOVE_TAGS = ["elicit", "extend", "revoice", "tell", "praise", "redirect", "wait", "connect"];
 
 const lst = (v) => (Array.isArray(v) ? v.join("; ") : String(v ?? ""));
@@ -53,7 +53,7 @@ function judge(move, winMoves) {
   };
 }
 
-// --- OpenRouter call ---------------------------------------------------------
+// --- model call (key = the llm.js target) ---------------------------------------------------------
 // Every fallback logs one JSON line with its reason (visible in `wrangler tail` and the
 // Workers logs), so a high fallback rate can be traced to its cause.
 export function logFallback(where, reason, extra = {}) {
@@ -61,13 +61,9 @@ export function logFallback(where, reason, extra = {}) {
 }
 
 async function callOpenRouter(messages, key, model, temperature, maxTokens) {
-  const r = await fetch(OPENROUTER_URL, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json",
-      "HTTP-Referer": "https://chalk-and-chance.pages.dev", "X-Title": "Chalk & Chance" },
-    body: JSON.stringify({ model, messages, temperature, max_tokens: maxTokens,
-      response_format: { type: "json_object" } }),
-  });
+  const r = await llmFetch(key, { model, messages, temperature, max_tokens: maxTokens,
+    response_format: { type: "json_object" } },
+    { "HTTP-Referer": "https://chalk-and-chance.pages.dev", "X-Title": "Chalk & Chance" });
   if (!r.ok) {
     let body = "";
     try { body = (await r.text()).slice(0, 200); } catch (_e) { /* no body */ }
@@ -425,7 +421,7 @@ async function makeCoach(req, persona, verdict, key, ko = false, d = newDiag()) 
 // --- entry point -------------------------------------------------------------
 export async function handleTurn(req, env) {
   const body = await req.json();
-  const key = (env.OPENROUTER_API_KEY || "").trim();
+  const key = llmTarget(env);
   const move = body.teacher_move || {};
   const ko = isKorean(body);
   let classified = "";
