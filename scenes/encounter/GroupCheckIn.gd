@@ -173,6 +173,8 @@ func _on_reply(result: int, code: int, _h: PackedStringArray, body: PackedByteAr
 ## The table answers with what the screen just gained: a bar that rose, or a table you can now read,
 ## lands; no change is only a tap.
 func _land(tag: String) -> void:
+	if Game.lesson.get("active", false):      # so the debrief knows the tables were worked with
+		Game.lesson["group_moves"] = int(Game.lesson.get("group_moves", 0)) + 1
 	var row = _member_box.get_meta("row", null)
 	if row == null or not is_instance_valid(row):
 		return

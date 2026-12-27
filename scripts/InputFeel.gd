@@ -3,6 +3,21 @@ extends RefCounted
 ## detection for text reveals and turn beats, and a short directional move buffer.
 ## Pure logic where possible so scenes/dev/InputFeelCheck.gd can exercise it headless.
 
+## Is the player using a touch screen? The last thing they used decides; before that, a phone or
+## tablet browser counts as touch. Only words and key badges depend on this, never what works.
+static var _touch := -1
+
+static func note_device(event: InputEvent) -> void:
+	if event is InputEventScreenTouch or event is InputEventScreenDrag:
+		_touch = 1
+	elif event is InputEventKey or (event is InputEventMouse and event.device != InputEvent.DEVICE_ID_EMULATION):
+		_touch = 0
+
+static func is_touch() -> bool:
+	if _touch >= 0:
+		return _touch == 1
+	return OS.has_feature("web_android") or OS.has_feature("web_ios") or OS.has_feature("mobile")
+
 ## 0-based hotkey index for a number-key press (top row or keypad), else -1.
 static func hotkey_index(event: InputEvent) -> int:
 	if not (event is InputEventKey) or not event.pressed or event.echo:
@@ -38,6 +53,7 @@ static func add_hotkey_badge(button: Button, i: int, font_size: int, inset: Vect
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l.add_theme_font_size_override("font_size", font_size)
 	l.add_theme_color_override("font_color", Color("8a5a36"))   # wood brown: reads on paper and dark buttons
+	l.visible = not is_touch()      # no keys to press on a phone
 	button.add_child(l)
 	return l
 

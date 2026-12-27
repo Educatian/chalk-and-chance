@@ -23,6 +23,7 @@ const Crisp = preload("res://scripts/Crisp.gd")
 const ThinkRing = preload("res://scripts/ThinkRing.gd")
 const ResultsCard = preload("res://scripts/ResultsCard.gd")
 const EncounterStage = preload("res://scenes/encounter/EncounterStage.gd")
+const TalkLayout = preload("res://scenes/encounter/TalkLayout.gd")
 const METER_W := 84.0            # authored width of a meter bar
 ## v2 layout (480x270 authored = 1 unit per texel): portrait panel left, meters and the
 ## student's line in chalkboard panels right, verdict + coach line, move buttons below.
@@ -138,6 +139,7 @@ var _backdrop: TextureRect
 var _layer: Control
 var _dialogue: Label
 var _coach: Label
+var _talk: RefCounted            # TalkLayout: makes room for long lines
 var _result: Label
 var _dialogue_tween: Tween
 var _coach_tween: Tween
@@ -566,6 +568,10 @@ func _build_ui() -> void:
 		if h != null:
 			h.size = Vector2(84, 10) * UI_SCALE
 	UiText.keep_centered(_layer)
+	_talk = TalkLayout.new()
+	_talk.setup({"speech": _plates[2], "strip": _plates[3], "tab": _plates[4], "need": _need_label,
+		"bubble": _layer.get_node("DialogueBubble"), "dialogue": _dialogue, "coach": _coach, "result": _result,
+		"chip": _outcome_chip, "vee": vee, "stage": _stage, "has_items": not _item_buttons.is_empty()})
 
 # --- hands on: pieces on the desk (optional, unscored) ------------------------------------------
 
@@ -1351,6 +1357,7 @@ func _show_session_complete_panel(badge_id: String, reward: Dictionary, run_reco
 	for b in _buttons + _item_buttons + [_text_input, _send_btn, _mic_btn, _type_toggle, _pieces_btn, _result, _coach, _outcome_chip, _emote, _ring, _notice_panel]:
 		if b != null and is_instance_valid(b):
 			(b as CanvasItem).visible = false
+	_talk.fit()
 	# The moment first, the paperwork after: the student's own words stay up in the light for a
 	# breath, then the report card arrives (any press brings it at once).
 	var hold := 4.2 if Juice.motion_ok() else 0.0
@@ -1747,6 +1754,8 @@ func _set_coach(txt: String) -> void:
 
 func _reveal_label(label: Label, txt: String, is_dialogue: bool) -> void:
 	label.text = txt
+	if _talk != null:
+		_talk.fit()
 	if str(GameState.get_setting("text_reveal", "typewriter")) == "instant" or bool(GameState.get_setting("reduced_motion", false)):
 		label.visible_characters = -1
 		return

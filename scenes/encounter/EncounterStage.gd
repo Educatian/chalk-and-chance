@@ -13,6 +13,7 @@ var student: Control                     # the portrait node handed over by the 
 var _cam: Node2D
 var _world: Node2D
 var _laid: Node2D                       # the pieces left on the desk
+var _prop: Sprite2D                     # what this lesson has lying on the desk
 var _kick := Vector3.ZERO                # x, y, zoom: the view nudged by a move landing
 var _hold := 0.0
 var _set_layer: Node2D
@@ -39,6 +40,14 @@ static func available() -> bool:
 
 static func style() -> String:
 	return "kr" if bool(GameState.get_setting("korean_classroom", false)) else "us"
+
+## The thing from this lesson that lies on the desk (never an answer). Lessons a teacher brought in
+## themselves get a notebook: their topic is not ours to guess.
+static func prop_file(scenario_id: String) -> String:
+	return "prop_%s.png" % str({"discussion_fractions": "fractions", "independent_fractions": "fractions",
+		"group_work_fractions": "fractions", "lecture_fractions": "fractions", "culturally_responsive_intro": "fractions",
+		"gym_capstone": "fractions", "custom_comparing_decimals": "decimals", "reading_main_idea": "reading",
+		"science_force_motion": "forces"}.get(scenario_id, "notebook"))
 
 ## `view`: "window" or "board". `front` = the student's desk in the foreground.
 func build(view: String, portrait: Control, front := true) -> void:
@@ -70,6 +79,8 @@ func build(view: String, portrait: Control, front := true) -> void:
 		Crisp.on(student)
 	if front:
 		_desk = _pic(world, "desk_%s.png" % style(), Vector2(180, 206))
+		_prop = _pic(_desk, prop_file(str(Game.current_scenario_id)), Vector2(172, 1))
+		_prop.scale = Vector2.ONE             # it rides on the desk, which is already doubled
 	_chalk = _node(world)
 
 func set_view(view: String) -> void:
@@ -206,6 +217,8 @@ func lay_out(mat: Control) -> void:
 		_laid.position = Vector2(536, 211)
 		_laid.draw.connect(_draw_laid)
 		_chalk.get_parent().add_child(_laid)
+	if _prop != null:                         # your pieces take its place
+		_prop.visible = mat.pieces.is_empty()
 	_laid.set_meta("rows", mat.pieces.map(func(p): return [int(p["lane"]), int(p["u"]), int(p["n"])]))
 	_laid.set_meta("unit", 192.0 / float(mat.SETS[mat.kind]["units"]))
 	_laid.set_meta("sizes", mat.SETS[mat.kind]["sizes"])
@@ -251,7 +264,8 @@ func _fade_dim(a: float, dur: float) -> void:
 	_dim_tw.tween_property(_dim, "color:a", a, dur)
 
 const Dust = preload("res://scripts/Dust.gd")
-const HITS := preload("res://scenes/encounter/ClassRow.gd").HITS
+const ClassRow = preload("res://scenes/encounter/ClassRow.gd")
+const HITS := ClassRow.HITS
 
 ## The verdict the rules already gave, felt: a fitting move knocks the desk, lifts the chalk dust
 ## and a scrap or two, and holds for a breath; too early only taps; a miss sways and stays quiet.
@@ -356,6 +370,7 @@ func _process(delta: float) -> void:
 		"excited", "anxious", "frustrated": rate = 3.6
 		"withdrawn", "shy", "thinking": rate = 1.5
 	_desk_breath(rate)
+	student.position = Vector2(352, -14) - SEAT + ClassRow.fidget(_t, 3)
 	if _emotion == "thinking":
 		_holder.rotation = sin(_t * 0.9) * 0.012
 	if _thinking:

@@ -1,0 +1,157 @@
+extends Node
+## Pictures of the places the main-game fixes touch, for before/after. Meant for a debug WEB export in
+## a headless browser, so no window ever opens: start the export with this scene and
+##   ?shot=coach_none,talk_long&loc=ko&big=1
+## Each picture sets window.__shot to its name and waits until the browser answers in window.__ack.
+## Offline: the stub answers, nothing is sent, no voice.
+const CoachCard = preload("res://scenes/ui/CoachCard.gd")
+const UiText = preload("res://scripts/UiText.gd")
+const LONG := {
+	"en": "Good, you asked before you told. Now slow down and let the quiet do some work: count to five in your head, then ask them to show you with the strips which piece is bigger and why, because the reason is the part you still have not heard from them.",
+	"ko": "좋아요, 먼저 설명하지 않고 물어봤네요. 이제 조금 천천히 가세요. 속으로 다섯을 세고 나서, 분수 띠로 어느 조각이 더 큰지 보여 달라고 하세요. 왜 그런지 말하게 하는 게 중요해요. 아직 그 까닭을 못 들었으니까요."}
+
+func _q(k: String, d := "") -> String:
+	var v = JavaScriptBridge.eval("new URLSearchParams(location.search).get('%s')||''" % k, true) if OS.has_feature("web") else ""
+	return str(v) if str(v) != "" else d
+
+func _ready() -> void:
+	LLMClient.use_stub = true
+	TTSClient.enabled = false
+	Telemetry._net = false
+	GameState.settings["cinematics"] = false
+	GameState.settings["large_text"] = _q("big") == "1"
+	GameState.settings["text_reveal"] = "instant"
+	GameState.set_language(_q("loc", "en"))
+	UiText.apply_text_scale()
+	for n in _q("shot", "coach_none").split(","):
+		await call(n)
+		for c in get_children():
+			c.queue_free()
+		await get_tree().process_frame
+	await _signal("DONE")
+
+func _signal(name_: String) -> void:
+	if not OS.has_feature("web"):
+		return
+	JavaScriptBridge.eval("window.__ack='';window.__shot='%s'" % name_, true)
+	while str(JavaScriptBridge.eval("window.__ack||''", true)) != name_:
+		await get_tree().create_timer(0.1).timeout
+
+func _save(what: String, wait := 0.7) -> void:
+	await get_tree().create_timer(wait).timeout
+	await _signal(what)
+
+func coach_none() -> void:
+	CoachCard.open(self, [], "discussion_fractions", func(): pass, func(): pass)
+	await _save("coach_none", 2.4)
+
+func coach_same() -> void:
+	var m: Array = []
+	for i in 8:
+		m.append({"turn": i + 1, "tag": "elicit", "targets": true, "student": "Noah", "fit": "advance", "path": "Diagnose, then press"})
+	CoachCard.open(self, m, "discussion_fractions", func(): pass, func(): pass)
+	await _save("coach_same", 2.4)
+
+func _talk(scenario: String, pid: String) -> Control:
+	Game.current_scenario_id = scenario
+	Game.start_lesson(scenario, 120.0)
+	var e: Control = load("res://scenes/encounter/Encounter.tscn").instantiate()
+	add_child(e)
+	e.setup({"persona_id": pid, "display_name": pid})
+	await get_tree().create_timer(0.8).timeout
+	if e._notice_panel != null and e._notice_panel.visible:
+		e._on_notice("confused")
+	return e
+
+func talk_long() -> void:
+	var e := await _talk("discussion_fractions", "noah_g5_fractions")
+	Juice.skip_beats(e)
+	e._hold_text = false
+	e._set_result("On a path that works: Diagnose, then press  ·  Engagement +6")
+	e._set_coach("Coach Vee: " + str(LONG[GameState.settings["language"]]))
+	await _save("talk_long")
+
+## The longest replies the AI is allowed, with items on screen: nothing may be cut.
+func talk_huge() -> void:
+	GameState.equipped_items = ["breathing_reset", "noticing_lens"]
+	for i in GameState.equipped_items:
+		GameState.inventory[i] = 2
+	var e := await _talk("discussion_fractions", "noah_g5_fractions")
+	Juice.skip_beats(e)
+	e._hold_text = false
+	var say := {"en": "Um, so I cut the bar into eight pieces and the other one into four, and there are more pieces in the eighths one, so I thought eighths had to win, but now that I look at them side by side one piece of the fourths is kind of longer. Is that weird?",
+		"ko": "음, 그러니까 막대를 여덟 조각으로 자르고 다른 건 네 조각으로 잘랐는데, 8분의 1 쪽이 조각이 더 많으니까 당연히 이길 줄 알았거든요. 그런데 나란히 놓고 보니까 4분의 1 한 조각이 좀 더 길어 보여요. 이거 이상한 거예요?"}
+	e._set_dialogue("Noah: \"%s\"" % say[GameState.settings["language"]])
+	e._set_coach("Coach Vee: " + str(LONG[GameState.settings["language"]]))
+	await _save("talk_huge")
+
+func talk_decimals() -> void:
+	await _talk("custom_comparing_decimals", "noah_g5_fractions")
+	await _save("talk_decimals")
+
+func talk_fractions() -> void:
+	await _talk("discussion_fractions", "noah_g5_fractions")
+	await _save("talk_fractions")
+
+func talk_reading() -> void:
+	await _talk("reading_main_idea", "sam_withdrawn")
+	await _save("talk_reading")
+
+func talk_science() -> void:
+	await _talk("science_force_motion", "sam_withdrawn")
+	await _save("talk_science")
+
+func _room() -> Node2D:
+	Game.current_scenario_id = "discussion_fractions"
+	Game.clear_lesson()
+	var r: Node2D = load("res://scenes/overworld/Overworld.tscn").instantiate()
+	add_child(r)
+	await get_tree().create_timer(0.6).timeout
+	return r
+
+func room_desk() -> void:
+	var r := await _room()
+	var best := Vector2i(-1, -1)          # a free tile straight behind a desk with someone at it
+	for t in r._npcs:
+		var up: Vector2i = t + Vector2i(0, -1)
+		if r.is_walkable(up) and (best.x < 0 or str(r._npcs[t]["display_name"]) == "Priya"):
+			best = up
+	r._player.position = Vector2(best * r.TILE)
+	r._player.facing = Vector2i(0, 1)
+	await _save("room_desk")
+
+func room_touch() -> void:
+	var ev := InputEventScreenTouch.new()
+	ev.pressed = true
+	ev.position = Vector2(5, 5)
+	Input.parse_input_event(ev)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var r := await _room()
+	for t in r._npcs:
+		if r.is_walkable(t + Vector2i(0, 1)):
+			r._player.position = Vector2((t + Vector2i(0, 1)) * r.TILE)
+			r._player.facing = Vector2i(0, -1)
+			break
+	await _save("room_touch")
+
+func hub_touch() -> void:
+	var ev := InputEventScreenTouch.new()
+	ev.pressed = true
+	ev.position = Vector2(5, 5)
+	Input.parse_input_event(ev)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	add_child(load("res://scenes/ui/Hub.tscn").instantiate())
+	await _save("hub_touch")
+
+func lecture_end() -> void:
+	Game.current_scenario_id = "lecture_fractions"
+	var l: Control = load("res://scenes/encounter/LectureScene.tscn").instantiate()
+	add_child(l)
+	l.setup({"scenario": preload("res://scripts/Cast.gd").scenario("lecture_fractions")})
+	await get_tree().create_timer(0.4).timeout
+	for m in ["present", "poll", "present", "poll", "present", "poll", "present", "poll", "present", "poll", "present", "poll", "present", "poll", "present", "poll", "present", "poll"]:
+		if not l._over:
+			l._on_move(m)
+	await _save("lecture_end", 2.2)

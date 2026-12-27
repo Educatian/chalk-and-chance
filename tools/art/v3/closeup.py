@@ -2,6 +2,7 @@
 (the portraits' density); design (0, 0) sits at (80, 15). Two looks x two seats (window side,
 board side) plus the student's desk as its own front layer."""
 from paint import C, RAMP as R, INK, rng, pick, hx
+import sys
 import numpy as np
 
 W, H, OX, OY = 640, 300, 80, 15
@@ -181,22 +182,70 @@ def desk_front(style):
             c.r(ins + 1, y, 298 - 2 * ins, 1, q[4] * .965)
     c.r(0, 34, 300, 40, INK); c.r(1, 34, 298, 3, q[5]); c.r(1, 37, 298, 12, q[3]); c.r(1, 49, 298, 24, q[2]); c.r(1, 49, 298, 1, q[1])
     P = R['paper']
-    # worksheet (left), fraction strips (right), pencil, eraser
+    # worksheet (left) and pencil; what lies on the right is the lesson's own (desk_props)
     for y in range(8, 28):
         s = int((28 - y) * .3)
         c.r(52 + s, y, 66, 1, P[5] if y > 8 else INK); c.r(51 + s, y, 1, 1, INK); c.r(118 + s, y, 1, 1, INK)
     c.r(52, 28, 66, 1, INK)
     for i, (l, k) in enumerate(((34, 'navy'), (44, 'paper'), (28, 'paper'), (38, 'paper'))):
         c.r(62 - i, 12 + i * 4, l, 1, R[k][3] if k == 'navy' else P[1])
-    for i, (n, k) in enumerate(((2, 'coral'), (4, 'gold'), (8, 'teal'))):
-        for j in range(n):
-            w = 64 // n
-            c.r(182 + j * w + i, 8 + i * 7, w - 1, 6, INK); c.r(182 + j * w + i, 8 + i * 7, w - 2, 5, R[k][4 if j == 0 else 3]); c.r(182 + j * w + i, 8 + i * 7, w - 2, 1, R[k][5])
     for i in range(26):
         c.r(134 + i, 25 - i // 3, 2, 2, R['gold'][3]); c.r(134 + i, 27 - i // 3, 2, 1, INK)
     c.r(132, 25, 3, 3, INK); c.r(159, 16, 3, 3, R['coral'][4])
-    c.r(258, 18, 12, 7, INK); c.r(259, 18, 10, 5, R['coral'][4]); c.r(259, 18, 4, 5, R['navy'][4])
     c.save('stage/desk_%s.png' % style)
+
+
+def desk_props():
+    """what the lesson is about, lying on the right of the desk top. 104x16 texels: the strip that
+    stays in view between the Need tab and the words. Things from the lesson, never an answer."""
+    P = R['paper']
+
+    c = C(104, 16, clear=True)                         # fractions: halves, fourths, eighths
+    for i, (n, k) in enumerate(((2, 'coral'), (4, 'gold'), (8, 'teal'))):
+        w = 88 // n
+        for j in range(n):
+            c.r(8 + j * w, i * 5, w, 5, INK); c.r(8 + j * w, i * 5, w - 1, 4, R[k][3]); c.r(8 + j * w, i * 5, w - 1, 1, R[k][5])
+    c.save('stage/prop_fractions.png')
+
+    c = C(104, 16, clear=True)                         # decimals: a number strip from 0 to 1 in tenths
+    c.r(0, 0, 104, 15, INK); c.r(1, 1, 102, 13, P[4]); c.r(1, 1, 102, 1, P[5]); c.r(1, 12, 102, 2, P[2])
+    c.r(7, 6, 91, 1, R['navy'][1])
+    for i in range(11):
+        c.r(7 + i * 9, 4 if i % 5 else 2, 1, 5 if i % 5 else 8, R['navy'][1] if i % 5 else R['coral'][2])
+    c.frame(3, 3, 3, 5, R['navy'][1]); c.r(100, 3, 1, 5, R['navy'][1]); c.px([(99, 4)], R['navy'][1])
+    c.save('stage/prop_decimals.png')
+
+    c = C(104, 16, clear=True)                         # reading: an open book
+    c.r(14, 1, 78, 14, INK); c.r(15, 13, 76, 1, R['teal'][2])
+    for x, s in ((16, 0), (54, 1)):
+        c.r(x, 2, 36, 11, P[4]); c.r(x, 2, 36, 1, P[5]); c.r(x + (34 if s == 0 else 0), 2, 2, 11, P[2])
+        for i, l in enumerate((26, 30, 22, 28)):
+            if s == 1 and i < 2 and l:
+                continue
+            c.r(x + 3, 4 + i * 2, l - 2, 1, P[1])
+    c.r(58, 4, 12, 4, R['sky'][3]); c.r(58, 6, 12, 2, R['leaf'][4]); c.r(73, 4, 13, 1, P[1]); c.r(73, 6, 10, 1, P[1])
+    c.r(52, 1, 2, 13, INK); c.r(86, 1, 3, 8, R['coral'][2]); c.px([(87, 8)], INK)
+    c.save('stage/prop_reading.png')
+
+    c = C(104, 16, clear=True)                         # forces: a ramp, a toy car, a ball
+    for i in range(44):
+        h = 1 + i * 10 // 44
+        c.r(50 - i, 14 - h, 1, h, R['oak'][3]); c.r(50 - i, 13 - h, 1, 1, INK)
+    c.r(6, 14, 46, 1, INK); c.r(5, 3, 1, 12, INK)
+    c.r(56, 6, 22, 6, INK); c.r(57, 7, 20, 4, R['coral'][3]); c.r(57, 7, 20, 1, R['coral'][4])
+    c.r(61, 2, 12, 5, INK); c.r(62, 3, 10, 4, R['sky'][3])
+    for x in (59, 71):
+        c.r(x, 10, 5, 5, INK); c.r(x + 1, 11, 3, 3, R['metal'][3])
+    c.disc(92, 9, 6, 6, INK); c.disc(92, 9, 5, 5, R['gold'][3]); c.r(89, 6, 3, 2, R['gold'][5])
+    c.save('stage/prop_forces.png')
+
+    c = C(104, 16, clear=True)                         # any other lesson: a notebook and an eraser
+    c.r(18, 1, 48, 14, INK); c.r(19, 2, 46, 11, R['plum'][3]); c.r(19, 2, 46, 1, R['plum'][4]); c.r(19, 13, 46, 1, P[3])
+    c.r(28, 5, 24, 5, P[4]); c.r(31, 7, 16, 1, P[1])
+    for i in range(6):
+        c.r(16, 2 + i * 2, 4, 1, R['metal'][3])
+    c.r(78, 6, 16, 8, INK); c.r(79, 7, 14, 5, R['coral'][4]); c.r(79, 7, 6, 5, R['navy'][4]); c.r(79, 7, 14, 1, R['coral'][5])
+    c.save('stage/prop_notebook.png')
 
 
 def scene(style, view):
@@ -227,7 +276,10 @@ def scene(style, view):
 
 
 if __name__ == '__main__':
+    desk_props()
     for s in ('us', 'kr'):
         desk_front(s)
+        if 'desk' in sys.argv:      # only the desk and what lies on it
+            continue
         for v in ('window', 'board', 'lesson'):
             scene(s, v)

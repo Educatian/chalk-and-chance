@@ -10,6 +10,7 @@ const Seating = preload("res://scripts/Seating.gd")
 const Narrative = preload("res://scripts/Narrative.gd")
 const UiText = preload("res://scripts/UiText.gd")
 const InputFeel = preload("res://scripts/InputFeel.gd")
+const Hands = preload("res://scripts/Hands.gd")
 const UiKit = preload("res://scripts/UiKit.gd")
 const CoachCard = preload("res://scenes/ui/CoachCard.gd")
 const ResultsCard = preload("res://scripts/ResultsCard.gd")
@@ -147,6 +148,7 @@ var _badge := ""
 var _scenario_cfg: Dictionary = {}
 var _lesson_won := false
 var _last_moves: Array = []
+var _last_group_moves := 0
 
 var _walls: Dictionary = {}   # Vector2i -> true
 var _npcs: Dictionary = {}    # Vector2i -> { persona_id, display_name, node, offtask, fill }
@@ -987,12 +989,27 @@ func _build_hud() -> void:
 	_interact_label = _hud_text("", Vector2(80, bot + 3), UiText.HUD, Color("ffd34e"))
 	_interact_label.size = Vector2(580, 18)
 	_interact_label.clip_text = true
-	var keys := _hud_text("Arrows walk | Z talk | O goals | Esc leave", Vector2(DESIGN.x - 290, bot + 3), UiText.HUD, Color("b9b7a8"))
+	var keys := _hud_text("Tap a student to talk" if InputFeel.is_touch() else "Arrows walk | Z talk | O goals | Esc leave",
+		Vector2(DESIGN.x - 290, bot + 3), UiText.HUD, Color("b9b7a8"))
 	keys.size = Vector2(276, 18)
 	keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_coach_hint = _hud_text("", Vector2(80, bot + 19), UiText.BODY_SMALL_ON_BOARD, Color("a8d8b0"))
 	_coach_hint.size = Vector2(DESIGN.x - 98, 18)
 	_coach_hint.clip_text = true
+	if InputFeel.is_touch():                  # there is no Esc on a phone: the same question, from a button
+		var leave := Hands.unlogged(Button.new())
+		leave.text = "Leave"
+		leave.position = Vector2(DESIGN.x - 104, bot - 4)
+		leave.size = Vector2(96, 44)
+		leave.focus_mode = Control.FOCUS_NONE
+		UiKit.style_button(leave, 13 + GameState.ui_font_delta())
+		leave.z_index = 60
+		leave.pressed.connect(func():
+			if not input_locked and not _lesson_over:
+				_confirm_leave())
+		_hud_node().add_child(leave)
+		keys.position.x -= 100.0
+		_coach_hint.size.x -= 100.0
 
 func _hud_icon(name: String, pos: Vector2) -> void:
 	var t := Art.tex(V2 + "ui/%s.png" % name)
@@ -1060,7 +1077,10 @@ func _set_objectives_open(open: bool, toast: bool) -> void:
 
 func _refresh_objective_toggle() -> void:
 	if _objective_toggle != null:
-		_objective_toggle.text = "Objectives %d/%d  [O] %s" % [_last_objectives_met, _objectives.size(), tr("hide") if _objectives_open else tr("show")]
+		var vals := [_last_objectives_met, _objectives.size(), tr("hide") if _objectives_open else tr("show")]
+		var full := "Objectives %d/%d  [O] %s" % vals
+		_objective_toggle.set_meta("log_text", full)
+		_objective_toggle.text = "Objectives %d/%d  %s" % vals if InputFeel.is_touch() else full
 
 ## The camera has weight: it leans a few pixels after the teacher and settles. It never
 ## crops the room, because seeing the whole class at once is part of the job.
@@ -1174,7 +1194,7 @@ func _process(delta: float) -> void:
 		if _interact_label != null:
 			var npc: Dictionary = npc_at(faced)
 			if not npc.is_empty():
-				_interact_label.text = "Press Z to talk to %s" % npc.get("display_name", "student")
+				_interact_label.text = ("Tap %s to talk" if InputFeel.is_touch() else "Press Z to talk to %s") % npc.get("display_name", "student")
 			else:
 				_interact_label.text = _room_cue
 
@@ -1457,6 +1477,7 @@ func _end_lesson() -> void:
 		var mm: Dictionary = (m as Dictionary).duplicate()
 		mm["turn"] = i
 		_last_moves.append(mm)
+	_last_group_moves = int(Game.lesson.get("group_moves", 0))
 	Game.clear_lesson()
 	# Reflection-on-action FIRST (Schon): the player names what they noticed before seeing a score.
 	_show_overlay("REFLECT 1/2\n\nBefore you see the score. What's sticking with you from that period?", reflection_options)
@@ -1591,7 +1612,9 @@ func _classroom_moments(back: int) -> Array:
 			hit = i
 		if off < 0 and not bool(moves[i].get("targets", false)):
 			off = i
-	if moves.is_empty():
+	if moves.is_empty() and int(Game.lesson.get("group_moves", 0)) > 0:
+		out.append({"kind": "early", "text": "Table check-ins only  ->  you never heard one student's own thinking  ->  get at least one to explain."})
+	elif moves.is_empty():
 		out.append({"kind": "wrong", "text": "No conferences  ->  you never heard anyone's thinking  ->  get at least one to explain."})
 	if hit >= 0:
 		out.append({"kind": "right", "text": "Move %d  %s  ->  it was what they needed  ->  they got further." % [hit + 1, tr(str(moves[hit].get("tag", "")).capitalize())]})
@@ -1825,7 +1848,7 @@ func _close_overlay() -> void:
 
 func _open_coach() -> void:
 	_close_overlay()
-	CoachCard.open(self, _last_moves, str(Game.current_scenario_id), _restart_lesson, _go_hub)
+	CoachCard.open(self, _last_moves, str(Game.current_scenario_id), _restart_lesson, _go_hub, _last_group_moves)
 
 func _restart_lesson() -> void:
 	Game.clear_lesson()   # fresh period
