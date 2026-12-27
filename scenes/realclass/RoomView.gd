@@ -11,6 +11,9 @@ const D := "deshawn_offtask"
 const J := "jordan_skeptic"
 const FRONT := Vector2(134, 404)
 const FRONT_Y := 404.0
+const GREET := Vector2(752, 404)        # beside the door, before the bell
+const DOOR := Vector2(896, 404)
+const ARRIVE := ["priya_quiet", "talia_dominator", "noah_g5_fractions", "meilin_anxious", "deshawn_offtask", "diego_ell", "jordan_skeptic", "marcus_volatile"]
 const SPOTS := [Vector2(895, 376), Vector2(195, 236)]
 const SEATS := {"priya_quiet": Vector2(270, 376), "deshawn_offtask": Vector2(425, 376), "jordan_skeptic": Vector2(580, 376), "noah_g5_fractions": Vector2(735, 376),
 	"talia_dominator": Vector2(347, 236), "marcus_volatile": Vector2(502, 236), "meilin_anxious": Vector2(657, 236), "diego_ell": Vector2(812, 236)}
@@ -37,6 +40,7 @@ var _hum := 0.0
 var _spots_on := false
 var _gaze := 1.0
 var _chalk: Node2D
+var _hand: Node2D
 var _stand: Node2D
 var strip: Control                        # the close-up, for what is on the board
 var _nod := 0.0
@@ -47,6 +51,16 @@ var _style := "us"
 var _walker: Sprite2D
 var _crumbs := 0.0
 var _fade := {}
+var stage := ""                         # before the bell: door, chat, listen; empty once class starts
+var token := false                      # the talking piece lies on the board's ledge
+var _up := {}                           # hands going up with the signal: pid -> seconds from now
+var _arm := 0.0                         # the teacher's own hand is up for this much longer
+var _guest: Node2D
+var _coming := 0
+var _doorway: Node2D
+var _piece: Sprite2D
+var _holder := ""
+var _down_tex := {}
 
 func build(style: String, rules: RefCounted) -> void:
 	_style = style
@@ -69,6 +83,18 @@ func build(style: String, rules: RefCounted) -> void:
 	teacher = Node2D.new()
 	teacher.position = FRONT
 	teacher.add_child(_shadow(66, 24))
+	_hand = Node2D.new()                       # the signal: an arm straight up, from behind the head
+	_hand.draw.connect(func():
+		var ink := Color("221a2c")
+		_hand.draw_line(Vector2(-10, -70), Vector2(-24, -160), ink, 18.0)
+		_hand.draw_line(Vector2(-10, -70), Vector2(-24, -160), Color("c98a48"), 12.0)
+		_hand.draw_rect(Rect2(-37, -184, 26, 27), ink)
+		for i in 4:
+			_hand.draw_rect(Rect2(-37 + i * 6.5, -200 + absf(i - 1.5) * 3.0, 7, 24), ink)
+			_hand.draw_rect(Rect2(-35 + i * 6.0, -198 + absf(i - 1.5) * 3.0, 4, 24), Color("f0c39a"))
+		_hand.draw_rect(Rect2(-35, -181, 22, 21), Color("f0c39a")))
+	_hand.hide()
+	teacher.add_child(_hand)
 	_tspr = _sprite("cast/teacher_walk.png", Vector2(-16, -61) * K)
 	_tspr.region_enabled = true
 	teacher.add_child(_tspr)
@@ -87,6 +113,18 @@ func build(style: String, rules: RefCounted) -> void:
 		_chalk.draw_rect(Rect2(-39, y - 5, 9, 8), Color("f0c39a"))
 		_chalk.draw_line(Vector2(-40, y - 2), Vector2(-48, y - 7), Color("fdf8ea") if _style == "kr" else Color("cf5550"), 5.0))
 	teacher.add_child(_chalk)
+	_doorway = Node2D.new()
+	_doorway.position = Vector2(916, 402)
+	_doorway.draw.connect(_draw_doorway)
+	_doorway.hide()
+	add_child(_doorway)
+	move_child(_doorway, _people.get_index())
+	_piece = _sprite("ui/talking_piece.png", Vector2.ZERO)
+	_piece.scale = Vector2(1.6, 1.6)
+	_piece.centered = true
+	_piece.z_index = 5
+	_piece.hide()
+	add_child(_piece)
 	_show_teacher(1)
 
 func _shadow(w: float, h: float) -> Sprite2D:
@@ -105,6 +143,7 @@ func _seat(pid: String) -> void:
 	var h := Node2D.new()
 	h.position = SEATS[pid]
 	_people.add_child(h)
+	_down_tex[pid] = [Art.tex("res://assets/v3/cast/%s_seat.png" % pid), Art.tex("res://assets/v3/realclass/%s_down.png" % pid)]
 	var sh := _shadow(104, 34)
 	sh.position = Vector2(0, -8)
 	h.add_child(sh)
@@ -220,19 +259,24 @@ func to_room(p: Vector2) -> Vector2:
 	return (p - Vector2(_cam.x, _cam.y)) / _cam.z
 
 func head(pid: String) -> Vector2:
+	if pid == "guest":
+		return to_page((_guest.position if is_instance_valid(_guest) else DOOR) + Vector2(0, -150))
 	return to_page(seat_pos(pid) + Vector2(0, -172))
 
+## The lowest a speech bubble may reach over the front row, so it never lies on a name behind it.
+func names_top() -> float:
+	return to_page(Vector2(0, 188)).y
+
 func teacher_head() -> Vector2:
-	return to_page(teacher.position + Vector2(0, -150))
+	return to_page(teacher.position + Vector2(0, -150 if _arm <= 0.0 else -200))
 
 func _camera(dt: float) -> void:
 	var to := Vector3(0, 0, 1)
 	if not walking() and not _spots_on and not out_of_seat:
 		for pid in seats:
 			if beside(pid).distance_to(teacher.position) < 26.0:
-				var z := 1.45
-				var f := seat_pos(pid) + Vector2(-24, -88)
-				to = Vector3(clampf(480.0 - f.x * z, 1200.0 - 1200.0 * z, 240.0 * (z - 1.0)), clampf(212.0 - f.y * z, 410.0 - 430.0 * z, 0.0), z)
+				var z := 1.22                     # closer, with both rows and all their names still in view
+				to = Vector3(-z * clampf(seat_pos(pid).x - 417.0, 93.0, 158.0), -30.0, z)
 	_cam = _cam.lerp(to, 1.0 if not Juice.motion_ok() else minf(1.0, dt * 6.0))
 	position = Vector2(_cam.x, _cam.y)
 	scale = Vector2(_cam.z, _cam.z)
@@ -266,7 +310,11 @@ func _process(dt: float) -> void:
 			_row = row
 			_show_teacher((1 if int(_t * 5.0) % 2 == 0 else 0) if writing and Juice.motion_ok() else 1)
 	_gaze = move_toward(_gaze, 1.0 if at_front() and not writing else 0.0, dt * 5.0)
-	_chalk.visible = writing and at_front()
+	_chalk.visible = writing and at_front() and _arm <= 0.0
+	_hand.visible = _arm > 0.0
+	_arm = maxf(0.0, _arm - dt)
+	for pid in _up:
+		_up[pid] = float(_up[pid]) - dt
 	_chalk.queue_redraw()
 	_stand.queue_redraw()
 	_nod = maxf(0.0, _nod - dt)
@@ -283,7 +331,11 @@ func _pose(pid: String, dt: float) -> void:
 	var lift := 0.0
 	s["bang"] = false
 	s["busy"] = false
-	if model.phase == "watched":
+	if _up.has(pid) and float(_up[pid]) <= 0.0 and _arm > 0.0:
+		f = 4
+	elif stage != "":
+		f = _pose_before(pid, s, beat, dt)
+	elif model.phase == "watched":
 		f = 0 if pid == D else _side(pid, seat_pos(D))
 		s["bang"] = pid != D
 	elif pid == D:
@@ -307,7 +359,9 @@ func _pose(pid: String, dt: float) -> void:
 	if s["busy"] and pid != D:
 		_copy(s, float(lines_done), dt * 0.45)
 	s["frame"] = f
-	(s["spr"] as Sprite2D).region_rect = Rect2(f * 40, 0, 40, 64)
+	var low := f in [5, 7]                  # eyes on the page have their own frames here
+	(s["spr"] as Sprite2D).texture = _down_tex[pid][int(low)]
+	(s["spr"] as Sprite2D).region_rect = Rect2((0 if f == 5 else 40) if low else f * 40, 0, 40, 64)
 	(s["body"] as Node2D).position.y = lift if Juice.motion_ok() else 0.0
 	(s["top"] as Node2D).queue_redraw()
 
@@ -363,7 +417,128 @@ func _pose_d(s: Dictionary, dt: float) -> int:
 	return 0
 
 func drumming() -> bool:
-	return model.cause == "attention" and model.phase == "calm" and not (model.fit >= 1.0 and not model.restless()) and not writing and not near and _drum > 1.1 and _drum <= 1.9
+	return stage == "" and model.cause == "attention" and model.phase == "calm" and not (model.fit >= 1.0 and not model.restless()) and not writing and not near and _drum > 1.1 and _drum <= 1.9
+
+# --- before the bell -----------------------------------------------------------------------------------
+
+func _pose_before(pid: String, s: Dictionary, beat: float, dt: float) -> int:
+	match stage:
+		"door":                               # sat down with a card: straight to work
+			if float(s["paper"]) > 0.0 or pid == D:
+				s["busy"] = pid != D
+				return [5, 7, 5, 5][int(beat * 2.0) % 4] if pid != D else (6 if fposmod(beat, 3.1) < 0.14 else 0)
+		"chat":
+			if _arm <= 0.0:
+				var i := SEATS.keys().find(pid)
+				var side := 3 if i % 2 == 0 else 2
+				return [side, side, 8, side][int(beat * 2.2) % 4]
+		"listen":
+			if _holder == pid:
+				return 8 if fposmod(_t, 0.5) < 0.3 else 0
+			if _holder != "":
+				return _side(pid, seat_pos(_holder))
+	return 6 if fposmod(beat, 3.1) < 0.14 else 0
+
+## The class puts its hands up one after another; `n` of them join in.
+func gather(n: int, step: float) -> void:
+	_up = {}
+	var order := ["talia_dominator", "noah_g5_fractions", "priya_quiet", "meilin_anxious", "diego_ell", "marcus_volatile", "jordan_skeptic", D]
+	for i in mini(n, order.size()):
+		_up[order[i]] = 0.25 + i * step
+	_arm = 0.25 + n * step + 0.9
+	writing = false
+	Sfx.play("lift", -2.0, 0.9)
+
+func empty_room() -> void:
+	stage = "door"
+	_doorway.show()
+	for pid in seats:
+		(seats[pid]["spr"] as Sprite2D).visible = false
+
+func arriving() -> bool:
+	return _coming > 0
+
+func come_in(pid: String) -> void:
+	var n := Node2D.new()
+	n.position = DOOR + Vector2(26, 0)
+	n.set_meta("pid", pid)
+	n.add_child(_shadow(66, 24))
+	var w := _sprite("cast/%s_walk.png" % pid, Vector2(-16, -61) * K)
+	w.name = "W"
+	w.region_enabled = true
+	w.region_rect = Rect2(32, 64, 32, 64)
+	n.add_child(w)
+	_people.add_child(n)
+	_guest = n
+	if Juice.motion_ok():
+		n.modulate.a = 0.0
+		n.create_tween().tween_property(n, "modulate:a", 1.0, 0.15)
+	await _go(n, DOOR - Vector2(48, 0), 300.0)
+
+func _go(n: Node2D, to: Vector2, speed: float) -> void:
+	var from := n.position
+	var d := to - from
+	var row := (2 if d.x > 0 else 1) if absf(d.x) > absf(d.y) else 3
+	var secs := maxf(0.05, d.length() / speed)
+	var tw := n.create_tween()
+	tw.tween_method(func(t: float):
+		n.position = from.lerp(to, t)
+		(n.get_node("W") as Sprite2D).region_rect = Rect2([0, 1, 2, 1][int(t * secs * 8.0) % 4] * 32, row * 64, 32, 64), 0.0, 1.0, secs)
+	await tw.finished
+
+## The one at the door takes the card and goes to sit down; nobody waits for them to arrive.
+func take_seat() -> void:
+	var n := _guest
+	var pid := str(n.get_meta("pid"))
+	_coming += 1
+	var card := Node2D.new()
+	card.draw.connect(func():
+		card.draw_rect(Rect2(-12, -64, 24, 16), Color("221a2c"))
+		card.draw_rect(Rect2(-10, -62, 20, 12), Color("fffdf4"))
+		card.draw_rect(Rect2(-7, -59, 12, 2), Color("31437a")))
+	n.add_child(card)
+	var x := beside(pid).x
+	await _go(n, Vector2(x, FRONT_Y - 1.0), 430.0)
+	if seat_pos(pid).y < 300.0:
+		await _go(n, Vector2(x, 240.0), 430.0)
+	n.queue_free()
+	(seats[pid]["spr"] as Sprite2D).visible = true
+	if pid != D:
+		seats[pid]["paper"] = 1.0
+	Sfx.play("chair", -12.0, 1.2)
+	_coming -= 1
+
+## The talking piece goes to someone's desk, or back to the teacher with "".
+func pass_token(pid: String) -> void:
+	_holder = ""
+	var to := (seat_pos(pid) + Vector2(26, -84)) if pid != "" else teacher.position + Vector2(34, -70)
+	if not _piece.visible:
+		_piece.position = teacher.position + Vector2(34, -70)
+		_piece.show()
+	Sfx.play("toss", -6.0)
+	var from := _piece.position
+	var tw := create_tween()
+	tw.tween_method(func(t: float): _piece.position = from.lerp(to, t) - Vector2(0, sin(t * PI) * 60.0), 0.0, 1.0, 0.45 if Juice.motion_ok() else 0.01)
+	await tw.finished
+	Sfx.play("tock", -4.0)
+	_holder = pid
+
+func class_starts(agreed: Array) -> void:
+	stage = ""
+	_holder = ""
+	_doorway.hide()
+	_piece.hide()
+	token = "token" in agreed
+
+func _draw_doorway() -> void:
+	var ink := Color("221a2c")
+	var n := _doorway
+	n.draw_rect(Rect2(-54, -206, 108, 208), ink)
+	n.draw_rect(Rect2(-50, -202, 100, 204), Color("a0703f"))
+	n.draw_rect(Rect2(-40, -190, 80, 192), ink)
+	n.draw_rect(Rect2(-37, -187, 74, 150), Color("d9e6e2"))          # the hall outside
+	n.draw_rect(Rect2(-37, -72, 74, 74), Color("b9a58a"))
+	n.draw_rect(Rect2(-37, -76, 74, 5), Color("8a7660"))
 
 ## Desk top, in desk texels: the page, what is on it, the hand at work, and the noise in the air.
 func _draw_top(pid: String, n: Node2D) -> void:
@@ -378,7 +553,7 @@ func _draw_top(pid: String, n: Node2D) -> void:
 		n.draw_rect(Rect2(x + 1, y, 2 + i % 3, 1), Color("ec7c66"))
 	var skin: Color = SKIN.get(pid, Color("d9a071"))
 	var move := Juice.motion_ok()
-	if pid == D and not out_of_seat and model.cause == "hard" and not (model.fit >= 1.0 and not model.restless()) and model.phase != "watched":
+	if pid == D and stage == "" and not out_of_seat and model.cause == "hard" and not (model.fit >= 1.0 and not model.restless()) and model.phase != "watched":
 		for i in int(_crumbs):                 # crumbs from an eraser with nothing to rub out
 			n.draw_rect(Rect2(9 + (i * 7) % 16, 5 + (i * 5) % 7, 1.6, 1.2), Color("e0706c"))
 		var x := 17.0 + (sin(_t * 9.0) * 4.0 if move and not model.audible() else 0.0)
@@ -446,6 +621,10 @@ func _draw_board(n: Node2D) -> void:
 	n.draw_rect(Rect2(-44, -152, 88, 92), ink)
 	n.draw_rect(Rect2(-41, -149, 82, 86), Color("a0703f") if _style == "kr" else Color("c3c8cf"))
 	n.draw_rect(Rect2(-36, -144, 72, 76), face)
+	if token:                                  # the talking piece, on the ledge where everyone can see it
+		n.draw_circle(Vector2(26, -66), 10.0, ink)
+		n.draw_circle(Vector2(26, -66), 8.0, Color("f0d29a"))
+		n.draw_rect(Rect2(21, -70, 10, 6), ink)
 	if strip == null:
 		return
 	var w: float = 60.0 / strip.b

@@ -7,12 +7,15 @@ const Lines = preload("res://scripts/realclass/Lines.gd")
 const Hands = preload("res://scripts/Hands.gd")
 const UiKit = preload("res://scripts/UiKit.gd")
 const UiText = preload("res://scripts/UiText.gd")
-const HOLD := 2.2
+const HOLD := 2.2                      # and only once the tapping has stopped for a moment
+const QUIET := 0.9
 const INK := Color("221a2c")
 const NOISE := Color("a072b5")
 const DID := Color("2b8288")
 
 var model: RefCounted
+var _held: Array = []
+var _opens := HOLD
 
 func build(m: RefCounted) -> void:
 	model = m
@@ -39,16 +42,24 @@ func build(m: RefCounted) -> void:
 	line.mouse_filter = MOUSE_FILTER_IGNORE
 	line.draw.connect(_draw_line.bind(line))
 	page.add_child(line)
-	_text(page, Lines.say("sum_you"), Rect2(134, 190, 690, 20), 13, Color("9b3540"))
+	if m.agreed.is_empty():
+		_text(page, Lines.say("sum_you"), Rect2(134, 190, 690, 20), 13, Color("9b3540"))
 	var sc := ScrollContainer.new()
-	sc.position = Vector2(134, 212)
-	sc.size = Vector2(700, 222)
+	var up := 0.0 if m.agreed.is_empty() else 16.0
+	sc.position = Vector2(134, 212 - up)
+	sc.size = Vector2(700, 222 + up)
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	page.add_child(sc)
 	var box := VBoxContainer.new()
 	box.custom_minimum_size = Vector2(680, 0)
 	box.add_theme_constant_override("separation", 3)
 	sc.add_child(box)
+	if not m.agreed.is_empty():
+		_text(box, Lines.say("sum_open"), Rect2(0, 0, 670, 0), 13, Color("9b3540"))
+		var began: bool = m.log.any(func(e): return e["what"] == "start")
+		for k in m.agreed:
+			_text(box, Lines.say("o_door_late" if k == "door" and began else "o_" + k), Rect2(0, 0, 670, 0), 14, INK)
+		_text(box, Lines.say("sum_you"), Rect2(0, 0, 670, 0), 13, Color("9b3540"))
 	for r in rows():
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 12)
@@ -80,11 +91,22 @@ func build(m: RefCounted) -> void:
 		b.position = Vector2(d[1], 446)
 		b.size = Vector2(228, 62)
 		b.disabled = true                               # a last tap on the board must not skip this page
-		get_tree().create_timer(HOLD).timeout.connect(func():
-			if is_instance_valid(b):
-				b.disabled = false
-				if d[2]:
-					b.grab_focus())
+		_held.append(b)
+
+## Somebody still tapping at the board when the bell goes: wait until they have stopped.
+func _input(e: InputEvent) -> void:
+	if not _held.is_empty() and (e is InputEventMouseButton or e is InputEventKey or e is InputEventScreenTouch):
+		_opens = maxf(_opens, QUIET)
+
+func _process(dt: float) -> void:
+	if _held.is_empty():
+		return
+	_opens -= dt
+	if _opens <= 0.0:
+		for b in _held:
+			b.disabled = false
+		(_held[1] as Button).grab_focus()
+		_held = []
 
 func _text(on: Node, t: String, r: Rect2, px: int, c: Color) -> Label:
 	var l := Label.new()
@@ -110,6 +132,8 @@ func rows() -> Array:
 			t = Lines.say("r_start")
 		elif w == "back":
 			t = Lines.say("r_back_soft" if float(e["strength"]) < 0.9 else "r_back") + " " + Lines.say(why(model.cause, e))
+		elif w == "signal" and float(e["pull"]) < 0.8:
+			t = Lines.say("r_signal_weak")
 		elif w == "say" and int(e["same"]) > 1:
 			t = Lines.say("r_say_again")
 		else:

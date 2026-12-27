@@ -80,8 +80,8 @@
   "intro_1": {
    "from": "added",
    "where": "Start card",
-   "en": "A fifth-grade fractions lesson, about two minutes. Shade each picture on the board. While you draw, your back is to the class.",
-   "ko": "5학년 분수 수업, 2분쯤 걸려요. 칠판의 그림을 색칠하면서 수업해요. 그리는 동안에는 아이들을 등지게 돼요."
+   "en": "A fifth-grade fractions lesson, about two and a half minutes. Shade each picture on the board. While you draw, your back is to the class.",
+   "ko": "5학년 분수 수업, 2분 반쯤 걸려요. 칠판의 그림을 색칠하면서 수업해요. 그리는 동안에는 아이들을 등지게 돼요."
   },
   "intro_2": {
    "from": "added",
@@ -98,8 +98,8 @@
   "start": {
    "from": "added",
    "where": "Button",
-   "en": "Start class",
-   "ko": "수업 시작"
+   "en": "Next",
+   "ko": "다음"
   },
   "leave": {
    "from": "added",
@@ -418,6 +418,186 @@
    "where": "Floor",
    "en": "Nothing to name right now.",
    "ko": "지금은 말해 줄 만한 게 없어요."
+  },
+  "open_head": {
+   "from": "added",
+   "where": "Opening, choices",
+   "en": "Before the bell: pick two class agreements",
+   "ko": "수업 전, 우리 반 약속 두 개 고르기"
+  },
+  "open_go": {
+   "from": "added",
+   "where": "Opening, choices",
+   "en": "Start class",
+   "ko": "수업 시작"
+  },
+  "a_door": {
+   "from": "added",
+   "where": "Opening, choices",
+   "en": "Something to start on",
+   "ko": "오자마자 할 일"
+  },
+  "a_door_d": {
+   "from": "added",
+   "where": "Opening, choices",
+   "en": "Greet everyone at the door and hand out a problem card. The class settles in sooner.",
+   "ko": "문 앞에서 인사하며 문제 카드를 나눠 줘요. 수업이 더 차분하게 시작돼요."
+  },
+  "a_signal": {
+   "from": "added",
+   "where": "Opening, choices",
+   "en": "Attention signal",
+   "ko": "집중 신호"
+  },
+  "a_signal_d": {
+   "from": "added",
+   "where": "Opening, choices",
+   "en": "Practice a raised hand twice. It gathers the whole class, but it works less well if you use it a lot.",
+   "ko": "손 신호를 두 번 연습해요. 반 전체를 한 번에 모을 수 있어요. 자주 쓰면 약해져요."
+  },
+  "a_token": {
+   "from": "added",
+   "where": "Opening, choices",
+   "en": "Turns to talk",
+   "ko": "말할 차례"
+  },
+  "a_token_d": {
+   "from": "added",
+   "where": "Opening, choices",
+   "en": "Show how the talking piece works. Students cut in less.",
+   "ko": "발언 토큰의 규칙을 보여 줘요. 끼어드는 일이 줄어요."
+  },
+  "h_door": {
+   "from": "added",
+   "where": "Opening, hint",
+   "en": "Tap the cards, or drag one up, to hand it over.",
+   "ko": "카드를 누르거나 위로 끌어서 건네요."
+  },
+  "h_signal": {
+   "from": "added",
+   "where": "Opening, hint",
+   "en": "Tap the hand, or drag it up, to raise it.",
+   "ko": "손을 누르거나 위로 끌어서 들어요."
+  },
+  "h_token": {
+   "from": "added",
+   "where": "Opening, hint",
+   "en": "Tap a student, or drag the talking piece to them.",
+   "ko": "학생을 누르거나 토큰을 끌어다 줘요."
+  },
+  "d_hello": {
+   "from": "added",
+   "where": "Teacher",
+   "en": "Come on in. Take a card and you can start right away.",
+   "ko": "어서 와. 카드 받고 바로 시작하면 돼."
+  },
+  "d_hi": {
+   "from": "added",
+   "where": "Students",
+   "en": "Hi.",
+   "ko": "안녕하세요."
+  },
+  "d_all": {
+   "from": "added",
+   "where": "Teacher",
+   "en": "Look at that. Everyone's already started.",
+   "ko": "벌써 다들 시작했네."
+  },
+  "s_rule": {
+   "from": "added",
+   "where": "Teacher",
+   "en": "When my hand goes up, yours goes up too, and it gets quiet.",
+   "ko": "선생님이 손을 들면, 같이 손 들고 조용히 하는 거야."
+  },
+  "s_again": {
+   "from": "added",
+   "where": "Teacher",
+   "en": "One more time.",
+   "ko": "한 번만 더 해 보자."
+  },
+  "s_good": {
+   "from": "added",
+   "where": "Teacher",
+   "en": "That was quick. Thank you.",
+   "ko": "금방 모였네. 고마워."
+  },
+  "t_rule": {
+   "from": "added",
+   "where": "Teacher",
+   "en": "Whoever has this is the one talking. Everyone else listens.",
+   "ko": "이걸 가진 사람이 말하고, 나머지는 듣는 거야."
+  },
+  "t_ans1": {
+   "from": "added",
+   "where": "Student with the talking piece",
+   "en": "I cut it in half first.",
+   "ko": "저는 먼저 반으로 나눴어요."
+  },
+  "t_ans2": {
+   "from": "added",
+   "where": "Student with the talking piece",
+   "en": "I counted the parts.",
+   "ko": "저는 칸을 세어 봤어요."
+  },
+  "t_next": {
+   "from": "added",
+   "where": "Teacher",
+   "en": "Thanks. Who wants it next?",
+   "ko": "고마워. 다음은 누가 해 볼까?"
+  },
+  "t_good": {
+   "from": "added",
+   "where": "Teacher",
+   "en": "Nobody cut in. Let's do that today.",
+   "ko": "아무도 안 끼어들었네. 오늘 이렇게 해 보자."
+  },
+  "t_signal": {
+   "from": "added",
+   "where": "Button",
+   "en": "Hand signal",
+   "ko": "손 신호"
+  },
+  "sum_open": {
+   "from": "added",
+   "where": "Summary",
+   "en": "Before the bell",
+   "ko": "수업 전 약속"
+  },
+  "o_door": {
+   "from": "added",
+   "where": "Summary",
+   "en": "You handed out a card at the door, and everyone had something to start on.",
+   "ko": "문 앞에서 카드를 나눠 줘서, 다들 할 일을 가지고 시작했어요."
+  },
+  "o_door_late": {
+   "from": "added",
+   "where": "Summary",
+   "en": "You handed out a card at the door. Everyone had something to start on, so the first disruption came later.",
+   "ko": "문 앞에서 카드를 나눠 줬어요. 다들 할 일이 있어서 첫 소란이 늦게 시작됐어요."
+  },
+  "o_signal": {
+   "from": "added",
+   "where": "Summary",
+   "en": "You practiced the hand signal twice.",
+   "ko": "손 신호를 두 번 연습했어요."
+  },
+  "o_token": {
+   "from": "added",
+   "where": "Summary",
+   "en": "You showed how the talking piece works, so students cut in less.",
+   "ko": "발언 토큰의 규칙을 알려 줘서, 끼어드는 일이 줄었어요."
+  },
+  "r_signal": {
+   "from": "added",
+   "where": "Summary",
+   "en": "You raised your hand, and the class looked up.",
+   "ko": "손을 들자 아이들이 선생님을 봤어요."
+  },
+  "r_signal_weak": {
+   "from": "added",
+   "where": "Summary",
+   "en": "You raised your hand again soon after. Fewer students joined in.",
+   "ko": "손 신호를 금방 또 썼어요. 따라 하는 아이가 줄었어요."
   }
  }
 }

@@ -19,6 +19,8 @@ var last := ""                 # the last thing you did about it
 var loud_for := 0.0
 var returns := 0
 var promised := false
+var agreed: Array = []         # what the class practised before the bell: door, signal, token
+var worn := 0.0                # how much the hand signal has been used lately
 var hush: Array = []           # moments it paused because you had turned away
 var log: Array = []            # {t, what, ...} kept on this device only
 var _rng := RandomNumberGenerator.new()
@@ -27,6 +29,7 @@ var _argued := false
 var _talked := 0
 var _said := 0
 var _wait := 0.0
+var _after_signal := 0.0
 var _far := false
 var _near := false
 var _facing := true
@@ -37,6 +40,16 @@ func setup(why: String, seed_: int, tuning: Dictionary = {}) -> RefCounted:
 	_rng.seed = seed_
 	next_in = float(T["first"]["at"]) + _rng.randf_range(-1.0, 1.0) * float(T["first"]["spread"])
 	return self
+
+## The agreements made before the bell. Call once, before the first tick.
+func agree(what: Array) -> void:
+	agreed = what.duplicate()
+	if "door" in agreed:
+		next_in += float(T["door"]["later"])
+
+## How well the hand signal pulls right now: 1 when it is fresh, less after each use, back with rest.
+func pull() -> float:
+	return pow(float(T["signal"]["worn"]), worn)
 
 func _note(what: String, more: Dictionary = {}) -> void:
 	var e := {"t": snappedf(t, 0.1), "what": what}
@@ -53,6 +66,7 @@ func tick(dt: float, near: bool, facing: bool) -> void:
 	if phase == "answer":             # the clock waits while you choose your words
 		return
 	t += dt
+	worn = maxf(0.0, worn - dt / float(T["signal"]["rest"]))
 	match phase:
 		"calm":
 			if near:
@@ -79,7 +93,7 @@ func tick(dt: float, near: bool, facing: bool) -> void:
 			loud_for += dt
 			_wait -= dt
 			if near or _wait <= 0.0:
-				_stop(_say_after())
+				_stop(_say_after() if last != "signal" else _after_signal)
 		"watched":
 			_wait -= dt
 			if _wait <= 0.0:
@@ -95,7 +109,7 @@ func restless() -> bool:
 	return phase == "calm" and (not _started or next_in <= float(T["cue_lead"]) or fit < 1.0)
 
 func spreading() -> bool:
-	return audible() and loud_for >= float(T["spread_after"]) and strength >= float(T["weak"]["below"])
+	return audible() and loud_for >= float(T["spread_after"]) * (float(T["token"]["spread"]) if "token" in agreed else 1.0) and strength >= float(T["weak"]["below"])
 
 func _start() -> void:
 	strength = float(T["strength"]["argued"] if _argued else (T["strength"]["fit"] if fit >= 1.0 else (T["strength"]["half"] if fit > 0.0 else T["strength"]["plain"])))
@@ -120,12 +134,15 @@ func _say_after() -> float:
 	var x := float(T["say"]["after"]) * pow(float(T["say"]["repeat"]), maxf(0.0, same - 1.0))
 	return maxf(x, float(T["say"]["least"])) * (float(T["fit"]["near_bonus"]) if fit >= 1.0 else 1.0)
 
-## What you do about it: "say", "paper", "seat", "job" or "name". Returns true if he talks back.
+## What you do about it: "say", "paper", "seat", "job", "name" or "signal". Returns true if he talks back.
 func respond(what: String) -> bool:
 	if phase in ["answer", "watched"]:
 		return false
 	if what == "name":
 		_name_it()
+		return false
+	if what == "signal":
+		_signal()
 		return false
 	if what == "say":
 		same = same + 1 if last == "say" else 1
@@ -134,7 +151,7 @@ func respond(what: String) -> bool:
 		_note("say", {"same": same, "near": _near})
 		if not phase in ["loud", "stopping"]:
 			return false
-		var odds := float(T["talk_back"]["near"] if _near else T["talk_back"]["far"])
+		var odds := float(T["talk_back"]["near"] if _near else T["talk_back"]["far"]) * (float(T["token"]["talk_back"]) if "token" in agreed else 1.0)
 		if _said > 1 and _talked < int(T["talk_back"]["most"]) and _rng.randf() < odds:
 			_talked += 1
 			phase = "answer"
@@ -158,6 +175,17 @@ func respond(what: String) -> bool:
 	else:
 		_stop(float(T["misfit"]["after"]))
 	return false
+
+## One hand up for the whole class. It stops the noise and leaves the cause alone.
+func _signal() -> void:
+	var p := pull()
+	_did("signal")
+	_note("signal", {"pull": snappedf(p, 0.01)})
+	if phase in ["loud", "stopping"]:
+		phase = "stopping"
+		_wait = float(T["signal"]["stop"]) / p
+		_after_signal = maxf(float(T["signal"]["least"]), float(T["signal"]["after"]) * p) * (float(T["fit"]["near_bonus"]) if fit >= 1.0 else 1.0)
+	worn += 1.0
 
 func can_name() -> bool:
 	return phase == "calm"

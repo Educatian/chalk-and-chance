@@ -1,8 +1,9 @@
-# Real classroom mode, first part: the disruption that comes back
+# Real classroom mode: agreements before the bell, and the disruption that comes back
 
-A separate two-minute piece. Deshawn (준서) starts talking during a fractions lesson. Stopping it is
+A separate piece of about two and a half minutes. Before the bell the player picks two of three class
+agreements and does each by hand. Then Deshawn (준서) starts talking during a fractions lesson. Stopping it is
 easy. Whether it comes back soon and loud, or later and quieter, depends on whether the player's
-response touched the reason. The opening agreements, the silent class and the rewind are not built.
+response touched the reason. The silent class and the rewind are not built.
 
 | Part | File |
 |---|---|
@@ -10,11 +11,22 @@ response touched the reason. The opening agreements, the silent class and the re
 | Every timing and strength | `data/real_class/tuning.json` |
 | Every line, English and Korean, and where it came from | `data/real_class/lines.json` |
 | The mode's own diary | `scripts/realclass/RealClassLog.gd` |
+| Choosing and practising the agreements | `scenes/realclass/Opening.gd` |
 | Room, board, page, ending | `scenes/realclass/` |
 | Tests | `scenes/dev/RealClassTest.tscn` |
 
 The numbers in `tuning.json` are design guesses. They are not research findings, and nobody has
 measured them. Change them after teachers have tried the piece.
+
+## Agreements before the bell
+
+| Agreement | By hand | Later in the lesson |
+|---|---|---|
+| Something to start on | Hand each student a card at the door | The first disruption comes later |
+| Attention signal | Raise a hand; the class joins in, twice | A button that gathers the whole class. It works for less time, and fewer join in, when it is used often. It recovers with rest and never touches the cause |
+| Turns to talk | Pass the talking piece to two students | Less talking back, and neighbours join in later |
+
+A later part can read which two were chosen from `ReturnModel.agreed`.
 
 ## What the player can see
 

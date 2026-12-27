@@ -98,7 +98,51 @@ def tools():
     c.save('ui/rc_name.png')
 
 
+def opening():
+    w, g = R['wood'], R['gold']
+    c = C(30, 24, clear=True)                               # an open door, and a card held out
+    c.r(3, 1, 16, 22, INK); c.r(4, 2, 14, 20, w[3]); c.r(7, 4, 11, 18, INK); c.r(8, 5, 9, 17, R['sky'][4])
+    c.r(16, 11, 12, 9, INK); c.r(17, 12, 10, 7, P[5]); c.r(18, 14, 6, 1, R['navy'][2]); c.r(18, 16, 4, 1, R['navy'][2])
+    c.save('ui/rc_door.png')
+    c = C(30, 24, clear=True)                               # a raised hand
+    skin, sh = hx('#f0c39a'), hx('#d99a6c')
+    for x, y, h in ((9, 4, 11), (12, 2, 13), (15, 3, 12), (18, 6, 9)):
+        c.r(x - 1, y - 1, 5, h + 2, INK)
+    c.r(8, 11, 14, 9, INK); c.r(5, 10, 5, 6, INK)
+    for x, y, h in ((9, 4, 11), (12, 2, 13), (15, 3, 12), (18, 6, 9)):
+        c.r(x, y, 2, h, skin)
+    c.r(9, 12, 11, 7, skin); c.r(6, 11, 4, 4, skin); c.r(9, 18, 11, 1, sh)
+    c.r(9, 19, 12, 5, INK); c.r(10, 20, 10, 4, hx('#c98a48'))
+    c.save('ui/rc_signal.png')
+
+
+def looking_down():
+    """Eyes on the page, for this room only: a lowered lid with the pupil still showing under it.
+    The shared sheets close the eyes in frames 5 and 7, which at this size looks like sleep."""
+    os.makedirs(os.path.join(OUT, 'realclass'), exist_ok=True)
+    for pid in ('priya_quiet', 'deshawn_offtask', 'jordan_skeptic', 'noah_g5_fractions', 'talia_dominator', 'marcus_volatile', 'meilin_anxious', 'diego_ell'):
+        a = np.array(Image.open(os.path.join(OUT, 'cast', pid + '_seat.png')).convert('RGBA')).astype(int)
+        f = [a[:, i * 40:(i + 1) * 40] for i in range(10)]
+        eye = (np.abs(f[0] - f[6]).sum(2) > 0)                    # frame 6 is frame 0 with the lids down
+        ys = np.where(eye.any(1))[0]; y1 = ys.max()
+        out = np.zeros((64, 80, 4), np.uint8)
+        for k, i in enumerate((5, 7)):
+            head = f[6][ys.min() - 6:y1 + 1]                       # how far the head has dropped in this frame
+            dy = min(range(0, 8), key=lambda d: np.abs(f[i][ys.min() - 6 + d:y1 + 1 + d] - head).sum())
+            g = f[i].copy()
+            for off in (0, 20):                                    # one eye, then the other
+                xs = np.where(eye[:, off:off + 20].any(0))[0]
+                if len(xs) == 0: continue
+                x0, x1 = xs.min() + off, xs.max() + off
+                for x in range(x0, x1 + 1):                        # the lower part of the open eye, under a lid line
+                    g[y1 - 2 + dy, x] = (34, 26, 44, 255)
+                    for y in (y1 - 1, y1):
+                        g[y + dy, x] = f[0][y, x]
+            out[:, k * 40:(k + 1) * 40] = g
+        Image.fromarray(out).save(os.path.join(OUT, 'realclass', pid + '_down.png'))
+
+
 if __name__ == '__main__':
     for s in ('us', 'kr'):
         room(s); plain_desk(s)
-    tools()
+    tools(); opening(); looking_down()

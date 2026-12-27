@@ -8,6 +8,7 @@ const Lines = preload("res://scripts/realclass/Lines.gd")
 const RoomView = preload("res://scenes/realclass/RoomView.gd")
 const ShadeStrip = preload("res://scenes/realclass/ShadeStrip.gd")
 const Review = preload("res://scenes/realclass/RealClassReview.gd")
+const Opening = preload("res://scenes/realclass/Opening.gd")
 const Hands = preload("res://scripts/Hands.gd")
 const UiKit = preload("res://scripts/UiKit.gd")
 const UiText = preload("res://scripts/UiText.gd")
@@ -31,6 +32,8 @@ var _bubbles := {}
 var _cards: Control
 var _hint: Label
 var _start: Control
+var _opening: Control
+var _signal_b: Button
 var _fig := 0
 var _turned := 0.0                      # keeps facing the board this long after the last stroke
 var _said_at := {}
@@ -162,21 +165,21 @@ func _build_tray() -> void:
 
 func _build_top() -> void:
 	var p := UiKit.panel("plate")
-	p.position = Vector2(8, 6)
-	p.size = Vector2(330, 40)
+	p.position = Vector2(106, 6)
+	p.size = Vector2(300, 40)
 	_page.add_child(p)
-	_label(Lines.say("title"), Rect2(22, 10, 306, 20), 13, Color("f2eedd"))
+	_label(Lines.say("title"), Rect2(118, 10, 280, 20), 13, Color("f2eedd"))
 	var t := ColorRect.new()                             # the period running out: a bar, no countdown to beat
 	t.color = Color("14201d")
-	t.position = Vector2(22, 34)
-	t.size = Vector2(302, 5)
+	t.position = Vector2(118, 34)
+	t.size = Vector2(276, 5)
 	_page.add_child(t)
 	_clock = ColorRect.new()
 	_clock.color = Color("83b0a3")
 	_clock.position = t.position
 	_clock.size = Vector2(0, 5)
 	_page.add_child(_clock)
-	_button(Lines.say("leave"), Rect2(852, 6, 100, 62), _leave).name = "Leave"
+	_button(Lines.say("leave"), Rect2(8, 6, 92, 62), _leave).name = "Leave"
 	_hint = _label("", Rect2(280, 350, 400, 24), 14, Color("fdf8ea"))
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var bg := StyleBoxFlat.new()
@@ -207,12 +210,57 @@ func _build_start() -> void:
 	_start.add_child(box)
 	for k in ["intro_1", "intro_2", "intro_3"]:
 		_label(Lines.say(k), Rect2(0, 0, 530, 0), 14, Color("3a2a3a"), box)
-	_button(Lines.say("start"), Rect2(500, 366 - short, 246, 62), _begin, true, _start).name = "Start"
+	_button(Lines.say("start"), Rect2(500, 366 - short, 246, 62), _open, true, _start).name = "Start"
 	(_start.get_node("Start") as Button).grab_focus()
 
-func _begin() -> void:
+## Before the bell: two agreements to choose and practise.
+func _open() -> void:
 	_start.queue_free()
 	_start = null
+	_opening = Opening.new()
+	_page.add_child(_opening)
+	_page.move_child(_page.get_node("Leave"), -1)          # you can leave from here too
+	_opening.build(self, _room)
+	_opening.finished.connect(_agreed)
+
+func _agreed(what: Array) -> void:
+	_opening.queue_free()
+	_opening = null
+	model.agree(what)
+	_room.class_starts(what)
+	_room.walk_to(RoomView.FRONT)
+	if "signal" in what:
+		_signal_b = _button("", Rect2(8, 74, 92, 104 if GameState.ui_font_delta() > 0 else 78), _raise_hand)
+		_signal_b.name = "Signal"
+		var pic := TextureRect.new()
+		pic.texture = load("res://assets/v3/ui/rc_signal.png")
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		pic.mouse_filter = MOUSE_FILTER_IGNORE
+		_signal_b.add_child(pic)
+		pic.position = Vector2(20, 4)
+		pic.size = Vector2(52, 42)
+		var l := _label(Lines.say("t_signal"), Rect2(2, 48, 88, 26), 13, Color("221a2c"), _signal_b)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.add_theme_constant_override("line_spacing", -4)
+	_begin()
+
+func _raise_hand() -> void:
+	if not playing or busy != "" or not model.phase in ["calm", "loud", "stopping"]:
+		return
+	busy = "signal"
+	_turned = 0.0
+	var n := clampi(roundi(8.0 * model.pull()), 2, 8)      # fewer join in when it is used a lot
+	model.respond("signal")
+	_room.gather(n, 0.07)
+	await _wait(1.3)
+	busy = ""
+
+func _begin() -> void:
+	if _start != null:
+		_start.queue_free()
+		_start = null
 	playing = true
 	Sfx.play("bell", -10.0)
 	_board.grab_focus()
@@ -242,6 +290,8 @@ func _on_figure() -> void:
 	_fig += 1
 
 func _process(dt: float) -> void:
+	if _opening != null:
+		_place_bubbles()
 	if model == null or not playing or over:
 		return
 	_steer(dt)
@@ -255,7 +305,7 @@ func _process(dt: float) -> void:
 	if _room.working() and float(_room.seats[D]["paper"]) >= 0.5:
 		_worked = model.t
 	var length := float(model.T["lesson"]["length"])
-	_clock.size.x = 302.0 * clampf(model.t / length, 0.0, 1.0)
+	_clock.size.x = 276.0 * clampf(model.t / length, 0.0, 1.0)
 	# The next picture goes up once most of the class has the last one.
 	if _board.is_done() and _room.copying <= 0.0 and model.phase != "watched":
 		_board.new_figure(FIGURES[_fig % FIGURES.size()][0], FIGURES[_fig % FIGURES.size()][1])
@@ -274,6 +324,8 @@ func _process(dt: float) -> void:
 	var free: bool = busy == "" and model.phase in ["calm", "loud", "stopping"]
 	for id in _tray:
 		(_tray[id] as Button).disabled = not free
+	if _signal_b != null:
+		_signal_b.disabled = not free
 	_place_bubbles()
 	if (model.t >= length and free and not _room.walking()) or model.t >= float(model.T["lesson"]["hard_stop"]):
 		_end()
@@ -282,7 +334,7 @@ func _nameable() -> bool:
 	return model.can_name() and not _room.out_of_seat and (_job_done or (model.t - _worked < 2.5 and model.t - _named > 8.0))
 
 func _steer(dt: float) -> void:
-	if busy in ["job", "talk", "sheet"] or model.phase in ["answer", "watched"]:
+	if busy in ["job", "talk", "sheet", "signal"] or model.phase in ["answer", "watched"]:
 		return
 	var v := Vector2(float(Input.is_action_pressed("ui_right")) - float(Input.is_action_pressed("ui_left")),
 		float(Input.is_action_pressed("ui_down")) - float(Input.is_action_pressed("ui_up")))
@@ -304,6 +356,9 @@ func _input(e: InputEvent) -> void:
 			if n >= 0 and n < TRAY.size() and not (_tray[TRAY[n]] as Button).disabled:
 				get_viewport().set_input_as_handled()
 				_use(TRAY[n])
+			elif e.keycode == KEY_6 and _signal_b != null:
+				get_viewport().set_input_as_handled()
+				_raise_hand()
 			elif e.is_action("ui_cancel") and busy == "seat":
 				get_viewport().set_input_as_handled()
 				_cancel()
@@ -564,7 +619,7 @@ func _say(who: String, text: String, secs := 3.0) -> void:
 		l.custom_minimum_size.x = 250.0
 	p.draw.connect(func():                              # a tail, so it is plain who is speaking
 		var x := clampf((_room.teacher_head() if who == "teacher" else _room.head(who)).x - p.position.x, 16.0, p.size.x - 16.0)
-		p.draw_colored_polygon(PackedVector2Array([Vector2(x - 8, p.size.y - 2), Vector2(x + 8, p.size.y - 2), Vector2(x, p.size.y + 10)]), Color("221a2c")))
+		p.draw_colored_polygon(PackedVector2Array([Vector2(x - 8, p.size.y - 2), Vector2(x + 8, p.size.y - 2), Vector2(x, maxf(p.size.y + 10, minf(p.size.y + 40, (_room.teacher_head() if who == "teacher" else _room.head(who)).y - p.position.y - 2.0)))]), Color("221a2c")))
 	_bubbles[who] = p
 	_said_at[who] = Time.get_ticks_msec() + int(secs * 1000.0)
 	_place_bubbles()
@@ -584,7 +639,7 @@ func _place_bubbles() -> void:
 		p.queue_redraw()
 		var at: Vector2 = _room.teacher_head() if who == "teacher" else _room.head(who)
 		var x := at.x - p.size.x + 30.0 if who == "teacher" else at.x - 10.0
-		p.position = Vector2(clampf(x, 8.0, 952.0 - p.size.x), clampf(at.y - p.size.y - 10.0, 50.0, 400.0 - p.size.y))
+		p.position = Vector2(clampf(x, 8.0, 952.0 - p.size.x), clampf(minf(at.y - 10.0, _room.names_top() if who == D else 999.0) - p.size.y, 50.0, 400.0 - p.size.y))
 	if _bubbles.size() == 2:                     # two people talking: one above the other, never on top
 		var a: PanelContainer = _bubbles["teacher"]
 		var b: PanelContainer = _bubbles[D] if _bubbles.has(D) else a
@@ -602,7 +657,7 @@ func _end() -> void:
 		_unsay(who)
 	_tell_hint("")
 	RealClassLog.add({"cause": model.cause, "seed": _seed, "language": Lines.lang(), "length": snappedf(model.t, 0.1),
-		"returns": model.returns, "events": model.log}, log_path)
+		"returns": model.returns, "agreed": model.agreed, "events": model.log}, log_path)
 	await _wait(0.9)
 	var r: Control = Review.new()
 	add_child(r)
@@ -615,7 +670,7 @@ func probe() -> Dictionary:
 	if _room == null:
 		return {}
 	var o := _page.position
-	var out := {"t": snappedf(model.t, 0.1), "phase": model.phase, "busy": busy, "over": over, "near": _room.near, "front": _room.at_front(), "open": _board.open, "done": _board.is_done()}
+	var out := {"t": snappedf(model.t, 0.1), "phase": model.phase, "busy": busy, "over": over, "opening": (_opening.stage if _opening.stage != "" else "menu") if _opening != null else ("menu" if _start == null and not playing else ""), "usable": _opening != null and _opening.ready_to_use, "agreed": model.agreed, "near": _room.near, "front": _room.at_front(), "open": _board.open, "done": _board.is_done()}
 	var k := get_viewport().get_screen_transform()
 	var q: Vector2 = _room.to_page(_room.seat_pos(D) + Vector2(0, -100)) + o
 	out["desk"] = [(k * q).x, (k * q).y]

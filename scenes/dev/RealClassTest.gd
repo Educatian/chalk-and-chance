@@ -51,9 +51,12 @@ func _ready() -> void:
 	_check_near()
 	_check_talk_back()
 	_check_attention()
+	_check_agreements()
 	_check_wording()
 	_check_diary()
 	_check_board()
+	for pair in [["door", "signal"], ["signal", "token"], ["door", "token"]]:
+		await _check_opening(pair)
 	await _check_scene()
 	_ok("the scene check ran to its end", _played)       # an error in the scene must not look like a pass
 	print("REAL %s (%d failed)" % ["PASS" if fails == 0 else "FAIL", fails])
@@ -170,6 +173,86 @@ func _check_attention() -> void:
 	h.tick(DT, false, false)
 	_ok("the others do not depend on you looking", h.audible())
 
+func _check_agreements() -> void:
+	var plain := _mean(func(s): return _until(_new("hard", s), "loud"))
+	var door := _mean(func(s):
+		var m := _new("hard", s)
+		m.agree(["door"])
+		return _until(m, "loud"))
+	_ok("a card at the door: the first disruption comes later (%.1f > %.1f s)" % [door, plain], door > plain + 10.0)
+	var back := {}
+	for with in [false, true]:
+		back[with] = 0
+		for s in range(1, 201):
+			var m := _new("friend", s)
+			m.agree(["token"] if with else [])
+			_until(m, "loud")
+			m.respond("say")
+			_until(m, "loud")
+			back[with] += int(m.respond("say"))
+	_ok("the talking piece: less talking back (%d < %d of 200)" % [back[true], back[false]], back[true] > 0 and back[true] < back[false] * 0.7)
+	var late := {}
+	for with in [false, true]:
+		var m := _new("friend")
+		m.agree(["token"] if with else [])
+		_until(m, "loud")
+		late[with] = 0.0
+		while not m.spreading():
+			m.tick(DT, false, true)
+			late[with] += DT
+	_ok("the talking piece: others join in later (%.1f > %.1f s)" % [late[true], late[false]], late[true] > late[false] * 1.5)
+	var quick := _new("friend")
+	var gaps := []
+	for n in 3:
+		_until(quick, "loud")
+		quick.respond("signal")
+		_until(quick, "calm")
+		gaps.append(_until(quick, "loud"))
+	_ok("the hand signal stops it, for less time with each quick use (%.1f > %.1f > %.1f s)" % gaps, gaps[0] > gaps[1] and gaps[1] > gaps[2] and gaps[2] > 0.0)
+	var tired: float = quick.pull()
+	_until(quick, "calm", true)
+	for i in 2500:                                       # three uses, 40 s of rest for each
+		quick.tick(DT, true, true)
+	_ok("and it recovers when it is left alone (%.2f > %.2f)" % [quick.pull(), tired], quick.pull() > tired and is_equal_approx(quick.pull(), 1.0))
+	_ok("the signal does not touch the cause", quick.fit == 0.0)
+
+## Chooses two agreements and does them by hand, as the player would.
+func _check_opening(pair: Array) -> void:
+	var s = load("res://scenes/realclass/RealClass.tscn").instantiate()
+	add_child(s)
+	s.setup({"cause": "friend", "seed": 5, "log_path": DIARY})
+	s._open()
+	var o = s._opening
+	_ok("%s: cannot start with none chosen" % [pair], o._go.disabled)
+	o._toggle("token" if pair[0] != "token" and pair[1] != "token" else "door")     # change your mind: the oldest goes
+	for k in pair:
+		if not k in o.picked:
+			o._toggle(k)
+	_ok("%s: exactly two chosen %s" % [pair, o.picked], o.picked.size() == 2 and pair[0] in o.picked and pair[1] in o.picked and not o._go.disabled)
+	Engine.time_scale = 10.0
+	o._start()
+	var uses := 0
+	var limit := Time.get_ticks_msec() + 20000
+	while s._opening != null and Time.get_ticks_msec() < limit:
+		if o.ready_to_use:
+			uses += 1
+			var e := InputEventAction.new()
+			e.action = "ui_accept"
+			e.pressed = true
+			o._on_pad(e)
+		await get_tree().process_frame
+	var seated := true
+	for pid in s._room.seats:
+		seated = seated and s._room.seats[pid]["spr"].visible
+	_ok("%s: done by hand in %d steps, then class starts with everyone seated" % [pair, uses], s.playing and seated and uses == (8 if "door" in pair else 0) + (2 if "signal" in pair else 0) + (2 if "token" in pair else 0))
+	_ok("%s: the rules know, and the hand signal is there only if practised" % [pair], s.model.agreed == pair and (s._signal_b != null) == ("signal" in pair))
+	if s._signal_b != null:
+		s._raise_hand()
+		_ok("%s: raising a hand is noted" % [pair], s.model.log.any(func(x): return x["what"] == "signal"))
+	Engine.time_scale = 1.0
+	s.queue_free()
+	await get_tree().process_frame
+
 func _check_wording() -> void:
 	var lines: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/real_class/lines.json"))["lines"]
 	var bad := []
@@ -284,7 +367,12 @@ func _check_scene() -> void:
 	var page: Control = s.get_child(s.get_child_count() - 1)
 	var again: Button = page.find_child("Again", true, false)
 	_ok("the summary cannot be tapped away as it appears", again != null and again.disabled)
-	await get_tree().create_timer(2.6).timeout
+	await get_tree().create_timer(1.4).timeout
+	for i in 8:                                         # still tapping
+		Input.parse_input_event(_click(Vector2(250, 476)))
+		await get_tree().create_timer(0.25).timeout
+	_ok("nor by someone who keeps tapping", again != null and again.disabled)
+	await get_tree().create_timer(1.3).timeout
 	_ok("and its buttons work a moment later", again != null and not again.disabled)
 	var runs := RealClassLog.read(DIARY)
 	_ok("one run in its own diary", runs.size() == 1 and runs[0]["cause"] == "hard" and not runs[0]["events"].is_empty())
