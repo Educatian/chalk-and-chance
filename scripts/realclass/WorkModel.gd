@@ -146,12 +146,12 @@ func _close(pid: String, more: Dictionary) -> void:
 		desks.erase(pid)
 
 ## You walk off, or tick the page and move on: it stays as it is, and what they can do alone they do.
-func leave(pid: String) -> void:
+func leave(pid: String, bell := false) -> void:
 	var d: Dictionary = desks[pid]
 	d["state"] = "alone"
 	d["wait"] = 0.0
 	d["clock"] = float(T["alone_for"])
 	if d["page"].ticked:
 		_note("tick", pid, {"right": d["kind"] == "fine" or d["page"].ready(), "over": d["page"].over})
-	else:
+	elif not bell:                               # the bell took you away, you did not walk off
 		_note("left", pid, {"going": d["page"].ready()})

@@ -233,8 +233,8 @@ func _emit_stub(payload: Dictionary) -> void:
 const SAID := [
 	["elicit", ["show me", "how you know", "how do you know", "tell me", "what do you", "can you", "could you", "which one", "보여 줘", "보여줘", "말해 줘", "말해줘", "어떻게 알"]],
 	["revoice", ["sounds", "frustrat", "i can see that", "i hear you", "you feel", "you seem", "you look", "that's hard", "that is hard", "속상", "힘들", "답답"]],
-	["praise", ["you tried", "did not give up", "didn't give up", "you kept", "you stayed", "you worked", "포기하지 않"]],
-	["elicit", ["let's look", "let us look", "let's try", "work on it together", "같이 보", "같이 해"]],
+	["praise", ["you tried", "did not give up", "didn't give up", "you kept", "you stayed", "you worked", "not give up", "you stuck with", "stuck with it", "effort", "포기하지 않", "끝까지 해"]],
+	["elicit", ["side by side", "let's lay", "let's put", "let's look", "let us look", "let's try", "work on it together", "같이 보", "같이 해"]],
 ]
 
 func _classify_stub_text(text: String) -> String:

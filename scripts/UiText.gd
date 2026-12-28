@@ -90,5 +90,18 @@ static func fs(n: int) -> int:
 	return snapped + GameState.ui_font_delta()
 
 ## "Fraction Talk  -  Group Discussion (U-shape)" -> "Fraction Talk", in the language on screen.
+## A goal in the words the lesson's own list uses.
+static func goal(o: Dictionary) -> String:
+	var label := str(o.get("label", ""))
+	if not load("res://scripts/Edition.gd").on():
+		return label
+	var n := int(o.get("target", 0))
+	match str(o.get("metric", "")):
+		"engaged_min":
+			return str(TranslationServer.translate("Get %d students to show their thinking")) % n
+		"waittime_min":
+			return str(TranslationServer.translate("Pause 3 seconds before you speak (%d times)")) % n
+	return label
+
 static func mission_name(title: String) -> String:
 	return str(TranslationServer.translate(title)).get_slice("  -  ", 0)

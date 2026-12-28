@@ -1041,7 +1041,7 @@
    "from": "added",
    "where": "Ending",
    "en": "Yellow: a hand was up. Pale yellow: stuck, no hand up. Teal: you were there. Purple: talking.",
-   "ko": "노란색은 손을 든 시간, 연노란색은 손을 안 들고 막혀 있던 시간, 초록색은 선생님이 곁에 있던 시간, 보라색은 떠든 시간이에요."
+   "ko": "노란색은 손을 든 시간, 연노란색은 손을 안 들고 막혀 있던 시간, 청록색은 선생님이 곁에 있던 시간, 보라색은 떠든 시간이에요."
   },
   "show_attention_work": {
    "from": "added",
@@ -1113,13 +1113,13 @@
    "from": "added",
    "where": "Ending",
    "en": "{name} still needed you when the bell rang.",
-   "ko": "종이 울릴 때 {name}는 아직 도움이 필요했어요."
+   "ko": "수업 종이 울릴 때 {name}는 아직 도움이 필요했어요."
   },
   "v_bell_two": {
    "from": "added",
    "where": "Ending",
    "en": "{name} still needed you when the bell rang.",
-   "ko": "종이 울릴 때 {name}는 아직 도움이 필요했어요."
+   "ko": "수업 종이 울릴 때 {name}는 아직 도움이 필요했어요."
   },
   "r_more": {
    "from": "added",
@@ -1268,8 +1268,8 @@
   "v_nod": {
    "from": "added",
    "where": "Ending",
-   "en": "The page was fine. You ticked it, and {name} kept going.",
-   "ko": "종이는 맞게 되어 있었어요. 확인해 주자 {name}가 이어서 했어요."
+   "en": "The page was right so far. You ticked it, and {name} kept going.",
+   "ko": "종이는 거기까지 맞았어요. 확인해 주자 {name}가 이어서 했어요."
   },
   "v_tick": {
    "from": "added",
@@ -1304,8 +1304,8 @@
   "v_nod_over": {
    "from": "added",
    "where": "Ending",
-   "en": "The page was fine. You did a bit that {name} could have done, then ticked it.",
-   "ko": "종이는 맞게 되어 있었어요. {name}가 할 수 있는 부분을 조금 해 주고 확인 표시를 했어요."
+   "en": "The page was right so far. You did a bit that {name} could have done, then ticked it.",
+   "ko": "종이는 거기까지 맞았어요. {name}가 할 수 있는 부분을 조금 해 주고 확인 표시를 했어요."
   },
   "h_done_lines_2": {
    "from": "added",
@@ -1378,6 +1378,12 @@
    "where": "Student",
    "en": "Right, that's enough parts.",
    "ko": "맞다, 이만큼만 색칠하면 돼요."
+  },
+  "h_fine_line": {
+   "from": "added",
+   "where": "While they work",
+   "en": "That line was fine. Press the parts to count them.",
+   "ko": "그 선은 맞았어요. 칸을 눌러서 세어 봐요."
   },
   "h_enter": {
    "from": "added",

@@ -660,7 +660,7 @@ func _brief_objectives_text(cfg: Dictionary) -> String:
 	var labels: Array = []
 	for o in objectives.slice(0, 5 if Edition.on() else 3):
 		if typeof(o) == TYPE_DICTIONARY and str(o.get("label", "")) != "":
-			labels.append(str(o.get("label", "")))
+			labels.append(UiText.goal(o))
 	return "  |  ".join(labels)
 
 func _mission_first_move(cfg: Dictionary) -> String:
@@ -846,7 +846,7 @@ func _mission_focus(cfg: Dictionary) -> String:
 	var labels: Array = []
 	for o in objectives.slice(0, 2):
 		if typeof(o) == TYPE_DICTIONARY and str(o.get("label", "")) != "":
-			labels.append(str(o.get("label", "")))
+			labels.append(UiText.goal(o))
 	return "Focus: " + "  |  ".join(labels)
 
 func _mission_reward_text(badge: String, earned: bool) -> String:

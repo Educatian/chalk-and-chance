@@ -123,6 +123,7 @@ func _start() -> void:
 		_tex = load("res://assets/v3/ui/%s.png" % PIC[k])
 		_item = HOME
 		_note.text = Lines.say("h_" + k)
+		_note.hide()
 		await call("_do_" + k)
 		if not is_inside_tree():
 			return
@@ -192,6 +193,7 @@ var _count := 0
 
 func _next() -> Vector2:
 	ready_to_use = true
+	_note.show()
 	_pad.queue_redraw()
 	var at: Vector2 = await _used
 	_item = HOME

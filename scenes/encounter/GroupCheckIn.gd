@@ -285,6 +285,8 @@ func _note_pod_voiced() -> void:
 
 ## New edition: one hint, and never the move that just worked, because twice in a row does nothing.
 func _next_move() -> String:
+	if understanding >= 0.7 and participation >= 0.6:
+		return ""
 	if not revealed:
 		return "Next: Observe or Probe before you Press."
 	if participation < 0.6 and _last_good != "redistribute":

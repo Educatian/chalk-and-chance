@@ -48,6 +48,9 @@ static func _has(line: String, words: Array) -> bool:
 	return words.any(func(w): return RegEx.create_from_string("(^|[^a-z])" + w + ("($|[^a-z])" if w.unicode_at(0) < 0x7f else "")).search(t) != null)
 
 const TOPIC := "fraction number half quarter third fourth eighth numerator denominator top bottom part piece whole shade equal size same different big small more less line bar circle dot draw board count divide cut split compare share add answer question why how explain think thought know understand see notice look show tell say said idea agree sure ready next another again way make sense mean clear follow confus lost wrong right true wait take time pause moment thumb hand everyone everybody anyone who which what's try work remember point left help check slow start begin move on together"
+## Not the lesson, whatever else the line says.
+const ELSEWHERE := ["pizza topping", "pineapple", "video game", "favorite", "favourite", "movie", "weekend", "soccer", "football", "birthday", "tiktok", "youtube", "좋아하는", "게임", "주말", "영화", "생일", "파인애플", "축구"]
+const MATH := ["fraction", "number", "half", "quarter", "third", "fourth", "eighth", "part", "piece", "slice", "shade", "equal", "분수", "분모", "분자", "조각", "칸", "부분", "똑같이"]
 const TOPIC_KO := ["분", "수", "크", "큰", "작", "같", "왜", "어떻", "어떤", "생각", "설명", "부분", "조각", "칠", "반", "몇", "이해", "알", "모르", "보", "그", "답", "나누", "말", "다시", "다른", "손", "엄지", "기다", "잠깐", "질문", "전체", "막대", "선", "점", "하나", "누", "뭐", "무엇", "확인", "시간", "다음", "여기", "이거", "이제"]
 
 ## In a lecture about fractions: is the line about the lesson at all? Loose on purpose. It only stops lines with
@@ -61,6 +64,8 @@ static func on_topic(line: String, names: Array = []) -> bool:
 	for q in t.split("?", false):                 # the last question is what they would answer
 		if q.strip_edges() != "" and t.contains("?"):
 			t = q
+	if ELSEWHERE.any(func(w): return t.contains(w)) and not MATH.any(func(w): return t.contains(w)):
+		return false
 	for w in TOPIC.split(" "):
 		if RegEx.create_from_string("(^|[^a-z])" + w).search(t) != null:
 			return true
@@ -75,14 +80,14 @@ const THEIRS := ["you think", "you said", "you say", "you're saying", "you are s
 static func wrong_math(line: String) -> bool:
 	if not load("res://scripts/Edition.gd").on():
 		return false
-	for part in RegEx.create_from_string("[^.!?]+[.!?]?").search_all(line.to_lower().replace("’", "'")):
+	for part in RegEx.create_from_string("(?:[^.!?]|\\.(?=[0-9]))+[.!?]?").search_all(line.to_lower().replace("’", "'")):
 		var s := part.get_string()
 		if s.ends_with("?") or THEIRS.any(func(w): return s.contains(w)):
 			continue
 		var worth: Array = []
 		var out := ""
 		var at := 0
-		for m in RegEx.create_from_string("([0-9]+) */ *([0-9]+)|([0-9]+) *분의 *([0-9]+)|\\b(a|an|" + "|".join(NUMBERS) + ")[ -](" + "|".join(PARTS.keys()) + ")s?\\b|\\bhalf\\b").search_all(s):
+		for m in RegEx.create_from_string("\\b([0-9]+) */ *([0-9]+)|([0-9]+) *분의 *([0-9]+)|\\b(a|an|" + "|".join(NUMBERS) + ")[ -](" + "|".join(PARTS.keys()) + ")s?\\b|\\bhalf\\b|([0-9]+\\.[0-9]+)").search_all(s):
 			var top := 1.0
 			var bottom := 2.0
 			if m.get_string(1) != "":
@@ -94,6 +99,9 @@ static func wrong_math(line: String) -> bool:
 			elif m.get_string(6) != "":
 				top = float(maxi(1, NUMBERS.find(m.get_string(5))))
 				bottom = float(PARTS[m.get_string(6)])
+			elif m.get_string(7) != "":
+				top = float(m.get_string(7))
+				bottom = 1.0
 			if bottom == 0.0:
 				continue
 			out += s.substr(at, m.get_start() - at) + "<%d>" % worth.size()

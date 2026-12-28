@@ -698,7 +698,7 @@ func _answer(who: String) -> String:
 			return tr("%s: \"Let me draw that one first... okay, now I see it.\"") % who
 	var form: String = _row.board.form()
 	if form == "line":
-		return tr("%s: \"That's %d/%d. It's %d steps along, out of %d.\"") % [who, f[0], f[1], f[0], f[1]]
+		return tr("%s: \"That's %d/%d. Cut it in %d and count %d from the left.\"") % [who, f[0], f[1], f[1], f[0]]
 	if asked.contains("top number") or asked.contains("numerator") or asked.contains("분자"):
 		n = 2
 	return [tr("%s: \"That's %d/%d. %d shaded, and %d parts in all.\"") % [who, f[0], f[1], f[0], f[1]],

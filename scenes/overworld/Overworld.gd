@@ -223,6 +223,7 @@ var _interrupt_clock_left := 0.0   # B4: seconds the clock still runs while a ca
 var _lesson_over := false
 var _overlay: Control = null
 var _leave_btn: Button                # touch only: there is no Esc on a phone
+var _met_all := [-9999, 0.0]     # when every goal was last met, and the attention then
 var _room_note := ""        # the first missed goal, for the talk with Coach Vee
 var _pending_card := {}   # results card data, shown after the reflection step
 var _ambience: Node2D = null
@@ -633,7 +634,7 @@ func _offer_end() -> void:
 		_done_btn.z_index = 60
 		_done_btn.pressed.connect(func():
 			if not input_locked and not _lesson_over:
-				_end_lesson())
+				_end_lesson(true))
 		_hud_node().add_child(_done_btn)
 		Juice.pop_in(_done_btn)
 		if _coach_hint != null:
@@ -1330,6 +1331,8 @@ func _process(delta: float) -> void:
 			_room_cue = "%s is starting to drift." % worst_name if Edition.on() else "%s is starting to drift (%d%%)." % [worst_name, int(worst)]
 		else:
 			_room_cue = "Room's settled. Green bar is focused, red is drifting." if worst < 35.0 else "Green bar is focused, red is drifting."
+			if Edition.on():                         # the bar is empty until somebody drifts
+				_room_cue = "Room's settled." if worst < 35.0 else "The bar beside a student fills and turns red as they drift."
 
 		var faced: Vector2i = in_reach(ptile, _player.facing)
 		for st2 in _npcs.keys():
@@ -1346,6 +1349,8 @@ func _process(delta: float) -> void:
 			_objective_label.text = _objectives_status(attention_now)
 			_fit_objective_plate()
 			var met := _objectives_met_count(attention_now)
+			if met == _objectives.size():
+				_met_all = [Time.get_ticks_msec(), attention_now]
 			if met != _last_objectives_met:
 				var first := _last_objectives_met < 0
 				_last_objectives_met = met
@@ -1587,7 +1592,7 @@ func _resolve_interrupt(opt: Dictionary) -> void:
 	if _composure <= 0.0:
 		_end_lesson()
 
-func _end_lesson() -> void:
+func _end_lesson(by_hand := false) -> void:
 	if _lesson_over:
 		return
 	_lesson_over = true
@@ -1597,6 +1602,8 @@ func _end_lesson() -> void:
 	for st in _npcs.keys():
 		total += _npcs[st].get("offtask", 0.0)
 	var attention := 100.0 - total / float(max(1, _npcs.size()))
+	if by_hand and _objectives_met_count(attention) < _objectives.size() and Time.get_ticks_msec() - int(_met_all[0]) < 2500:
+		attention = _met_all[1]                                                 # you pressed on the numbers you could see
 	if _attention_fill != null:                                                 # the same number the review shows
 		_attention_fill.size.x = HUD_ATT_W * attention / 100.0
 		_attention_fill.color = Color("ec8a6e").lerp(Color("5fbf6a"), attention / 100.0)
@@ -1950,6 +1957,8 @@ func _objectives_status(attention: float) -> String:
 			goal = tr("Pause 3 seconds before you speak (%d times)") % target
 		elif metric == "engaged_min":
 			goal = tr("Get %d students to show their thinking") % target
+			if Edition.on():                  # what counts
+				goal += "\n" + tr("(Probe or Redistribute at their table)" if _format == "group_work" else "(an Elicit or Revoice that lands)")
 		if metric in ["engaged_min", "waittime_min", "connect_min"]:
 			current = mini(current, target)
 		rows.append("[cell]%s [/cell][cell]%s%s  %s\n[color=#b9b7a8]%s[/color][/cell]" % [

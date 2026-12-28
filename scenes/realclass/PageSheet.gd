@@ -145,6 +145,8 @@ func _drop_at(i: int) -> void:
 		Sfx.play("dull", -10.0, 1.3)
 		if was_off:
 			acted.emit("miss")
+		else:
+			acted.emit("fine_line")
 	_busy_with_it()
 
 func _let_go() -> void:

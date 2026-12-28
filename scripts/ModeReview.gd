@@ -33,7 +33,7 @@ static func lecture(host: Control, won: bool, run: Dictionary, reward: Dictionar
 	# A goal on the board that was missed is named before any praise.
 	var goal := float(s.get("attention_goal", 0.0))
 	if float(s["attention"]) < goal:
-		s["verdict"] = tr_("They learned it, but too few kept listening: attention %d%%, and the goal was %d%%." if won else "Attention ended at %d%%. The goal was %d%%.") % [int(s["attention"]), int(goal)]
+		s["verdict"] = tr_("Cleared: they learned it. For an A, keep them listening too: attention was %d%%, the goal is %d%%." if won else "Attention ended at %d%%. The goal was %d%%.") % [int(s["attention"]), int(goal)]
 	var more: Array = []
 	if float(s["attention"]) < goal:
 		var low := 0

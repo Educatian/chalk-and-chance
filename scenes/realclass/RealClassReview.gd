@@ -150,7 +150,9 @@ func lanes() -> Array:
 
 ## One row for each pupil something happened with: waiting in yellow, talking in purple, you beside them in green.
 func _draw_lanes(n: Control) -> void:
-	var span := maxf(float(model.T["work"]["length"]), model.t)
+	var span := maxf(float(model.T["work"]["length"]), model.t + 0.1)
+	for e in _work.stood:
+		span = maxf(span, float(e["to"]))
 	var x0 := 128.0
 	var w := n.size.x - x0
 	var f := get_theme_default_font()

@@ -81,6 +81,7 @@ func _ready() -> void:
 	_sixth_round()
 	_seventh_round()
 	_eighth_round()
+	_ninth_round()
 	_skill_record()
 	_damaged()
 	await _sign_in(old)
@@ -846,9 +847,32 @@ func _eighth_round() -> void:
 	var F = load("res://scripts/CoachFeedback.gd")
 	var good := {"tag": "elicit", "targets": true, "fit": "advance"}
 	var fb: Dictionary = F.analyze([good, good, {"tag": "tell", "targets": false, "fit": "miss"}])
-	_ok("the focus does not ask for what they can already do", str(fb["focus"]["text"]) == "Use Elicit where you used Tell.", fb["focus"])
+	_ok("the focus does not ask for what they can already do", str(fb["focus"]["text"]) == "Try Elicit once in place of Tell.", fb["focus"])
 	for pid in ["talia_dominator", "noah_g5_fractions"]:
 		_ok("the article can be read on the paper", str(load("res://scenes/new_edition/StudentPaper.gd").for_child("reading_main_idea", pid).get("article", "")).contains("pollen"))
+
+func _ninth_round() -> void:
+	var T = load("res://scripts/TeacherTalk.gd")
+	var C: Callable = LLMClient._classify_stub_text
+	for line in ["Mei-Lin, do you like pineapple on pizza?", "What is your favorite video game?"]:
+		_ok("not the lesson: " + line, not T.on_topic(line, ["Mei-Lin"]))
+	for line in ["Mei-Lin, how many parts are shaded?", "If a pizza has pineapple on half, what fraction is that?", "What do you notice?"]:
+		_ok("the lesson: " + line, T.on_topic(line, ["Mei-Lin"]))
+	for line in ["you are right: 0.45 is bigger than 0.5 because 45 is more than 5", "0.3 is smaller than 0.25."]:
+		_ok("wrong decimals: " + line, T.wrong_math(line))
+	for line in ["0.5 is bigger than 0.45.", "0.5 is equal to 1/2.", "Is 0.45 bigger than 0.5?", "1/4 is bigger than 1/8. Look at the pieces."]:
+		_ok("right or a question: " + line, not T.wrong_math(line), line)
+	for pair in [["I can see you stuck with it four times. That is real effort.", "praise"], ["four tries means you did not give up. Let's lay the pieces side by side", "praise"]]:
+		_ok("read as %s: %s" % [pair[1], pair[0]], C.call(pair[0]) == pair[1], C.call(pair[0]))
+	var o: Dictionary = {"metric": "engaged_min", "target": 8, "label": "Confer with every student (8)"}
+	_ok("a goal has one wording", load("res://scripts/UiText.gd").goal(o) == "Get 8 students to show their thinking")
+	var W = load("res://scripts/realclass/WorkModel.gd").new()
+	W.T = {"alone_for": 5}
+	for bell in [true, false]:
+		W.log.clear()
+		W.desks = {"a": {"state": "with", "wait": 0.0, "kind": "lines", "page": load("res://scripts/realclass/PageModel.gd").new().setup("lines", 6, 0)}}
+		W.leave("a", bell)
+		_ok("the bell is not walking off (%s)" % bell, W.log.is_empty() == bell, W.log)
 
 ## A tiny server on this computer: answers every request with {} after a while.
 var _srv := TCPServer.new()

@@ -12,7 +12,7 @@ const CUES := {
 		"그러니까 네", "그러니까 너", "네 말은", "는 말이지", "다는 거지", "라는 거지"],
 	"tell": ["the answer is", "let me show", "let me explain", "here's how", "remember that", "you have to", "you need to", "is bigger because", "is smaller because",
 		"정답은", "답은", "알려 줄게", "알려줄게", "왜냐하면", "해야 돼", "해야 해"],
-	"praise": ["good job", "nice", "great", "well done", "i like how", "i noticed you", "잘했", "좋아", "훌륭", "멋지"],
+	"praise": ["good job", "nice", "great", "well done", "i like how", "i noticed you", "real effort", "stuck with it", "you kept at it", "잘했", "좋아", "훌륭", "멋지"],
 	"redirect": ["that can wait", "it can wait", "come back in", "phone away", "try number", "back to", "eyes on", "focus", "let's get", "put that away", "집중", "다시 여기", "이제 문제"],
 	"wait": ["take your time", "no rush", "i'll wait", "i can wait", "천천히", "기다릴게", "서두르지"],
 	"connect": ["at home", "outside of school", "you like", "remind you of", "your favorite", "좋아하는", "집에서", "취미"],

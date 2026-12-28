@@ -169,14 +169,14 @@ func _build(moves: Array, scenario_id: String, on_rehearse: Callable, on_continu
 	# The card is as tall as what it has to say: focus and buttons follow the content
 	# (never above the portrait), then the whole card is centred on screen.
 	y = maxf(y, 220.0)
-	var focus: Dictionary = fb.get("focus", {})
+	var focus: Dictionary = fb.get("focus", {}) if _room == "" else {}      # a missed goal of the room goes first: one thing to work on, not two
 	var focus_box := Panel.new()
 	focus_box.position = Vector2(56, y + 6)
 	focus_box.size = Vector2(848, 40)
 	focus_box.add_theme_stylebox_override("panel", UiKit.speech())
 	_root.add_child(focus_box)
 	var talks := moves.any(func(m): return m.has("student") and m.has("wait_ok"))      # after a room period: this is about the talks
-	var ftext := tr("IN YOUR NEXT TALKS:  " if talks else "NEXT ROUND FOCUS:  ") + tr(focus_line(fb) if _room == "" or not focus.is_empty() else "Keep these moves, and keep an eye on the whole room.")
+	var ftext := tr("IN YOUR NEXT TALKS:  " if talks and _room == "" else "NEXT ROUND FOCUS:  ") + tr(focus_line(fb) if _room == "" else "The room first. The talks come after that.")
 	var fl := _label(ftext, Vector2(70, y + 16), Vector2(820, 22), 14, Color(0.70, 1.0, 0.94))
 	_root.add_child(fl)
 	_sections.append(focus_box)
@@ -191,6 +191,8 @@ func _build(moves: Array, scenario_id: String, on_rehearse: Callable, on_continu
 	rehearse.pressed.connect(func():
 		if not focus.is_empty():
 			GameState.coach_focus[scenario_id] = focus
+			GameState.save_game()
+		elif _room != "" and GameState.coach_focus.erase(scenario_id):
 			GameState.save_game()
 		Telemetry.log_event({"event": "coach_rehearse", "scenario_id": scenario_id, "focus_tag": str(focus.get("tag", ""))})
 		queue_free()

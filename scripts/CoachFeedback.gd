@@ -114,7 +114,7 @@ static func analyze(moves: Array) -> Dictionary:
 	var focus := _focus_for(grow, worst_tag, worst_n)
 	if Edition.on() and not focus.is_empty() and not grow.is_empty() and str(grow["tag"]) != str(focus["tag"]) \
 			and clean.filter(func(m): return str(m["tag"]) == str(focus["tag"]) and bool(m.get("targets", false))).size() >= 2:
-		focus["text"] = "Use %s where you used %s." % [_label(str(focus["tag"])), str(grow["label"])]      # they can already do it
+		focus["text"] = "Try %s once in place of %s." % [_label(str(focus["tag"])), str(grow["label"])]      # they can already do it
 	var hits := 0
 	for m in clean:
 		if bool(m.get("targets", false)) and not (Edition.on() and str(m.get("meter", "")).contains("asked again")):

@@ -37,7 +37,7 @@ static func practice(rec: Dictionary) -> String:
 	var at := focus.rfind(" ")
 	if focus.ends_with("%") and at > 0:
 		focus = focus.substr(0, at)
-	return t("Next to practice: %s") % t(focus)
+	return t("Weakest skill over all lessons: %s" if load("res://scripts/Edition.gd").on() else "Next to practice: %s") % t(focus)
 
 static func t(s: String) -> String:
 	return str(TranslationServer.translate(s))

@@ -27,6 +27,7 @@ func _ready() -> void:
 	add_child(_caption)
 	_caption.position = Vector2(238, 146)   # beside the ring, below the meters
 	_caption.size = Vector2(180, 24)
+	_caption.z_index = 5
 	_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 
 func show_state(m: int, f: float, caption: String) -> void:

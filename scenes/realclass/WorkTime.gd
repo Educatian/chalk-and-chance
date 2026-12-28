@@ -435,6 +435,8 @@ func _help(pid: String, asked := true) -> void:
 
 ## You did something of theirs: they say so, once.
 func _on_page(what: String) -> void:
+	if what == "fine_line":
+		_sheet.note = Lines.say("h_fine_line")
 	if what == "miss" and work.desks[helping]["page"].kind == "blank" and not work.desks[helping].has("missed"):
 		work.desks[helping]["missed"] = true
 		_say(helping, Lines.say("h_uneven"), 2.4)
@@ -516,7 +518,7 @@ func _leave_page(say := true) -> void:
 	_sheet.hurry()                                   # a part already being shaded counts
 	if _lent.is_empty() and not work.desks[helping]["page"].is_done() and not work.desks[helping]["page"].ticked:
 		var going: bool = work.desks[helping]["page"].ready()
-		work.leave(helping)
+		work.leave(helping, not say)
 		_just_left = helping
 		_stayed = 0.0
 		if say:

@@ -7,6 +7,7 @@ const UiKit = preload("res://scripts/UiKit.gd")
 const UiText = preload("res://scripts/UiText.gd")
 const PathJudge = preload("res://scripts/PathJudge.gd")
 const MoveLabel = preload("res://scripts/MoveLabel.gd")
+const TeacherTalk = preload("res://scripts/TeacherTalk.gd")
 const Tuning = preload("res://scripts/Tuning.gd")
 const INK := Color("2b2136")
 const MUTED := Color("6e5a55")
@@ -86,7 +87,7 @@ func _ask() -> void:
 	_text(_pick, tr("Turn %d again") % talk.shown(first["n"]), Vector2(24, 18), 500, 18, INK)
 	var line := str((first["before"] as Dictionary)["line"])
 	_text(_pick, tr("%s had just said: %s") % [child, line.trim_prefix(child + ": ")], Vector2(24, 54), 772, 14, INK)
-	_text(_pick, tr("The first time you chose %s. What would you do now? They have already had their thinking time.") % tr(str(first["tag"]).capitalize()), Vector2(24, 116), 772, 14, MUTED)
+	_text(_pick, tr("The first time you chose %s. What would you do now? The pause is already counted for you.") % tr(str(first["tag"]).capitalize()), Vector2(24, 116), 772, 14, MUTED)
 	var moves: Array = talk.enc.MOVES
 	for i in moves.size():
 		var b := _button(_pick, str(moves[i][0]), Rect2(24 + (i % 4) * 194, 170 + (i / 4) * 70, 186, 62))
@@ -107,6 +108,11 @@ func _ask() -> void:
 
 func _say() -> void:
 	var t := _line.text.strip_edges()
+	if TeacherTalk.hurts(t) or TeacherTalk.wrong_math(t):
+		_line.text = ""
+		_line.placeholder_text = "That would hurt them. Say it another way." if TeacherTalk.hurts(t) else "Check the math in that before you say it to them."
+		Sfx.play("bump", -6.0)
+		return
 	if t != "":
 		choose("", t)
 
