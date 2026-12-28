@@ -1,16 +1,17 @@
 extends RefCounted
 ## The new edition: one switch for everything that changes the task (its rules, help, scoring, clock).
-## Off is the default, and off means the game plays and logs exactly as without this file.
+## Off means the game plays and logs exactly as without this file.
 ##
-## How it comes on: only from a page link that asks for it (?edition=new), or `-- --edition=new` on
-## the command line. Nothing inside the game offers it. It never comes on with a class link, a class
-## sign-in turns it off for good (see leave), and it is asked for again on every start, so a shared
-## computer cannot be left in it.
+## Who gets it: PLAIN_VISIT_IS_NEW below decides for a web page opened without a class. ?edition=new and
+## ?edition=usual ask for one or the other. It never comes on with a class link, and a class sign-in
+## turns it off (see leave). Away from the web (tests, the editor) it is on only with `-- --edition=new`.
 ##
 ## While on: its own save file (the usual save is only read once, for language and comfort settings),
 ## `edition` on every event, AI request, leaderboard row and save, and a session id that starts with
 ## the edition's name, so a log that keeps nothing but the session can still be told apart.
 const ID := "new-1"
+## THE setting: true gives a plain visit the new edition, false the usual one. Nothing else to change.
+const PLAIN_VISIT_IS_NEW := true
 const SAVE_PATH := "user://save_new_edition.json"
 ## A period has to hold the talks as well now that the clock runs during them.
 const PERIOD_SCALE := 3.0
@@ -28,17 +29,17 @@ static func _asked_for() -> bool:
 		return true
 	if not OS.has_feature("web") or not ClassDB.class_exists("JavaScriptBridge"):
 		return false
-	return link_asks(str(JavaScriptBridge.eval("window.location.search", true)), str(JavaScriptBridge.eval("window.location.hash", true)))
+	return link_asks(str(JavaScriptBridge.eval("window.location.search", true)), str(JavaScriptBridge.eval("window.location.hash", true)), PLAIN_VISIT_IS_NEW)
 
-## A link asks for the new edition when it says edition=new and carries no class of any kind.
-static func link_asks(search: String, hash_part: String) -> bool:
-	var asks := false
+## Which edition a link opens: never the new one with a class of any kind, else what it asks for, else `plain`.
+static func link_asks(search: String, hash_part: String, plain := false) -> bool:
+	var asks := plain
 	for part in (search.trim_prefix("?") + "&" + hash_part.trim_prefix("#")).split("&", false):
 		var key := part.get_slice("=", 0).uri_decode().strip_edges().to_lower()
 		if key in ["class_code", "cat531", "cat100"]:
 			return false
-		if key == "edition" and part.get_slice("=", 1).uri_decode().strip_edges().to_lower() == "new":
-			asks = true
+		if key == "edition":
+			asks = part.get_slice("=", 1).uri_decode().strip_edges().to_lower() == "new"
 	return asks
 
 ## Tests and picture runs only.

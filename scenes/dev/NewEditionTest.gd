@@ -89,6 +89,10 @@ func _link() -> void:
 	for q in ["", "?edition=old", "?edition=", "?new=edition", "?edition=new&class_code=UA-CAT531-SUMMER26", "?class_code=X&edition=new", "?cat531=1&edition=new",
 			"?CLASS_CODE=x&edition=new", "?edition=new&cat100=1"]:
 		_ok("no new edition for '%s'" % q, not Edition.link_asks(q, ""))
+	_ok("a plain visit gets the default edition", Edition.link_asks("", "", true) and Edition.link_asks("?utm=x", "", true) and not Edition.link_asks("", "", false))
+	_ok("a link can ask for the usual one", not Edition.link_asks("?edition=usual", "", true))
+	for q in ["?class_code=UA-CAT531-SUMMER26", "?cat531=1", "?cat100=1", "?edition=new&class_code=X"]:
+		_ok("a class link gets the usual edition whatever the default ('%s')" % q, not Edition.link_asks(q, "", true) and not Edition.link_asks("", q.replace("?", "#"), true))
 	_ok("a class in the hash counts too", not Edition.link_asks("?edition=new", "#class_code=UA-CAT100-SUMMER26"))
 	Edition.force(true)
 	Auth.token = "test"
