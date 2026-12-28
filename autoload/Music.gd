@@ -75,7 +75,7 @@ func track_for_scene(path: String) -> String:
 		return "tension"
 	if path.contains("MissionCinematic"):
 		return "cinematic"
-	if path.contains("/encounter/") or path.contains("/overworld/"):
+	if path.contains("/encounter/") or path.contains("/overworld/") or path.contains("/realclass/"):
 		return "classroom"
 	if path.contains("/dev/"):
 		return ""

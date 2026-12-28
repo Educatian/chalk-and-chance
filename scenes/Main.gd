@@ -103,6 +103,18 @@ func _dev_room_hook() -> bool:
 	if retry != "":
 		Game.retry_focus = {"scenario_id": room, "metric": retry}
 	var screen := str(JavaScriptBridge.eval(q + ".get('dev_screen') || ''", true)).strip_edges()
+	for s in [["dev_large", "large_text"], ["dev_still", "reduced_motion"]]:
+		if str(JavaScriptBridge.eval(q + ".get('%s') || ''" % s[0], true)) == "1":
+			GameState.settings[s[1]] = true
+	if screen in ["realclass", "worktime"]:      # dev_case=a|b|c picks a cause without naming it
+		var c := ["a", "b", "c"].find(str(JavaScriptBridge.eval(q + ".get('dev_case') || ''", true)))
+		var agreed := str(JavaScriptBridge.eval(q + ".get('dev_agreed') || ''", true))
+		SceneRouter.change_scene("res://scenes/realclass/%s.tscn" % ("WorkTime" if screen == "worktime" else "RealClass"), ({} if agreed == "" else {"agreed": Array(agreed.split(","))}).merged({"cause": ["friend", "attention", "hard"][c] if c >= 0 else "",
+			"seed": int(str(JavaScriptBridge.eval(q + ".get('dev_seed') || '7'", true))),
+			"who": str(JavaScriptBridge.eval(q + ".get('dev_who') || ''", true)),        # a pupil id, to look at one case
+			"play": int(str(JavaScriptBridge.eval(q + ".get('dev_play') || '0'", true))),
+			"question": str(JavaScriptBridge.eval(q + ".get('dev_question') || ''", true))}))      # e.g. door,signal: skips to the question
+		return true
 	if screen == "import":
 		SceneRouter.change_scene("res://scenes/ui/ImportLesson.tscn")
 		return true
@@ -214,6 +226,8 @@ func _probe_tick() -> void:
 			st["fits"] = fits.call(cur._pj)
 			st["face"] = str(cur.get("_shown_emotion"))
 			st["ring"] = "busy" if cur._busy or cur._thinking else snappedf(float(Time.get_ticks_msec() - cur._ready_at_ms) / maxf(1.0, GameState.wait_threshold_ms()), 0.01)
+	if cur != null and cur.has_method("probe"):
+		st["rc"] = cur.probe()
 	JavaScriptBridge.eval("window.__cc_state = %s;" % JSON.stringify(st))
 
 func _shown(c: Control, t: String) -> String:

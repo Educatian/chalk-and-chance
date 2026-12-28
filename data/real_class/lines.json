@@ -1,0 +1,1323 @@
+{
+ "_note": "Korean lines are drafts until a practising teacher has checked them. 'design' lines come from the approved design; 'added' lines are new and waiting for the owner. {name} is whichever pupil it is about this time; no line belongs to one pupil.",
+ "names": {
+  "deshawn_offtask": [
+   "Deshawn",
+   "준서"
+  ],
+  "jordan_skeptic": [
+   "Jordan",
+   "지훈"
+  ],
+  "priya_quiet": [
+   "Priya",
+   "하은"
+  ],
+  "noah_g5_fractions": [
+   "Noah",
+   "도윤"
+  ],
+  "meilin_anxious": [
+   "Mei-Lin",
+   "수아"
+  ],
+  "talia_dominator": [
+   "Talia",
+   "예린"
+  ],
+  "marcus_volatile": [
+   "Marcus",
+   "태민"
+  ],
+  "diego_ell": [
+   "Diego",
+   "민호"
+  ]
+ },
+ "lines": {
+  "talkback": {
+   "from": "design",
+   "where": "Student",
+   "en": "I'm not the only one talking.",
+   "ko": "저만 떠든 거 아닌데요."
+  },
+  "short": {
+   "from": "design",
+   "where": "Teacher",
+   "en": "I hear you. Right now, start with number one.",
+   "ko": "응, 알아. 지금은 1번부터 하자."
+  },
+  "later": {
+   "from": "design",
+   "where": "Teacher",
+   "en": "I want to hear that after class. Give me two minutes then.",
+   "ko": "그 얘기는 수업 끝나고 듣고 싶어. 2분만 줘."
+  },
+  "argue": {
+   "from": "design",
+   "where": "Teacher",
+   "en": "Are you talking back to me?",
+   "ko": "지금 선생님한테 말대꾸하는 거야?"
+  },
+  "stuck": {
+   "from": "design",
+   "where": "Student",
+   "en": "...I don't know how to start.",
+   "ko": "...뭐부터 하는지 모르겠어요."
+  },
+  "title": {
+   "from": "added",
+   "where": "Screen",
+   "en": "Fifth Period Fractions",
+   "ko": "5교시, 분수 시간"
+  },
+  "entry": {
+   "from": "added",
+   "where": "Menu button",
+   "en": "Real classroom: Fifth Period",
+   "ko": "현실 교실: 5교시"
+  },
+  "intro_1": {
+   "from": "added",
+   "where": "Start card",
+   "en": "Fifth graders and fractions, about four minutes. At the board, you teach and keep an eye on the class. Or walk the room while everyone works alone.",
+   "ko": "5학년 분수 시간, 4분쯤 걸려요. 칠판 앞에서 수업하면서 아이들을 살피거나, 각자 문제를 푸는 동안 교실을 돌아다녀요."
+  },
+  "intro_2": {
+   "from": "added",
+   "where": "Start card",
+   "en": "Tap a student to walk over and look closer. When you are beside someone, the things you can do appear below.",
+   "ko": "학생을 누르면 옆으로 가서 자세히 볼 수 있어요. 곁에 서면 할 수 있는 일이 아래에 나와요."
+  },
+  "intro_3": {
+   "from": "added",
+   "where": "Start card",
+   "en": "There is no score.",
+   "ko": "점수는 없어요."
+  },
+  "start": {
+   "from": "added",
+   "where": "Button",
+   "en": "At the board",
+   "ko": "칠판 앞에서 수업하기"
+  },
+  "leave": {
+   "from": "added",
+   "where": "Button",
+   "en": "Leave",
+   "ko": "나가기"
+  },
+  "again": {
+   "from": "added",
+   "where": "Button",
+   "en": "Teach it again",
+   "ko": "다시 해 보기"
+  },
+  "done": {
+   "from": "added",
+   "where": "Button",
+   "en": "Done",
+   "ko": "마치기"
+  },
+  "board_away": {
+   "from": "added",
+   "where": "Board",
+   "en": "Tap to go back to the board",
+   "ko": "누르면 칠판으로 돌아가요"
+  },
+  "board_copy": {
+   "from": "added",
+   "where": "Board",
+   "en": "The class is copying it down.",
+   "ko": "아이들이 옮겨 그리는 중이에요."
+  },
+  "t_paper": {
+   "from": "added",
+   "where": "Tray",
+   "en": "Start one together",
+   "ko": "첫 단계 같이 하기"
+  },
+  "t_seat": {
+   "from": "added",
+   "where": "Tray",
+   "en": "Move seat",
+   "ko": "자리 옮기기"
+  },
+  "t_job": {
+   "from": "added",
+   "where": "Tray",
+   "en": "Give a job",
+   "ko": "할 일 맡기기"
+  },
+  "t_say": {
+   "from": "added",
+   "where": "Tray",
+   "en": "Remind {name}",
+   "ko": "{name}에게 말하기"
+  },
+  "t_name": {
+   "from": "added",
+   "where": "Tray",
+   "en": "Praise good work",
+   "ko": "잘한 점 말하기"
+  },
+  "say": {
+   "from": "added",
+   "where": "Teacher",
+   "en": "{name}, back to your page, please.",
+   "ko": "{name}, 1번 다시 해 보자."
+  },
+  "paper": {
+   "from": "added",
+   "where": "Teacher",
+   "en": "Let's do the first one together.",
+   "ko": "첫 번째는 같이 해 보자."
+  },
+  "paper_yours": {
+   "from": "added",
+   "where": "Worksheet",
+   "en": "Shade the first part. {name} does the next.",
+   "ko": "첫 칸을 색칠해요. 다음 칸은 {name}가 해요."
+  },
+  "oh": {
+   "from": "added",
+   "where": "Student",
+   "en": "Oh. So one part at a time.",
+   "ko": "아, 한 칸씩 하면 되는구나."
+  },
+  "know": {
+   "from": "added",
+   "where": "Student",
+   "en": "I know how to do this one.",
+   "ko": "이건 할 줄 아는데요."
+  },
+  "seat": {
+   "from": "added",
+   "where": "Teacher",
+   "en": "Come sit over here for now.",
+   "ko": "지금은 여기 앉아 보자."
+  },
+  "seat_pick": {
+   "from": "added",
+   "where": "Floor",
+   "en": "Pick a spot, or drag the desk there.",
+   "ko": "자리를 고르거나 책상을 끌어다 놓아요."
+  },
+  "job": {
+   "from": "added",
+   "where": "Teacher",
+   "en": "Can you pass these out for me?",
+   "ko": "이것 좀 나눠 줄래?"
+  },
+  "sure": {
+   "from": "added",
+   "where": "Student",
+   "en": "Okay.",
+   "ko": "네."
+  },
+  "name_job": {
+   "from": "added",
+   "where": "Teacher",
+   "en": "You got those to everyone. That helped.",
+   "ko": "다 나눠 줬네. 덕분에 빨리 됐어."
+  },
+  "name_work": {
+   "from": "added",
+   "where": "Teacher",
+   "en": "You're getting that one down. Nice.",
+   "ko": "잘 그리고 있네. 좋아."
+  },
+  "sum_head": {
+   "from": "added",
+   "where": "Ending",
+   "en": "What happened in class",
+   "ko": "수업에서 있었던 일"
+  },
+  "sum_showing": {
+   "from": "added",
+   "where": "Ending",
+   "en": "What {name} was showing",
+   "ko": "{name}가 보여 준 것"
+  },
+  "sum_you": {
+   "from": "added",
+   "where": "Ending",
+   "en": "What you tried, and what happened next",
+   "ko": "선생님이 해 본 것과 그 뒤에 있었던 일"
+  },
+  "show_hard": {
+   "from": "added",
+   "where": "Ending",
+   "en": "The work was too hard to start. The page stayed blank, and the eraser never stopped moving.",
+   "ko": "문제가 어려워서 시작을 못 했어요. 종이는 비어 있고 지우개만 만지고 있었어요."
+  },
+  "show_friend": {
+   "from": "added",
+   "where": "Ending",
+   "en": "{name} had something to tell {friend}, and kept turning that way.",
+   "ko": "{friend}와 놀고 싶었어요. 자꾸 그쪽을 봤어요."
+  },
+  "show_attention": {
+   "from": "added",
+   "where": "Ending",
+   "en": "{name} wanted you to notice. The noise came when you faced the class and stopped when you turned to the board.",
+   "ko": "선생님의 관심을 받고 싶었어요. 선생님이 볼 때 소리를 내고, 칠판으로 돌아서면 멈췄어요."
+  },
+  "r_start": {
+   "from": "added",
+   "where": "Ending",
+   "en": "{name} started talking.",
+   "ko": "{name}가 떠들기 시작했어요."
+  },
+  "r_back": {
+   "from": "added",
+   "where": "Ending",
+   "en": "{name} started again.",
+   "ko": "{name}가 다시 떠들었어요."
+  },
+  "r_back_soft": {
+   "from": "added",
+   "where": "Ending",
+   "en": "{name} started again, but quieter.",
+   "ko": "{name}가 다시 떠들었지만 전보다 조용했어요."
+  },
+  "r_near": {
+   "from": "added",
+   "where": "Ending",
+   "en": "You stood close, and {name} stopped.",
+   "ko": "곁에 서자 {name}가 멈췄어요."
+  },
+  "r_faded": {
+   "from": "added",
+   "where": "Ending",
+   "en": "The talking died down without you.",
+   "ko": "그냥 두었더니 잦아들었어요."
+  },
+  "r_say": {
+   "from": "added",
+   "where": "Ending",
+   "en": "You reminded {name} to get back to work.",
+   "ko": "{name}에게 다시 하자고 말했어요."
+  },
+  "r_say_again": {
+   "from": "added",
+   "where": "Ending",
+   "en": "You said the same thing again. It worked for less time.",
+   "ko": "같은 말을 또 했어요. 효과가 전보다 짧았어요."
+  },
+  "r_paper": {
+   "from": "added",
+   "where": "Ending",
+   "en": "You started one together with {name}.",
+   "ko": "{name}와 첫 단계를 같이 했어요."
+  },
+  "r_seat": {
+   "from": "added",
+   "where": "Ending",
+   "en": "You moved {name}'s desk.",
+   "ko": "{name}의 자리를 옮겼어요."
+  },
+  "r_job": {
+   "from": "added",
+   "where": "Ending",
+   "en": "You gave {name} a job.",
+   "ko": "{name}에게 할 일을 맡겼어요."
+  },
+  "r_name": {
+   "from": "added",
+   "where": "Ending",
+   "en": "You told {name} what was going well.",
+   "ko": "{name}에게 잘한 점을 말해 줬어요."
+  },
+  "r_talk_back": {
+   "from": "added",
+   "where": "Ending",
+   "en": "{name} talked back.",
+   "ko": "{name}가 대꾸했어요."
+  },
+  "r_short": {
+   "from": "added",
+   "where": "Ending",
+   "en": "You kept it short and stepped away.",
+   "ko": "짧게 말하고 물러났어요."
+  },
+  "r_later": {
+   "from": "added",
+   "where": "Ending",
+   "en": "You promised to talk after class.",
+   "ko": "수업 뒤에 이야기하기로 했어요."
+  },
+  "r_argue": {
+   "from": "added",
+   "where": "Ending",
+   "en": "You argued, and the whole class watched.",
+   "ko": "맞받아쳤고, 반 전체가 구경했어요."
+  },
+  "r_none": {
+   "from": "added",
+   "where": "Ending",
+   "en": "Nothing started this time.",
+   "ko": "이번에는 소란이 없었어요."
+  },
+  "w_hard": {
+   "from": "added",
+   "where": "Ending",
+   "en": "The page was still blank.",
+   "ko": "종이는 아직 비어 있었어요."
+  },
+  "w_friend": {
+   "from": "added",
+   "where": "Ending",
+   "en": "{friend} was still at the next desk.",
+   "ko": "{friend}가 아직 옆자리에 있었어요."
+  },
+  "w_attention": {
+   "from": "added",
+   "where": "Ending",
+   "en": "You were facing the class again.",
+   "ko": "선생님이 다시 아이들을 보고 있었어요."
+  },
+  "w_hard_fit": {
+   "from": "added",
+   "where": "Ending",
+   "en": "The next problem was the sticking point.",
+   "ko": "다음 문제에서 막혔어요."
+  },
+  "w_friend_fit": {
+   "from": "added",
+   "where": "Ending",
+   "en": "{name} still had something to tell {friend} across the room.",
+   "ko": "떨어져 앉아서도 {friend}와 눈을 맞추려고 했어요."
+  },
+  "w_attention_half": {
+   "from": "added",
+   "where": "Ending",
+   "en": "The job was done, and nobody had said anything about it.",
+   "ko": "맡은 일은 끝났는데 아무 말도 듣지 못했어요."
+  },
+  "w_attention_fit": {
+   "from": "added",
+   "where": "Ending",
+   "en": "It had been a while since you noticed {name}.",
+   "ko": "선생님의 관심을 받은 지 꽤 지났어요."
+  },
+  "w_argued": {
+   "from": "added",
+   "where": "Ending",
+   "en": "Everyone was still watching.",
+   "ko": "모두가 아직 보고 있었어요."
+  },
+  "promise": {
+   "from": "added",
+   "where": "Ending",
+   "en": "You promised {name} two minutes after class.",
+   "ko": "수업 뒤에 {name}와 2분 이야기하기로 했어요."
+  },
+  "name_none": {
+   "from": "added",
+   "where": "Floor",
+   "en": "Nothing to praise yet. Look for a moment when {name} is working.",
+   "ko": "지금은 말해 줄 만한 게 없어요. {name}가 할 일을 하고 있을 때 말해요."
+  },
+  "open_head": {
+   "from": "added",
+   "where": "Opening, choices",
+   "en": "Before the bell: pick two class agreements",
+   "ko": "수업 전, 우리 반 약속 두 개 고르기"
+  },
+  "open_go": {
+   "from": "added",
+   "where": "Opening, choices",
+   "en": "Start class",
+   "ko": "수업 시작"
+  },
+  "a_door": {
+   "from": "added",
+   "where": "Opening, choices",
+   "en": "Something to start on",
+   "ko": "오자마자 할 일"
+  },
+  "a_door_d": {
+   "from": "added",
+   "where": "Opening, choices",
+   "en": "Greet everyone at the door and hand out a problem card. The class settles in sooner.",
+   "ko": "문 앞에서 인사하며 문제 카드를 나눠 줘요. 수업이 더 차분하게 시작돼요."
+  },
+  "a_signal": {
+   "from": "added",
+   "where": "Opening, choices",
+   "en": "Attention signal",
+   "ko": "집중 신호"
+  },
+  "a_signal_d": {
+   "from": "added",
+   "where": "Opening, choices",
+   "en": "Practice a raised hand twice. It gathers the whole class, but it works less well if you use it a lot.",
+   "ko": "손 신호를 두 번 연습해요. 반 전체를 한 번에 모을 수 있어요. 자주 쓰면 약해져요."
+  },
+  "a_token": {
+   "from": "added",
+   "where": "Opening, choices",
+   "en": "Turns to talk",
+   "ko": "말할 차례"
+  },
+  "a_token_d": {
+   "from": "added",
+   "where": "Opening, choices",
+   "en": "Show how the talking piece works. Students cut in less.",
+   "ko": "발언 토큰의 규칙을 보여 줘요. 끼어드는 일이 줄어요."
+  },
+  "h_door": {
+   "from": "added",
+   "where": "Opening, hint",
+   "en": "Tap the cards, or drag one up, to hand it over.",
+   "ko": "카드를 누르거나 위로 끌어서 건네요."
+  },
+  "h_signal": {
+   "from": "added",
+   "where": "Opening, hint",
+   "en": "Tap the hand, or drag it up, to raise it.",
+   "ko": "손을 누르거나 위로 끌어서 들어요."
+  },
+  "h_token": {
+   "from": "added",
+   "where": "Opening, hint",
+   "en": "Tap a student, or drag the talking piece to them.",
+   "ko": "학생을 누르거나 토큰을 끌어다 줘요."
+  },
+  "d_hello": {
+   "from": "added",
+   "where": "Teacher",
+   "en": "Come on in. Take a card and you can start right away.",
+   "ko": "어서 와. 카드 받고 바로 시작하면 돼."
+  },
+  "d_hi": {
+   "from": "added",
+   "where": "Students",
+   "en": "Hi.",
+   "ko": "안녕하세요."
+  },
+  "d_all": {
+   "from": "added",
+   "where": "Teacher",
+   "en": "Look at that. Everyone's already started.",
+   "ko": "벌써 다들 시작했네."
+  },
+  "s_rule": {
+   "from": "added",
+   "where": "Teacher",
+   "en": "When my hand goes up, yours goes up too, and it gets quiet.",
+   "ko": "선생님이 손을 들면, 같이 손 들고 조용히 하는 거야."
+  },
+  "s_again": {
+   "from": "added",
+   "where": "Teacher",
+   "en": "One more time.",
+   "ko": "한 번만 더 해 보자."
+  },
+  "s_good": {
+   "from": "added",
+   "where": "Teacher",
+   "en": "That was quick. Thank you.",
+   "ko": "금방 모였네. 고마워."
+  },
+  "t_rule": {
+   "from": "added",
+   "where": "Teacher",
+   "en": "Whoever has this is the one talking. Everyone else listens.",
+   "ko": "이걸 가진 사람이 말하고, 나머지는 듣는 거야."
+  },
+  "t_ans1": {
+   "from": "added",
+   "where": "Student with the talking piece",
+   "en": "I cut it in half first.",
+   "ko": "저는 먼저 반으로 나눴어요."
+  },
+  "t_ans2": {
+   "from": "added",
+   "where": "Student with the talking piece",
+   "en": "I counted the parts.",
+   "ko": "저는 칸을 세어 봤어요."
+  },
+  "t_next": {
+   "from": "added",
+   "where": "Teacher",
+   "en": "Thanks. Who wants it next?",
+   "ko": "고마워. 다음은 누가 해 볼까?"
+  },
+  "t_good": {
+   "from": "added",
+   "where": "Teacher",
+   "en": "Nobody cut in. Let's do that today.",
+   "ko": "아무도 안 끼어들었네. 오늘 이렇게 해 보자."
+  },
+  "t_signal": {
+   "from": "added",
+   "where": "Button",
+   "en": "Hand signal",
+   "ko": "손 신호"
+  },
+  "sum_open": {
+   "from": "added",
+   "where": "Summary",
+   "en": "Before the bell",
+   "ko": "수업 전 약속"
+  },
+  "o_door": {
+   "from": "added",
+   "where": "Summary",
+   "en": "You handed out a card at the door, and everyone had something to start on.",
+   "ko": "문 앞에서 카드를 나눠 줘서, 다들 할 일을 가지고 시작했어요."
+  },
+  "o_door_late": {
+   "from": "added",
+   "where": "Summary",
+   "en": "You handed out a card at the door. Everyone had something to start on, so the first disruption came later.",
+   "ko": "문 앞에서 카드를 나눠 줬어요. 다들 할 일이 있어서 첫 소란이 늦게 시작됐어요."
+  },
+  "o_signal": {
+   "from": "added",
+   "where": "Summary",
+   "en": "You practiced the hand signal twice.",
+   "ko": "손 신호를 두 번 연습했어요."
+  },
+  "o_token": {
+   "from": "added",
+   "where": "Summary",
+   "en": "You showed how the talking piece works, so students cut in less.",
+   "ko": "발언 토큰의 규칙을 알려 줘서, 끼어드는 일이 줄었어요."
+  },
+  "r_signal": {
+   "from": "added",
+   "where": "Summary",
+   "en": "You raised your hand, and the class looked up.",
+   "ko": "손을 들자 아이들이 선생님을 봤어요."
+  },
+  "r_signal_weak": {
+   "from": "added",
+   "where": "Summary",
+   "en": "You raised your hand again soon after. Fewer students joined in.",
+   "ko": "손 신호를 금방 또 썼어요. 따라 하는 아이가 줄었어요."
+  },
+  "ask": {
+   "from": "design",
+   "where": "Teacher",
+   "en": "Which is bigger, one eighth or one fourth?",
+   "ko": "8분의 1이랑 4분의 1 중에 뭐가 더 클까?"
+  },
+  "talk": {
+   "from": "design",
+   "where": "Teacher",
+   "en": "Thirty seconds with your partner. Say why you think so.",
+   "ko": "짝이랑 30초만 얘기해 보자. 왜 그렇게 생각했는지도."
+  },
+  "ahead": {
+   "from": "design",
+   "where": "Teacher",
+   "en": "{name}, can I ask for your idea in a minute?",
+   "ko": "{name}, 이따가 네 생각 물어봐도 될까?"
+  },
+  "anyone": {
+   "from": "design",
+   "where": "Teacher",
+   "en": "Who knows?",
+   "ko": "아는 사람?"
+  },
+  "heard_big": {
+   "from": "design",
+   "where": "Partner talk, overheard",
+   "en": "Eight's bigger, so one eighth is bigger.",
+   "ko": "8이 더 크니까 8분의 1이 더 크지."
+  },
+  "heard_share": {
+   "from": "design",
+   "where": "Partner talk, overheard",
+   "en": "If eight people share it, each piece is smaller.",
+   "ko": "여덟 명이 나누면 한 조각이 더 작잖아."
+  },
+  "heard_same": {
+   "from": "design",
+   "where": "Partner talk, overheard",
+   "en": "They both have a one. Aren't they the same?",
+   "ko": "둘 다 1이니까 같은 거 아니야?"
+  },
+  "call": {
+   "from": "added",
+   "where": "Teacher",
+   "en": "{name}?",
+   "ko": "{name}?"
+  },
+  "come_back": {
+   "from": "added",
+   "where": "Teacher",
+   "en": "Take your time. I'll come back to you.",
+   "ko": "괜찮아, 천천히 생각해 봐. 이따 다시 물어볼게."
+  },
+  "eyes": {
+   "from": "added",
+   "where": "Teacher",
+   "en": "Okay, back up here.",
+   "ko": "자, 다시 여기 보자."
+  },
+  "close": {
+   "from": "added",
+   "where": "Teacher",
+   "en": "Same bar, fewer pieces. So one fourth is bigger.",
+   "ko": "똑같은 막대를 네 칸으로만 나누니까 한 칸이 더 크지? 그래서 4분의 1이 더 커."
+  },
+  "frozen": {
+   "from": "added",
+   "where": "Student called on with no warning",
+   "en": ". . . . .",
+   "ko": ". . . . ."
+  },
+  "idea_big": {
+   "from": "added",
+   "where": "Said to the class",
+   "en": "Eight is bigger than four, so one eighth is bigger.",
+   "ko": "8이 4보다 크니까 8분의 1이 더 커요."
+  },
+  "idea_share": {
+   "from": "added",
+   "where": "Said to the class",
+   "en": "If eight people share it, each piece is smaller. So one fourth.",
+   "ko": "여덟 명이 나누면 한 조각이 더 작아요. 그러니까 4분의 1이요."
+  },
+  "idea_same": {
+   "from": "added",
+   "where": "Said to the class",
+   "en": "They both have a one on top. Aren't they the same?",
+   "ko": "둘 다 위에 1이 있는데, 같은 거 아니에요?"
+  },
+  "idea_first": {
+   "from": "added",
+   "where": "Said to the class",
+   "en": "One fourth! More pieces means smaller pieces.",
+   "ko": "4분의 1이요! 많이 나눌수록 한 조각은 작아져요."
+  },
+  "idea_drew": {
+   "from": "added",
+   "where": "Said to the class",
+   "en": "One fourth. I drew them both, and it's longer.",
+   "ko": "4분의 1이요. 둘 다 그려 봤는데 그게 더 길어요."
+  },
+  "idea_pizza": {
+   "from": "added",
+   "where": "Said to the class",
+   "en": "One fourth. Cut a pizza in four and you get a bigger slice.",
+   "ko": "4분의 1이요. 피자도 네 조각으로 자르면 한 조각이 더 커요."
+  },
+  "idea_number": {
+   "from": "added",
+   "where": "Said to the class",
+   "en": "One eighth? It has the bigger number.",
+   "ko": "8분의 1 아니에요? 숫자가 더 크잖아요."
+  },
+  "idea_wider": {
+   "from": "added",
+   "where": "Said to the class",
+   "en": "One fourth. That part was wider when we shaded it.",
+   "ko": "4분의 1이요. 아까 색칠할 때 그 칸이 더 넓었어요."
+  },
+  "t_wait": {
+   "from": "added",
+   "where": "Question, tray",
+   "en": "Wait",
+   "ko": "기다리기"
+  },
+  "t_talk": {
+   "from": "added",
+   "where": "Question, tray",
+   "en": "Partner talk",
+   "ko": "짝이랑 얘기하기"
+  },
+  "t_ahead": {
+   "from": "added",
+   "where": "Question, tray",
+   "en": "Give a heads-up",
+   "ko": "미리 귀띔하기"
+  },
+  "t_anyone": {
+   "from": "added",
+   "where": "Question, tray",
+   "en": "Who knows?",
+   "ko": "아는 사람?"
+  },
+  "q_quiet": {
+   "from": "added",
+   "where": "Question, hint",
+   "en": "Nobody answers. Tap a student to call on them.",
+   "ko": "아무도 대답하지 않아요. 학생을 누르면 이름을 불러요."
+  },
+  "q_tap": {
+   "from": "added",
+   "where": "Question, hint",
+   "en": "Tap a student to call on them.",
+   "ko": "학생을 누르면 이름을 불러요."
+  },
+  "q_pick": {
+   "from": "added",
+   "where": "Question, hint",
+   "en": "Who should have time to think? Tap a student.",
+   "ko": "누구에게 미리 말해 둘까요? 학생을 눌러요."
+  },
+  "q_listen": {
+   "from": "added",
+   "where": "Question, hint",
+   "en": "Walk over to listen in. Tap the board to call everyone back.",
+   "ko": "다가가면 말소리가 들려요. 칠판을 누르면 다시 모여요."
+  },
+  "q_first": {
+   "from": "added",
+   "where": "Question, hint",
+   "en": "Whose idea first? Tap a card, or drag it to the board.",
+   "ko": "누구 생각부터 들을까요? 카드를 누르거나 칠판으로 끌어요."
+  },
+  "q_more": {
+   "from": "added",
+   "where": "Question, hint",
+   "en": "Call on someone else, or shade one part of each bar.",
+   "ko": "다른 학생을 더 부르거나, 막대마다 한 칸씩 색칠해요."
+  },
+  "q_shade": {
+   "from": "added",
+   "where": "Question, hint",
+   "en": "Shade one part of each bar to compare.",
+   "ko": "막대마다 한 칸씩 색칠해서 비교해요."
+  },
+  "k_head": {
+   "from": "added",
+   "where": "Summary, the question",
+   "en": "When nobody answered",
+   "ko": "아무도 대답하지 않았을 때"
+  },
+  "k_heard": {
+   "from": "added",
+   "where": "Summary, the question",
+   "en": "What the class heard",
+   "ko": "반 전체가 들은 생각"
+  },
+  "k_none": {
+   "from": "added",
+   "where": "Summary, the question",
+   "en": "Nobody's idea came out this time.",
+   "ko": "이번에는 아이들의 생각을 듣지 못했어요."
+  },
+  "k_wait": {
+   "from": "added",
+   "where": "Summary, the question",
+   "en": "You waited. {name} raised a hand.",
+   "ko": "기다렸더니 {name}가 손을 들었어요."
+  },
+  "k_wait_two": {
+   "from": "added",
+   "where": "Summary, the question",
+   "en": "You waited. {name} raised their hands.",
+   "ko": "기다렸더니 {name}가 손을 들었어요."
+  },
+  "k_down": {
+   "from": "added",
+   "where": "Summary, the question",
+   "en": "The wait went on too long, and the hands came down.",
+   "ko": "너무 오래 기다려서 손을 도로 내렸어요."
+  },
+  "k_talk": {
+   "from": "added",
+   "where": "Summary, the question",
+   "en": "You had partners talk first.",
+   "ko": "짝이랑 먼저 이야기하게 했어요."
+  },
+  "k_talk_heard": {
+   "from": "added",
+   "where": "Summary, the question",
+   "en": "You had partners talk first, and listened in on {name}.",
+   "ko": "짝이랑 먼저 이야기하게 하고, {name}의 말을 들었어요."
+  },
+  "k_first": {
+   "from": "added",
+   "where": "Summary, the question",
+   "en": "You had {name} share first.",
+   "ko": "{name}의 생각부터 듣기로 했어요."
+  },
+  "k_ahead": {
+   "from": "added",
+   "where": "Summary, the question",
+   "en": "You gave {name} a heads-up.",
+   "ko": "{name}에게 미리 귀띔했어요."
+  },
+  "k_ahead_said": {
+   "from": "added",
+   "where": "Summary, the question",
+   "en": "{name} had time to think, and answered.",
+   "ko": "{name}가 생각해 두었다가 대답했어요."
+  },
+  "k_cold": {
+   "from": "added",
+   "where": "Summary, the question",
+   "en": "You called on {name} with no warning. {name} froze.",
+   "ko": "예고 없이 불렀더니 {name}가 얼어붙었어요."
+  },
+  "k_early": {
+   "from": "added",
+   "where": "Summary, the question",
+   "en": "You called on {name} too soon. {name} was still thinking.",
+   "ko": "{name}를 불렀지만 아직 생각하는 중이었어요."
+  },
+  "k_anyone": {
+   "from": "added",
+   "where": "Summary, the question",
+   "en": "You asked who knew. Only {name} raised a hand.",
+   "ko": "아는 사람이 있는지 물었더니 {name}만 손을 들었어요."
+  },
+  "k_fast": {
+   "from": "added",
+   "where": "Summary, the question",
+   "en": "{name} answered right away, and the lesson moved on. Nobody else shared an idea.",
+   "ko": "{name}가 바로 대답해서 수업이 빨리 넘어갔어요. 다른 생각은 듣지 못했어요."
+  },
+  "k_fast_some": {
+   "from": "added",
+   "where": "Summary, the question",
+   "en": "{name} answered right away, and the lesson moved on.",
+   "ko": "{name}가 바로 대답해서 수업이 빨리 넘어갔어요."
+  },
+  "k_show": {
+   "from": "added",
+   "where": "Summary, the question",
+   "en": "You shaded both bars, and the class compared them.",
+   "ko": "막대 두 개를 색칠해서 다 같이 비교했어요."
+  },
+  "k_did": {
+   "from": "added",
+   "where": "Summary, the question",
+   "en": "What you tried",
+   "ko": "선생님이 해 본 것"
+  },
+  "t_say_any": {
+   "from": "added",
+   "where": "Tray, nobody chosen yet",
+   "en": "Remind a student",
+   "ko": "학생에게 말하기"
+  },
+  "working": {
+   "from": "added",
+   "where": "Student, reminded while not talking",
+   "en": "I'm working on it.",
+   "ko": "하고 있는데요."
+  },
+  "pick_who": {
+   "from": "added",
+   "where": "Floor",
+   "en": "Who is it for? Tap a student.",
+   "ko": "누구에게 할까요? 학생을 눌러요."
+  },
+  "d_paper": {
+   "from": "added",
+   "where": "Tray, help (pointing at it)",
+   "en": "Shade the first part side by side. The student does the next.",
+   "ko": "첫 칸을 같이 색칠하고, 다음 칸은 학생이 해요."
+  },
+  "d_seat": {
+   "from": "added",
+   "where": "Tray, help (pointing at it)",
+   "en": "Move a student's desk to another spot.",
+   "ko": "학생의 자리를 옮겨요."
+  },
+  "d_job": {
+   "from": "added",
+   "where": "Tray, help (pointing at it)",
+   "en": "Ask a student to pass out papers.",
+   "ko": "학생에게 종이 나눠 주는 일을 맡겨요."
+  },
+  "d_say": {
+   "from": "added",
+   "where": "Tray, help (pointing at it)",
+   "en": "Ask a student to get back to work.",
+   "ko": "다시 하자고 말해요."
+  },
+  "d_name": {
+   "from": "added",
+   "where": "Tray, help (pointing at it)",
+   "en": "Say what a student is doing well right now.",
+   "ko": "지금 잘하고 있는 점을 말해 줘요."
+  },
+  "d_wait": {
+   "from": "added",
+   "where": "Tray, help (pointing at it)",
+   "en": "Give everyone quiet time to think.",
+   "ko": "조용히 생각할 시간을 줘요."
+  },
+  "d_talk": {
+   "from": "added",
+   "where": "Tray, help (pointing at it)",
+   "en": "Partners talk first. You walk around and listen.",
+   "ko": "짝끼리 먼저 얘기해요. 돌아다니며 들어요."
+  },
+  "d_ahead": {
+   "from": "added",
+   "where": "Tray, help (pointing at it)",
+   "en": "Quietly let one student know you will call on them soon.",
+   "ko": "곧 물어보겠다고 한 학생에게 미리 말해 둬요."
+  },
+  "d_anyone": {
+   "from": "added",
+   "where": "Tray, help (pointing at it)",
+   "en": "Ask for a volunteer.",
+   "ko": "아는 사람이 있는지 물어요."
+  },
+  "r_other_say": {
+   "from": "added",
+   "where": "Ending, a student who was not talking",
+   "en": "You reminded {name}, who was already working.",
+   "ko": "{name}에게 다시 하자고 말했어요. {name}는 이미 하고 있었어요."
+  },
+  "more": {
+   "from": "added",
+   "where": "Button",
+   "en": "Next",
+   "ko": "다음"
+  },
+  "start_work": {
+   "from": "added",
+   "where": "How it starts",
+   "en": "Walk the room",
+   "ko": "교실을 돌며 돕기"
+  },
+  "work_open": {
+   "from": "added",
+   "where": "While they work",
+   "en": "Work on your own for now. Hand up if you get stuck.",
+   "ko": "이제 각자 풀어 보자. 막히면 손 들어."
+  },
+  "work_walk": {
+   "from": "added",
+   "where": "While they work",
+   "en": "Walk with the arrow keys, or press where you want to go. Stop beside a student to help.",
+   "ko": "방향키로 걷거나 가고 싶은 곳을 눌러요. 학생 곁에 서면 도와줄 수 있어요."
+  },
+  "h_quiet": {
+   "from": "added",
+   "where": "Student",
+   "en": "I wasn't sure when to ask.",
+   "ko": "언제 물어볼지 몰랐어요."
+  },
+  "h_back": {
+   "from": "added",
+   "where": "While they work",
+   "en": "I got this far.",
+   "ko": "여기까지 했어요."
+  },
+  "h_later": {
+   "from": "added",
+   "where": "Teacher",
+   "en": "Look at it again. I'll be back.",
+   "ko": "다시 한번 보고 있어. 금방 올게."
+  },
+  "h_leave": {
+   "from": "added",
+   "where": "While they work",
+   "en": "Shade a part, then they do one. You can walk away any time.",
+   "ko": "한 칸 색칠하면 다음 칸은 학생이 해요. 언제든 자리를 떠도 돼요."
+  },
+  "sum_work": {
+   "from": "added",
+   "where": "Ending",
+   "en": "While the class worked",
+   "ko": "각자 푸는 동안 있었던 일"
+  },
+  "lanes": {
+   "from": "added",
+   "where": "Ending",
+   "en": "Yellow: a hand was up. Pale yellow: stuck, no hand up. Teal: you were there. Purple: talking.",
+   "ko": "노란색은 손을 든 시간, 연노란색은 손을 안 들고 막혀 있던 시간, 초록색은 선생님이 곁에 있던 시간, 보라색은 떠든 시간이에요."
+  },
+  "show_attention_work": {
+   "from": "added",
+   "where": "Ending",
+   "en": "{name} wanted you to notice, and kept looking at you and holding up a drawing of you.",
+   "ko": "선생님의 관심을 받고 싶었어요. 자꾸 선생님을 보면서 선생님을 그린 그림을 들어 보였어요."
+  },
+  "w_attention_work": {
+   "from": "added",
+   "where": "Ending",
+   "en": "{name} still wanted you to notice.",
+   "ko": "아직 선생님의 관심을 더 받고 싶어 했어요."
+  },
+  "v_hand": {
+   "from": "added",
+   "where": "Ending",
+   "en": "You went to {name}, who had waited {s} seconds.",
+   "ko": "{s}초 기다린 {name}에게 갔어요."
+  },
+  "v_soon": {
+   "from": "added",
+   "where": "Ending",
+   "en": "You went straight to {name}.",
+   "ko": "{name}에게 바로 갔어요."
+  },
+  "v_quiet": {
+   "from": "added",
+   "where": "Ending",
+   "en": "You noticed {name} was stuck before a hand went up.",
+   "ko": "손을 들기 전에 {name}가 막힌 걸 알아챘어요."
+  },
+  "v_back": {
+   "from": "added",
+   "where": "Ending",
+   "en": "You went back to {name}.",
+   "ko": "{name}에게 다시 갔어요."
+  },
+  "v_other": {
+   "from": "added",
+   "where": "Ending",
+   "en": "{name} was waiting, too.",
+   "ko": "{name}도 기다리고 있었어요."
+  },
+  "v_others": {
+   "from": "added",
+   "where": "Ending",
+   "en": "{name} were waiting, too.",
+   "ko": "{name}도 기다리고 있었어요."
+  },
+  "v_talking": {
+   "from": "added",
+   "where": "Ending",
+   "en": "{name} was talking.",
+   "ko": "{name}는 떠들고 있었어요."
+  },
+  "v_left": {
+   "from": "added",
+   "where": "Ending",
+   "en": "You left before {name} could go on alone.",
+   "ko": "{name}가 혼자 할 수 있기 전에 자리를 떴어요."
+  },
+  "v_down": {
+   "from": "added",
+   "where": "Ending",
+   "en": "{name} put the hand down after waiting {s} seconds.",
+   "ko": "{name}는 {s}초 기다리다가 손을 내렸어요."
+  },
+  "v_bell": {
+   "from": "added",
+   "where": "Ending",
+   "en": "{name} was still waiting when the bell rang.",
+   "ko": "종이 울릴 때 {name}가 아직 기다리고 있었어요."
+  },
+  "v_bell_two": {
+   "from": "added",
+   "where": "Ending",
+   "en": "{name} were still waiting when the bell rang.",
+   "ko": "종이 울릴 때 {name}가 아직 기다리고 있었어요."
+  },
+  "r_more": {
+   "from": "added",
+   "where": "Ending",
+   "en": "It happened once more.",
+   "ko": "그 뒤로 한 번 더 그랬어요."
+  },
+  "r_more_times": {
+   "from": "added",
+   "where": "Ending",
+   "en": "It happened {n} more times.",
+   "ko": "그 뒤로 {n}번 더 그랬어요."
+  },
+  "paper_work": {
+   "from": "added",
+   "where": "Teacher",
+   "en": "Let's do this one together.",
+   "ko": "이건 같이 해 보자."
+  },
+  "name_work_2": {
+   "from": "added",
+   "where": "Teacher",
+   "en": "You kept at it. Good.",
+   "ko": "끝까지 해 보고 있네. 좋아."
+  },
+  "h_quiet_2": {
+   "from": "added",
+   "where": "Student",
+   "en": "I was hoping you'd come by.",
+   "ko": "선생님이 오시길 기다렸어요."
+  },
+  "h_done_2": {
+   "from": "added",
+   "where": "Student",
+   "en": "Oh, I see it now.",
+   "ko": "아, 이제 알겠어요."
+  },
+  "show_hard_work": {
+   "from": "added",
+   "where": "Ending",
+   "en": "The work was too hard to start. At first {name} kept erasing and got very little down.",
+   "ko": "문제가 어려워서 시작을 못 했어요. 처음에는 자꾸 지우기만 하고 거의 적지 못했어요."
+  },
+  "r_did": {
+   "from": "added",
+   "where": "Ending",
+   "en": "You did that once more.",
+   "ko": "그 뒤로 한 번 더 했어요."
+  },
+  "r_did_times": {
+   "from": "added",
+   "where": "Ending",
+   "en": "You did that {n} more times.",
+   "ko": "그 뒤로 {n}번 더 했어요."
+  },
+  "h_look": {
+   "from": "added",
+   "where": "Student",
+   "en": "Can you look at this with me?",
+   "ko": "이거 같이 봐 주실래요?"
+  },
+  "h_look_2": {
+   "from": "added",
+   "where": "Student",
+   "en": "I'm not sure about this one.",
+   "ko": "이건 잘 모르겠어요."
+  },
+  "h_look_3": {
+   "from": "added",
+   "where": "Student",
+   "en": "Is this how it goes?",
+   "ko": "이렇게 하는 거 맞아요?"
+  },
+  "h_ticked": {
+   "from": "added",
+   "where": "Student",
+   "en": "It still doesn't look right to me.",
+   "ko": "아무래도 이상해요."
+  },
+  "h_hands": {
+   "from": "added",
+   "where": "While they work",
+   "en": "Look at the page first. Lines slide, parts can be counted, a tick says it is right so far.",
+   "ko": "먼저 종이를 봐요. 선은 밀 수 있고, 칸은 셀 수 있고, 지금까지 맞으면 네모에 표시해요."
+  },
+  "h_free": {
+   "from": "added",
+   "where": "While they work",
+   "en": "Get them going, then walk away any time.",
+   "ko": "시작만 도와주고 언제든 자리를 떠도 돼요."
+  },
+  "h_mine": {
+   "from": "added",
+   "where": "Student",
+   "en": "I was about to do that.",
+   "ko": "그건 제가 하려고 했는데요."
+  },
+  "h_next": {
+   "from": "added",
+   "where": "Student",
+   "en": "What do I do next?",
+   "ko": "이제 뭐 해요?"
+  },
+  "h_nod": {
+   "from": "added",
+   "where": "Student",
+   "en": "Okay. I'll keep going.",
+   "ko": "네, 계속 할게요."
+  },
+  "h_nod_2": {
+   "from": "added",
+   "where": "Student",
+   "en": "Okay, I'll go on.",
+   "ko": "네, 이어서 할게요."
+  },
+  "h_done_lines": {
+   "from": "added",
+   "where": "Student",
+   "en": "Now they're all the same size.",
+   "ko": "이제 칸이 다 똑같아요."
+  },
+  "h_done_count": {
+   "from": "added",
+   "where": "Student",
+   "en": "Oh, {n} parts. Not {w}.",
+   "ko": "아, {w}칸이 아니라 {n}칸이네요."
+  },
+  "h_done_fine": {
+   "from": "added",
+   "where": "Student",
+   "en": "That's all of them.",
+   "ko": "다 했어요."
+  },
+  "h_yours": {
+   "from": "added",
+   "where": "Teacher",
+   "en": "You can finish that one.",
+   "ko": "나머지는 혼자 할 수 있겠다."
+  },
+  "v_going": {
+   "from": "added",
+   "where": "Ending",
+   "en": "You walked on, and {name} finished it alone.",
+   "ko": "자리를 뜬 뒤 {name}가 혼자 끝냈어요."
+  },
+  "v_nod": {
+   "from": "added",
+   "where": "Ending",
+   "en": "The page was fine. You ticked it, and {name} kept going.",
+   "ko": "종이는 맞게 되어 있었어요. 확인해 주자 {name}가 이어서 했어요."
+  },
+  "v_tick": {
+   "from": "added",
+   "where": "Ending",
+   "en": "You ticked the page, but something on it was still wrong.",
+   "ko": "확인 표시를 했지만 종이에는 아직 틀린 곳이 있었어요."
+  },
+  "v_over": {
+   "from": "added",
+   "where": "Ending",
+   "en": "You did {name}'s part as well, and {name} waited to be told what came next.",
+   "ko": "{name}가 할 부분까지 해 주자, {name}는 다음에 할 일을 기다렸어요."
+  },
+  "h_right": {
+   "from": "added",
+   "where": "Student",
+   "en": "Oh, it was right.",
+   "ko": "아, 맞게 했네요."
+  },
+  "h_keys": {
+   "from": "added",
+   "where": "While they work",
+   "en": "Left and right choose, Enter does it. Up or down walks away.",
+   "ko": "왼쪽, 오른쪽으로 고르고 엔터로 해요. 위, 아래를 누르면 자리를 떠요."
+  },
+  "v_nod_over": {
+   "from": "added",
+   "where": "Ending",
+   "en": "The page was fine. You did a bit that {name} could have done, then ticked it.",
+   "ko": "종이는 맞게 되어 있었어요. {name}가 할 수 있는 부분을 조금 해 주고 확인 표시를 했어요."
+  },
+  "h_done_lines_2": {
+   "from": "added",
+   "where": "Student",
+   "en": "They match now.",
+   "ko": "이제 다 맞네요."
+  },
+  "h_done_count_2": {
+   "from": "added",
+   "where": "Student",
+   "en": "I counted wrong. It's {n}.",
+   "ko": "잘못 셌네요. {n}칸이에요."
+  },
+  "h_done_fine_2": {
+   "from": "added",
+   "where": "Student",
+   "en": "There. All done.",
+   "ko": "됐다. 다 했어요."
+  },
+  "h_right_2": {
+   "from": "added",
+   "where": "Student",
+   "en": "Good. I wasn't sure.",
+   "ko": "다행이다. 긴가민가했어요."
+  },
+  "h_mine_2": {
+   "from": "added",
+   "where": "Student",
+   "en": "I can do that bit.",
+   "ko": "그건 제가 할 수 있어요."
+  }
+ }
+}
