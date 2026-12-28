@@ -473,9 +473,9 @@ func flush() -> void:
 		_flush_in_flight = false
 		if not ok:
 			return
-		var sent_count := mini(payload.size(), _buffer.size())
-		for _i in range(sent_count):
-			_buffer.remove_at(0)
+		for e in payload:      # only what this upload carried: the list may have been emptied or cut meanwhile
+			if not _buffer.is_empty() and is_same(_buffer[0], e):
+				_buffer.remove_at(0)
 		if _buffer.size() >= 8:
 			flush()
 	if Auth.signed_in():
