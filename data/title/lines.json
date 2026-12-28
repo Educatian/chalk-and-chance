@@ -1,0 +1,47 @@
+{
+  "_note": "Words on the first page that are not in i18n/. English is the version to read. Every Korean line here is a DRAFT until a practising teacher has checked it. No line belongs to one pupil: who says it changes on every visit (scenes/ui/SchoolFront.gd).",
+  "windows": {
+    "hand": {
+      "lead": [
+        {"en": "Can I say it a different way?", "ko": "다르게 말해 봐도 돼요?", "ko_status": "draft"},
+        {"en": "Wait, is that always true?", "ko": "잠깐만요, 그거 항상 맞아요?", "ko_status": "draft"},
+        {"en": "I got a different answer.", "ko": "저는 답이 다르게 나왔어요.", "ko_status": "draft"}],
+      "partner": [
+        {"en": "I was going to ask that.", "ko": "저도 그거 물어보려고 했어요.", "ko_status": "draft"},
+        {"en": "Mine doesn't match either.", "ko": "제 것도 안 맞아요.", "ko_status": "draft"}]},
+    "note": {
+      "lead": [
+        {"en": "It's just about recess.", "ko": "그냥 쉬는 시간 얘기예요.", "ko_status": "draft"},
+        {"en": "Um. It was a really short note.", "ko": "음, 진짜 짧은 쪽지였어요.", "ko_status": "draft"}],
+      "partner": [
+        {"en": "I didn't even read it yet!", "ko": "저 아직 읽지도 않았어요!", "ko_status": "draft"},
+        {"en": "Tell me after class, okay?", "ko": "수업 끝나고 말해 줘, 응?", "ko_status": "draft"}]},
+    "gaze": {
+      "lead": [
+        {"en": "There's a bird out there.", "ko": "밖에 새가 있어요.", "ko_status": "draft"},
+        {"en": "I was listening. Mostly.", "ko": "듣고 있었어요. 거의요.", "ko_status": "draft"}],
+      "partner": [
+        {"en": "Which one are we on?", "ko": "지금 몇 번 하는 거야?", "ko_status": "draft"},
+        {"en": "I see it too!", "ko": "어, 나도 보여!", "ko_status": "draft"}]},
+    "pencil": {
+      "lead": [
+        {"en": "Sorry! It rolled.", "ko": "죄송해요! 굴러갔어요.", "ko_status": "draft"},
+        {"en": "Hang on, I dropped my pencil.", "ko": "잠깐만요, 연필 떨어뜨렸어요.", "ko_status": "draft"}],
+      "partner": [
+        {"en": "It's by your foot.", "ko": "네 발 옆에 있어.", "ko_status": "draft"},
+        {"en": "You can use mine.", "ko": "내 거 써도 돼.", "ko_status": "draft"}]},
+    "share": {
+      "lead": [
+        {"en": "You can look on with me.", "ko": "나랑 같이 보면 돼.", "ko_status": "draft"},
+        {"en": "We're on this part.", "ko": "지금 여기 하고 있어.", "ko_status": "draft"}],
+      "partner": [
+        {"en": "I left my book at home.", "ko": "책을 집에 두고 왔어요.", "ko_status": "draft"},
+        {"en": "Can you scoot it over a little?", "ko": "이쪽으로 조금만 밀어 줄래?", "ko_status": "draft"}]}
+  },
+  "left_off": {
+    "last": {"en": "Last lesson: {title}", "ko": "지난 수업: {title}", "ko_status": "draft"},
+    "started": {"en": "You started: {title}", "ko": "시작한 수업: {title}", "ko_status": "draft"},
+    "badge": {"en": "{n} badge", "ko": "배지 {n}개", "ko_status": "draft"},
+    "badges": {"en": "{n} badges", "ko": "배지 {n}개", "ko_status": "draft"}
+  }
+}

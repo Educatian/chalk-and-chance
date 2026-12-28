@@ -55,7 +55,7 @@ log events. With the switch off none of their nodes exist.
 | Hands-on activities | `scenes/encounter/hands/`, `scripts/Hands.gd` | `hands.py` |
 | Hub menus as school objects | `scenes/ui/Hub.gd`, `HubUi.gd` | `school.py` |
 | Hallway hub, badge ceremony | `scenes/ui/Hallway.gd`, `BadgeMoment.gd` | `hall.py` |
-| Title | `scenes/ui/Login.gd` | `yard.py` |
+| Title | `scenes/ui/Login.gd`, `scenes/ui/SchoolFront.gd` | `title_front.py` |
 | Story frames, briefing thumbnails | `scenes/cinematic/` | `cinema.py` |
 | Panels, buttons, paper pages | `scripts/UiKit.gd`, `scenes/ui/HubUi.gd` | `ui.py` |
 

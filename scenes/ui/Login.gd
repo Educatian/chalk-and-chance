@@ -3,9 +3,8 @@ const UiText = preload("res://scripts/UiText.gd")
 const HubUi = preload("res://scenes/ui/HubUi.gd")
 const UiKit = preload("res://scripts/UiKit.gd")
 const BrandLogo = preload("res://scripts/BrandLogo.gd")
-const Art = preload("res://scripts/Art.gd")
-const Crisp = preload("res://scripts/Crisp.gd")
-const Walker = preload("res://scenes/overworld/Walker.gd")
+const SchoolFront = preload("res://scenes/ui/SchoolFront.gd")
+const TitleLines = preload("res://scripts/TitleLines.gd")
 const Hands = preload("res://scripts/Hands.gd")
 const RealLines = preload("res://scripts/realclass/Lines.gd")
 ## Landing and learner sign-in. The demo path stays one click, while class sign-in remains
@@ -19,9 +18,7 @@ var _btn: Button
 var _class_box: VBoxContainer
 var _logo: Control
 var _board: Panel
-var _yard: Node2D
-var _next_walk := 0.4
-var _rng := RandomNumberGenerator.new()
+var _front: Control
 var _tagline: Label
 var _menu: VBoxContainer
 
@@ -35,15 +32,17 @@ func _ready() -> void:
 	var is_course := COURSE_CODES.has(course_code)
 	var course_label: String = str(COURSE_CODES.get(course_code, ""))
 	var vp := get_viewport_rect().size
-	_add_landing_background(vp)
+	_front = SchoolFront.new()
+	add_child(_front)
+	_front.build()
 	_add_language_switch(vp)
 
 	# The school's own notice board stands on the lawn: logo, tagline, then the menu.
-	var col_x := 52.0 if vp.x >= 760.0 else 28.0
+	var col_x := 38.0 if vp.x >= 760.0 else 28.0
 	var col_w := minf(380.0, vp.x - col_x * 2.0)
 	_board = UiKit.panel("board")
 	_board.position = Vector2(col_x - 24.0, 18.0)
-	_board.size = Vector2(col_w + 60.0, 290.0)
+	_board.size = Vector2(col_w + 48.0, 290.0)
 	for px in [70.0, col_w - 34.0]:
 		var post := Polygon2D.new()
 		post.polygon = PackedVector2Array([Vector2(-7, 0), Vector2(7, 0), Vector2(7, 700), Vector2(-7, 700)])
@@ -69,7 +68,7 @@ func _ready() -> void:
 	add_child(_menu)
 	_menu.resized.connect(func(): _board.size.y = minf(_menu.position.y + _menu.size.y + 22.0, vp.y - 10.0) - _board.position.y)
 
-	var demo := Button.new()
+	var demo := Hands.unlogged(Button.new())      # logged on arrival, below: the record reads as it always has
 	demo.text = "Play"
 	demo.visible = not is_course
 	if OS.has_feature("web") and TTSClient.voice_gate_required and not TTSClient.voice_gate_unlocked:
@@ -77,14 +76,28 @@ func _ready() -> void:
 	demo.custom_minimum_size = Vector2(col_w, HubUi.TAP)
 	demo.add_theme_font_size_override("font_size", UiText.fs(18))
 	_apply_button_style(demo, true)
-	demo.pressed.connect(_go_hub)
+	demo.pressed.connect(func(): _front.enter(func():
+		_go_hub()
+		Telemetry.log_ui_button(demo)))
+	_front.home = demo if demo.visible else null
 	_menu.add_child(demo)
+	var left_off := Label.new()           # someone coming back sees where they were
+	left_off.name = "LeftOff"
+	left_off.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	left_off.text = TitleLines.left_off()
+	left_off.visible = left_off.text != "" and not is_course
+	left_off.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	left_off.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	left_off.custom_minimum_size = Vector2(col_w, 0)
+	left_off.add_theme_font_size_override("font_size", UiText.fs(14))
+	left_off.add_theme_color_override("font_color", Color("ffdf8a"))
+	_menu.add_child(left_off)
 
 	var open_form := Button.new()
 	open_form.text = "Sign in with your class"
 	open_form.custom_minimum_size = Vector2(col_w, HubUi.TAP)
 	open_form.visible = not is_course
-	_apply_button_style(open_form, false)
+	_chalk_item(open_form)
 	_menu.add_child(open_form)
 
 	# A separate mode with its own page and its own diary; the lessons and their records are not part of it.
@@ -94,10 +107,12 @@ func _ready() -> void:
 	real.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	real.custom_minimum_size = Vector2(col_w, HubUi.TAP)
 	real.visible = not is_course
-	_apply_button_style(real, false)
+	_chalk_item(real)
 	real.pressed.connect(func(): SceneRouter.change_scene("res://scenes/realclass/RealClass.tscn", {"from": "res://scenes/ui/Login.tscn"}))
 	_menu.add_child(real)
-	open_form.pressed.connect(func(): real.visible = not real.visible)      # the form needs the room
+	open_form.pressed.connect(func():      # the form needs the room
+		real.visible = not real.visible
+		left_off.visible = real.visible and left_off.text != "")
 
 	# The class form folds away until asked for (course links open it straight away).
 	_class_box = VBoxContainer.new()
@@ -146,6 +161,7 @@ func _ready() -> void:
 	_status.custom_minimum_size = Vector2(col_w, 0)
 	_status.add_theme_font_size_override("font_size", UiText.fs(12))
 	_status.add_theme_color_override("font_color", Color(0.95, 0.6, 0.55))
+	_status.visible = false      # no empty strip on the board
 	_menu.add_child(_status)
 
 	Auth.login_ok.connect(_go_hub)
@@ -168,6 +184,10 @@ func _ready() -> void:
 
 ## Voice is off in the public build: a small speaker-off icon in the corner says so.
 func _add_voice_off_icon(vp: Vector2) -> void:
+	var chip := UiKit.panel("plate")      # so a pale icon reads against the sky
+	chip.size = Vector2(44, 44)
+	chip.position = Vector2(vp.x - 162, 21)
+	add_child(chip)
 	var ic := TextureRect.new()
 	ic.texture = load("res://assets/brand/ui/voice_off.png")
 	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -176,7 +196,7 @@ func _add_voice_off_icon(vp: Vector2) -> void:
 	ic.mouse_filter = Control.MOUSE_FILTER_PASS
 	add_child(ic)
 	ic.size = Vector2(24, 24)
-	ic.position = Vector2(vp.x - 40, 14)
+	ic.position = Vector2(vp.x - 152, 31)      # clear of the language button, level with its middle
 
 ## Language switch on the first screen, named in the language it switches to.
 func _add_language_switch(vp: Vector2) -> void:
@@ -186,63 +206,50 @@ func _add_language_switch(vp: Vector2) -> void:
 	b.add_theme_font_size_override("font_size", UiText.fs(12))
 	UiKit.style_board_button(b, UiText.fs(12))
 	b.pressed.connect(func():
+		SchoolFront.same_visit = true
 		GameState.set_language("en" if str(GameState.get_setting("language", "en")) == "ko" else "ko")
 		SceneRouter.change_scene("res://scenes/ui/Login.tscn"))
 	add_child(b)
 	b.size = Vector2(96, HubUi.TAP)
-	b.position = Vector2(vp.x - 136, 12)
+	b.position = Vector2(vp.x - 110, 12)
 
 func _input(event: InputEvent) -> void:
-	if _logo != null and not _logo.done and (event is InputEventKey or event is InputEventMouseButton or event is InputEventScreenTouch or event is InputEventJoypadButton) and event.is_pressed():
+	if not (event is InputEventKey or event is InputEventMouseButton or event is InputEventScreenTouch or event is InputEventJoypadButton) or not event.is_pressed() or event.is_echo():
+		return
+	if _logo != null and not _logo.done:
 		_logo.skip()
 		get_viewport().set_input_as_handled()
+	elif _front != null and _front.entering():      # any press skips the walk in
+		get_viewport().set_input_as_handled()
+		_front.skip()
 
-## The school front on a bright morning, with everyone on their way in. Scenery only.
-func _add_landing_background(vp: Vector2) -> void:
-	_yard = Node2D.new()
-	_yard.scale = Vector2(2, 2)
-	_yard.position = Vector2(floorf((vp.x - 960.0) * 0.5), 0)
-	add_child(_yard)
-	var grass := Polygon2D.new()      # taller windows: the lawn goes on
-	grass.polygon = PackedVector2Array([Vector2(-600, 250), Vector2(1200, 250), Vector2(1200, 1200), Vector2(-600, 1200)])
-	grass.color = Color("74b35f")
-	_yard.add_child(grass)
-	var pic := Sprite2D.new()
-	pic.texture = Art.tex("res://assets/v3/title/yard.png")
-	pic.centered = false
-	pic.position = Vector2(-80, 0)
-	Crisp.on(pic)
-	_yard.add_child(pic)
-	_people = Node2D.new()
-	_people.y_sort_enabled = true
-	_yard.add_child(_people)
-	_people.add_child(Walker.new().setup("principal_reyes", [Vector2(306, 206)]))
-	for p in [["talia_dominator", Vector2(430, 226)], ["jordan_skeptic", Vector2(452, 230)]]:
-		_people.add_child(Walker.new().setup(p[0], [p[1]]))
-
-const COMING := ["noah_g5_fractions", "meilin_anxious", "diego_ell", "priya_quiet", "deshawn_offtask", "sam_withdrawn", "riley_avoidant", "marcus_volatile", "extra_a", "extra_b", "extra_c", "extra_d", "mr_hollis"]
-var _people: Node2D
-var _walk_i := 0
-
-func _process(delta: float) -> void:
-	if _people == null or not Juice.motion_ok():
-		return
-	_next_walk -= delta
-	if _next_walk > 0.0:
-		return
-	_next_walk = _rng.randf_range(1.6, 3.4)
-	var w: Node2D = Walker.new()
-	var side := 1.0 if _rng.randf() < 0.45 else -1.0
-	var y := _rng.randf_range(222.0, 262.0)
-	var from := Vector2(590.0 if side > 0.0 else 215.0, y) if side > 0.0 else Vector2(300.0 + (y - 222.0) * -0.6, 330.0)
-	var turn := Vector2(346.0 + _rng.randf_range(-16, 16), y)
-	w.setup(COMING[_walk_i % COMING.size()], [from, turn, Vector2(346, 196)], _rng.randf_range(30.0, 44.0))
-	_walk_i += 1
-	w.done.connect(func():
-		var tw := w.create_tween()
-		tw.tween_property(w, "modulate:a", 0.0, 0.2)
-		tw.tween_callback(w.queue_free))
-	_people.add_child(w)
+## A line on the board rather than a button box: chalk words in a hand-drawn frame, with an arrow.
+func _chalk_item(b: Button) -> void:
+	for st in ["normal", "hover", "pressed", "disabled", "focus"]:
+		var sb := StyleBoxEmpty.new()
+		sb.content_margin_left = 20
+		sb.content_margin_right = 40
+		b.add_theme_stylebox_override(st, sb)
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.add_theme_font_size_override("font_size", 16 + GameState.ui_font_delta())
+	b.add_theme_color_override("font_color", Color("e6e2d2"))
+	for c in ["font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
+		b.add_theme_color_override(c, Color("ffe9a8"))
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.draw.connect(func():
+		var lit := b.has_focus() or b.is_hovered()
+		var chalk := Color("ffe9a8") if lit else Color(0.90, 0.89, 0.82, 0.55)
+		var r := Rect2(Vector2(3, 5), b.size - Vector2(6, 10))
+		var wob := func(p: Vector2, i: int) -> Vector2: return p + Vector2(sin(i * 2.4), cos(i * 1.7)) * 1.2
+		var pts := PackedVector2Array()
+		var corners := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
+		for k in 4:
+			for j in 8:
+				pts.append(wob.call(corners[k].lerp(corners[(k + 1) % 4], j / 8.0), k * 8 + j))
+		pts.append(pts[0])
+		b.draw_polyline(pts, chalk, 2.5 if lit else 1.6)
+		var a := Vector2(b.size.x - 24.0, b.size.y * 0.5)
+		b.draw_polyline(PackedVector2Array([a + Vector2(-5, -7), a + Vector2(3, 0), a + Vector2(-5, 7)]), chalk, 2.6))
 
 func _panel_style(fill: Color, border: Color, border_width: int) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
@@ -315,8 +322,12 @@ func _on_sign_in() -> void:
 func _set_status(msg: String, err: bool) -> void:
 	if _status != null:
 		_status.text = msg
+		_status.visible = msg != ""
 		_status.add_theme_color_override("font_color",
 			Color(0.95, 0.6, 0.55) if err else Color(0.7, 0.9, 0.7))
 
 func _go_hub() -> void:
 	SceneRouter.change_scene("res://scenes/ui/Hub.tscn")
+
+func probe() -> Dictionary:
+	return _front.probe()

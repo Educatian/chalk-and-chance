@@ -97,8 +97,11 @@ func _run() -> void:
 		_check("boots into Login with the demo available", skip != null and not skip.disabled)
 		if skip != null:
 			skip.pressed.emit()
-		await _frames(5)
-		c = _cur()
+		for i in 40:                  # the teacher walks in first, about a second
+			await get_tree().create_timer(0.1).timeout
+			c = _cur()
+			if c != null and c.name == "Hub":
+				break
 	_check("boots into Hub", c != null and c.name == "Hub")
 
 	# Open the first unlocked lecture through the current Hub briefing flow.
