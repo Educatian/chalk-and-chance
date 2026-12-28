@@ -80,6 +80,7 @@ func _ready() -> void:
 	_fifth_round()
 	_sixth_round()
 	_seventh_round()
+	_eighth_round()
 	_skill_record()
 	_damaged()
 	await _sign_in(old)
@@ -832,6 +833,22 @@ func _seventh_round() -> void:
 	g._last_one = {"turn": 2, "tag": "extend", "reaction": "Noah: \"Oh!\""}
 	_ok("the trace has their words and the last move", g._told().size() == 2 and str(g._told()[0]["reaction"]).contains("cut it") and str(g._move_history[0]["reaction"]).contains("considers"))
 	g.free()
+
+## And the eighth: a question is a question, reviews name the goal that was missed, grades sort the Board.
+func _eighth_round() -> void:
+	var C: Callable = LLMClient._classify_stub_text
+	for pair in [["I like that you checked. If two pizzas are the same size, one cut in 8 and one in 4, which slice is bigger?", "elicit"], ["Nice work! Why does that work?", "extend"], ["Great, you lined up the bars.", "praise"], ["So you're saying 8 is bigger?", "revoice"]]:
+		_ok("read as %s: %s" % [pair[1], pair[0]], C.call(pair[0]) == pair[1], C.call(pair[0]))
+	var keep: Array = GameState.leaderboard_records.duplicate()
+	GameState.leaderboard_records = [{"rank": "A", "score": 524}, {"rank": "C", "score": 600}, {"rank": "S", "score": 417}]
+	_ok("the best grade is on top of the Board", GameState.leaderboard_top().map(func(r): return r["rank"]) == ["S", "A", "C"], GameState.leaderboard_top())
+	GameState.leaderboard_records = keep
+	var F = load("res://scripts/CoachFeedback.gd")
+	var good := {"tag": "elicit", "targets": true, "fit": "advance"}
+	var fb: Dictionary = F.analyze([good, good, {"tag": "tell", "targets": false, "fit": "miss"}])
+	_ok("the focus does not ask for what they can already do", str(fb["focus"]["text"]) == "Use Elicit where you used Tell.", fb["focus"])
+	for pid in ["talia_dominator", "noah_g5_fractions"]:
+		_ok("the article can be read on the paper", str(load("res://scenes/new_edition/StudentPaper.gd").for_child("reading_main_idea", pid).get("article", "")).contains("pollen"))
 
 ## A tiny server on this computer: answers every request with {} after a while.
 var _srv := TCPServer.new()

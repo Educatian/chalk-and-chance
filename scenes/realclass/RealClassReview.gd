@@ -164,6 +164,9 @@ func _draw_lanes(n: Control) -> void:
 		n.draw_rect(Rect2(x0, y + 10, w, 22), Color("e9dcc0"))
 		if who[i] == talker:
 			var from := -1.0
+			for e in _work.stood:
+				if e["who"] == talker and e["to"] - e["t"] >= 3.0:
+					n.draw_rect(Rect2(x0 + float(e["t"]) / span * w, y + 12, (float(e["to"]) - float(e["t"])) / span * w, 18), DID)
 			for e in model.log + [{"t": model.t, "what": "end"}]:
 				if e["what"] in ["start", "back"]:
 					from = float(e["t"])

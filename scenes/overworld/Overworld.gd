@@ -152,12 +152,12 @@ const MORE_INTERRUPTS := [
 		],
 	},
 	{
-		"text": "The projector goes dark in the middle of your example.",
+		"text": "The projector goes dark, and the task was on it.",
 		"options": [
-			{"label": "Draw it on the board and keep going", "dcomp": -6.0, "dnoise": 4.0, "ddis": 0,
+			{"label": "Write the task on the board and keep going", "dcomp": -6.0, "dnoise": 4.0, "ddis": 0,
 			 "coach": "Good. The lesson was never in the projector."},
 			{"label": "Stop and fix the projector", "dcomp": -11.0, "dnoise": 16.0, "ddis": 0,
-			 "coach": "They waited while you pushed buttons. Next time, draw it and fix it later."},
+			 "coach": "They waited while you pushed buttons. Next time, write it up and fix it later."},
 		],
 	},
 	{
@@ -223,6 +223,7 @@ var _interrupt_clock_left := 0.0   # B4: seconds the clock still runs while a ca
 var _lesson_over := false
 var _overlay: Control = null
 var _leave_btn: Button                # touch only: there is no Esc on a phone
+var _room_note := ""        # the first missed goal, for the talk with Coach Vee
 var _pending_card := {}   # results card data, shown after the reflection step
 var _ambience: Node2D = null
 var _cam := Vector2.ZERO        # small camera lean toward the player (the whole class stays in frame)
@@ -245,6 +246,7 @@ func _ready() -> void:
 		_period_left = float(Game.lesson.get("period_left", cfg.get("period_seconds", PERIOD_SECONDS)))
 		_composure = float(Game.lesson.get("composure", GameState.max_composure()))
 		_disruptions = int(Game.lesson.get("disruptions", 0))
+		_objectives_shut = bool(Game.lesson.get("goals_shut", false))
 	else:
 		Game.start_lesson(Game.current_scenario_id, float(cfg.get("period_seconds", PERIOD_SECONDS)))
 		_period_left = float(cfg.get("period_seconds", PERIOD_SECONDS))
@@ -639,6 +641,10 @@ func _offer_end() -> void:
 			_coach_hold_left = 6.0
 	if _done_btn != null:
 		_done_btn.visible = on
+	elif Edition.on() and not input_locked and not _lesson_over and not Game.lesson.get("told_end", false) and _npcs.size() > 0 and _engaged_count() >= _npcs.size() and _coach_hint != null:
+		Game.lesson["told_end"] = true
+		_coach_hint.text = "Coach Vee: you've heard everyone. Keep the room together a little longer, then you can end the lesson."
+		_coach_hold_left = 6.0
 
 ## B5: name the drifting student in HUD text only while room support is Partial/Full.
 func _room_names_shown() -> bool:
@@ -1319,9 +1325,9 @@ func _process(delta: float) -> void:
 		elif worst >= 45.0 and not _room_names_shown():
 			_room_cue = tr("Watch how they're sitting. That tells you who's drifting.")
 		elif worst >= 70.0:
-			_room_cue = "%s is drifting (%d%%). Get over there now." % [worst_name, int(worst)]
+			_room_cue = "%s is drifting. Get over there now." % worst_name if Edition.on() else "%s is drifting (%d%%). Get over there now." % [worst_name, int(worst)]
 		elif worst >= 45.0:
-			_room_cue = "%s is starting to drift (%d%%)." % [worst_name, int(worst)]
+			_room_cue = "%s is starting to drift." % worst_name if Edition.on() else "%s is starting to drift (%d%%)." % [worst_name, int(worst)]
 		else:
 			_room_cue = "Room's settled. Green bar is focused, red is drifting." if worst < 35.0 else "Green bar is focused, red is drifting."
 
@@ -1778,7 +1784,10 @@ func _card_data(attention: float, stars: int, reward: Dictionary) -> Dictionary:
 	elif reached >= _npcs.size():
 		next = "Want more? Keep attention over 90% to the end."
 	if not missed.is_empty():
-		next = tr(str(NEXT_FOR.get(str(missed[0].get("metric", "")), "Go again with this one in mind."))) + " " + tr("It goes first on your list next time (+%d XP).") % Tuning.RETRY_XP_BONUS
+		_room_note = str(NEXT_FOR.get(str(missed[0].get("metric", "")), "Go again with this one in mind."))
+		if Edition.on() and str(missed[0].get("metric", "")) == "disruptions_max":
+			_room_note = "Flare-ups come from students left alone too long. Go to the one who is drifting before their bar turns red."
+		next = tr(_room_note) + " " + tr("It goes first on your list next time (+%d XP).") % Tuning.RETRY_XP_BONUS
 	return {
 		"title": title,
 		"rank": rank,
@@ -2085,7 +2094,7 @@ func _close_overlay() -> void:
 
 func _open_coach() -> void:
 	_close_overlay()
-	CoachCard.open(self, _last_moves, str(Game.current_scenario_id), _restart_lesson, _go_hub, _last_group_moves)
+	CoachCard.open(self, _last_moves, str(Game.current_scenario_id), _restart_lesson, _go_hub, _last_group_moves, _room_note if Edition.on() else "")
 
 func _restart_lesson() -> void:
 	Game.clear_lesson()   # fresh period
@@ -2118,12 +2127,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not npc_at(tile).is_empty():
 		# Walk to the nearest free side of the student, then face them and talk.
 		var best: Array = []
+		var least := 0
 		var face := Vector2i.ZERO
 		for d in [Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0)]:
 			var stand: Vector2i = tile + d
 			var p := InputFeel.grid_path(from, stand, is_walkable)
-			if not p.is_empty() and (best.is_empty() or p.size() < best.size()):
+			var far := p.size() + (2 if Edition.on() and d == Vector2i(0, 1) else 0)      # from in front you would hide them
+			if not p.is_empty() and (best.is_empty() or far < least):
 				best = p
+				least = far
 				face = -d
 		if Edition.on():
 			wanted = tile
@@ -2353,6 +2365,7 @@ func _save_lesson_state() -> void:
 	Game.lesson["composure"] = _composure
 	Game.lesson["disruptions"] = _disruptions
 	if Edition.on():
+		Game.lesson["goals_shut"] = _objectives_shut
 		Game.lesson["teacher_at"] = _player.current_tile()    # after a talk you still stand beside them
 	var ot: Dictionary = {}
 	for st in _npcs.keys():

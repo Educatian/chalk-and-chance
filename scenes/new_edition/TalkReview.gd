@@ -15,7 +15,7 @@ const NEXT := Color("1f6157")
 const LIST := Rect2(24, 62, 566, 372)
 const SIDE := Rect2(612, 62, 268, 372)
 ## How the child looked, as one plain word after what they said.
-const LOOKED := {"neutral": "calm", "curious": "curious", "thinking": "thoughtful", "engaged": "attentive", "excited": "excited", "proud": "proud",
+const LOOKED := {"neutral": "calm", "curious": "curious", "thinking": "thoughtful", "engaged": "busy with it", "excited": "excited", "proud": "proud",
 	"warming": "more at ease", "shy": "shy", "confused": "confused", "anxious": "worried", "frustrated": "frustrated", "withdrawn": "closed off"}
 
 var talk: Node                   # NewTalk

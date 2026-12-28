@@ -1039,7 +1039,7 @@ func _maybe_prompt_notice() -> void:
 		return
 	var truth: Array = Tuning.NOTICE_TRUTH.get(_shown_emotion, ["distracted"])
 	var cat := str(truth[0])
-	if cat == _noticed_cat or _notice_prompts >= Tuning.NOTICE_MAX_PROMPTS:
+	if cat == _noticed_cat or _notice_prompts >= (4 if _ed != null else Tuning.NOTICE_MAX_PROMPTS):
 		return
 	_notice_prompts += 1
 	_close_mat()
@@ -1125,8 +1125,8 @@ func _praise_specific() -> bool:
 	return _pj != null and _pj.fits_now("praise")
 
 const STILL := {
-	"elicit": ["I don't know. I just did it.", "Um... I'm not sure how to say it.", "Can I look at it a bit more first?"],
-	"extend": ["I don't know yet.", "Um... can you say that again?", "I'm still stuck on this part."],
+	"elicit": ["Um... give me a second.", "Um... I'm not sure how to say it.", "Can I look at it a bit more first?"],
+	"extend": ["Hm. I'd have to think about that.", "Um... can you say that again?", "I'm still stuck on this part."],
 	"revoice": ["I guess.", "Kind of.", "Um... maybe?"],
 	"wait": ["...um.", "...(looks at the paper again)", "...I'm still thinking."],
 }

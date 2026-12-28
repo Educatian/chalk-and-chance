@@ -139,7 +139,7 @@ func _process(dt: float) -> void:
 		var by: String = _room.standing_by() if not _room.walking() else ""
 		_set_target(by)
 		_stayed = _stayed + dt if by == _just_left else 0.0
-		if by != "" and by != cast["who"]:                    # the review shows every stop, also at a desk that needed nothing
+		if by != "":                                          # the review shows every stop, also at a desk that needed nothing
 			if work.stood.is_empty() or work.stood[-1]["who"] != by or model.t - work.stood[-1]["to"] > 1.0:
 				work.stood.append({"who": by, "t": model.t, "to": model.t})
 			work.stood[-1]["to"] = model.t

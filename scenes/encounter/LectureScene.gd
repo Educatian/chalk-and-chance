@@ -686,11 +686,16 @@ func _answer(who: String) -> String:
 	var asked := _asked.to_lower()
 	if asked.contains("bottom") or asked.contains("denominator") or asked.contains("분모") or asked.contains("아래"):
 		return tr("%s: \"The bottom number? That's how many equal parts there are: %d.\"") % [who, f[1]]
+	if ["smaller", "bigger", "larger", "greater", "less than", "more than", "작", "크", "큰", "커"].any(func(w): return asked.contains(w)):
+		return tr("%s: \"When you cut it into more parts, each part gets smaller.\"") % who
 	var other := _other_fraction(asked, f)
 	if not other.is_empty():
 		return tr("%s: \"%d/%d? Cut it in %d equal parts and take %d.\"") % [who, other[0], other[1], other[1], other[0]]
 	if asked.contains("why") or asked.contains("왜"):
 		return tr("%s: \"I think %d/%d. The parts are all the same size.\"") % [who, f[0], f[1]]
+	for m in RegEx.create_from_string("[0-9]+").search_all(asked):      # numbers that are not on the board: a question of your own
+		if not int(m.get_string()) in f:
+			return tr("%s: \"Let me draw that one first... okay, now I see it.\"") % who
 	var form: String = _row.board.form()
 	if form == "line":
 		return tr("%s: \"That's %d/%d. It's %d steps along, out of %d.\"") % [who, f[0], f[1], f[0], f[1]]
@@ -865,7 +870,8 @@ func _on_move(tag: String) -> void:
 			_coach.text = "Coach Vee: everybody answered. Now you know where the room is."
 			_react_many("thinking", "exclaim", students.size())
 	# New edition: the same check or pause twice in a row finds out nothing new.
-	var spent := Edition.on() and tag in ["wait", "poll", "reexplain"] and not _move_history.is_empty() and str(_move_history[-1]["tag"]) == tag
+	var spent := Edition.on() and tag in ["wait", "poll", "reexplain"] and not _move_history.is_empty() and str(_move_history[-1]["tag"]) == tag \
+		and (tag != "wait" or bool(_move_history[-1]["targets"]))      # a pause cut short may be done again, properly
 	if spent:
 		comprehension = before[1]
 		attention = before[2]

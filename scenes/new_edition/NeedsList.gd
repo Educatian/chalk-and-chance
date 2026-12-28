@@ -24,10 +24,10 @@ static func open(layer: Control, rows: Array) -> Control:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)
 	sc.add_child(v)
-	_line(v, "What each student needed", 18, Color("2b2136"))
+	_line(v, "One way that works with each student", 18, Color("2b2136"))
 	for r in rows:
 		var t := TranslationServer
-		_line(v, "%s: %s  (%s)" % [str(r["name"]), str(r["need"]), t.translate("reached") if bool(r["reached"]) else t.translate("not yet")], 14, Color("1f6157") if bool(r["reached"]) else Color("6e5a55"))
+		_line(v, "%s: %s  (%s)" % [str(r["name"]), str(r["need"]), t.translate("you reached them") if bool(r["reached"]) else t.translate("not yet")], 14, Color("1f6157") if bool(r["reached"]) else Color("6e5a55"))
 	var b := Button.new()
 	b.text = "Back to the result"
 	UiKit.style_primary(b, UiText.fs(14))

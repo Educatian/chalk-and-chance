@@ -224,8 +224,8 @@
   "name_work": {
    "from": "added",
    "where": "Teacher",
-   "en": "You're getting that one down. Nice.",
-   "ko": "잘 그리고 있네. 좋아."
+   "en": "You're on it. Nice.",
+   "ko": "하고 있네. 좋아."
   },
   "sum_head": {
    "from": "added",
@@ -260,8 +260,8 @@
   "show_attention": {
    "from": "added",
    "where": "Ending",
-   "en": "{name} wanted you to notice. The noise came when you faced the class and stopped when you turned to the board.",
-   "ko": "선생님의 관심을 받고 싶었어요. 선생님이 볼 때 소리를 내고, 칠판으로 돌아서면 멈췄어요."
+   "en": "{name} wanted you to notice. The noise came while you were facing the class.",
+   "ko": "선생님의 관심을 받고 싶었어요. 선생님이 반 쪽을 볼 때 소리를 냈어요."
   },
   "r_start": {
    "from": "added",
@@ -1244,8 +1244,8 @@
   "h_done_count": {
    "from": "added",
    "where": "Student",
-   "en": "Oh, {n} parts. Not {w}.",
-   "ko": "아, {w}칸이 아니라 {n}칸이네요."
+   "en": "Oh, the bottom number is {n}. Not {w}.",
+   "ko": "아, 아래 숫자는 {w} 말고 {n}이네요."
   },
   "h_done_fine": {
    "from": "added",

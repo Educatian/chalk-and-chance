@@ -397,6 +397,9 @@ func _coach_report_fields() -> Dictionary:
 func leaderboard_top(limit: int = 8) -> Array:
 	var rows := leaderboard_records.duplicate()
 	rows.sort_custom(func(a, b): return int(a.get("score", 0)) > int(b.get("score", 0)))
+	if Edition.on():
+		var worth := func(r) -> int: return RANK_ORDER.find(str(r.get("rank", "D"))) * 100000 + int(r.get("score", 0))
+		rows.sort_custom(func(a, b): return worth.call(a) > worth.call(b))
 	return rows.slice(0, maxi(0, limit))
 
 const RANK_ORDER := ["D", "C", "B", "A", "S"]

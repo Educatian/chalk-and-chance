@@ -241,6 +241,10 @@ func _classify_stub_text(text: String) -> String:
 	var t := text.to_lower()
 	if Edition.on():
 		var cues: Array = preload("res://scripts/MoveLabel.gd").hits(text).filter(func(c): return c != "connect")
+		if t.strip_edges().ends_with("?") and (cues.is_empty() or cues[0] == "praise"):      # "I like that you checked. Which is bigger?" asks
+			var last := RegEx.create_from_string("[^.!?]+\\?$").search(t.strip_edges())
+			if last != null and ["which", "what", "how", "why", "어느", "뭐", "무엇", "왜", "어떻게", "몇"].any(func(w): return last.get_string().contains(w)):
+				return "extend" if last.get_string().contains("what if") or last.get_string().contains("why") or last.get_string().contains("왜") else "elicit"
 		if not cues.is_empty():
 			return cues[0]
 		for look in SAID:                      # nobody explains anything in these

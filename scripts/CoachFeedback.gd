@@ -112,6 +112,9 @@ static func analyze(moves: Array) -> Dictionary:
 		pattern = ""                        # never "try Elicit" and "stop using Elicit" on one card
 		worst_n = 0
 	var focus := _focus_for(grow, worst_tag, worst_n)
+	if Edition.on() and not focus.is_empty() and not grow.is_empty() and str(grow["tag"]) != str(focus["tag"]) \
+			and clean.filter(func(m): return str(m["tag"]) == str(focus["tag"]) and bool(m.get("targets", false))).size() >= 2:
+		focus["text"] = "Use %s where you used %s." % [_label(str(focus["tag"])), str(grow["label"])]      # they can already do it
 	var hits := 0
 	for m in clean:
 		if bool(m.get("targets", false)) and not (Edition.on() and str(m.get("meter", "")).contains("asked again")):
@@ -198,6 +201,8 @@ static func _line(m: Dictionary, ok: bool) -> Dictionary:
 		"text": str(info.get("glow" if ok else "miss", "")),
 		"note": str(m.get("note", "")),
 	}
+	if ok and tag == "present" and Edition.on():
+		d["text"] = "That step landed, and they could follow it."
 	if not ok and str(m.get("fit", "")) == "early":
 		var nxt := str(m.get("note", "")).get_slice("first ", 1).get_slice(" ", 0).to_lower()
 		d["text"] = "That move works for %s, just not yet. Set it up first." % (who if who != "" else "this student")

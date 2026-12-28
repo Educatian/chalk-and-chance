@@ -33,6 +33,7 @@ static func for_child(scenario_id: String, pid: String, persona: Dictionary = {}
 	else:
 		out = out.duplicate(true)
 		out["task"] = str((m["task"] as Dictionary)[lang])
+		out["article"] = str((m.get("article", {}) as Dictionary).get(lang, ""))
 	return out
 
 ## An imported lesson has no drawn paper: what the child says out loud is what they wrote.
@@ -87,6 +88,8 @@ func hold_closer(on: bool) -> void:
 	z_index = 40 if on else 0
 	Sfx.play("cards", -6.0)
 	pivot_offset = Vector2.ZERO
+	if str(work.get("article", "")) != "":      # the text they read is on the sheet you pick up
+		_fill()
 	size = Vector2(_home.size.x, _need()) if on else _home.size
 	var k := minf(1.9, 500.0 / size.y)
 	scale = Vector2.ONE * (k if on else 1.0)
@@ -121,6 +124,8 @@ func _fill() -> void:
 		_box.remove_child(c)
 		c.queue_free()
 	_text(str(work.get("task", "")), 12, MUTED)
+	if closer and str(work.get("article", "")) != "":
+		_text(str(work["article"]), 11, Color("2b2136"))
 	if face_down:
 		_text(str(work.get("back_note", "The paper is face down.")), 13, MUTED)
 		_lay()

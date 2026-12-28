@@ -16,14 +16,16 @@ const VP := Vector2(960, 540)
 
 var _root: Control
 var _sections: Array[Control] = []
+var _room := ""           # the goal of the room that was missed, so good talks do not hide it
 var _group_moves := 0     # table check-ins this period: they are not in the move list, so say so
 
-static func open(parent: Node, moves: Array, scenario_id: String, on_rehearse: Callable, on_continue: Callable, group_moves := 0) -> CanvasLayer:
+static func open(parent: Node, moves: Array, scenario_id: String, on_rehearse: Callable, on_continue: Callable, group_moves := 0, room := "") -> CanvasLayer:
 	var card = load("res://scenes/ui/CoachCard.gd").new()
 	card.layer = 80
 	card.name = "CoachCard"
 	parent.add_child(card)
 	card._group_moves = group_moves
+	card._room = room
 	card._build(moves, scenario_id, on_rehearse, on_continue)
 	return card
 
@@ -158,6 +160,12 @@ func _build(moves: Array, scenario_id: String, on_rehearse: Callable, on_continu
 			_sections.append(pat)
 			y += maxf(44.0, pat.get_content_height() + 6.0)
 
+	if _room != "":
+		var rm := _para(tr("THE ROOM") + "\n" + tr(_room), Vector2(230, y), 660.0, 13, Color(0.98, 0.62, 0.45))
+		_root.add_child(rm)
+		_sections.append(rm)
+		y += maxf(44.0, rm.get_content_height() + 6.0)
+
 	# The card is as tall as what it has to say: focus and buttons follow the content
 	# (never above the portrait), then the whole card is centred on screen.
 	y = maxf(y, 220.0)
@@ -168,7 +176,7 @@ func _build(moves: Array, scenario_id: String, on_rehearse: Callable, on_continu
 	focus_box.add_theme_stylebox_override("panel", UiKit.speech())
 	_root.add_child(focus_box)
 	var talks := moves.any(func(m): return m.has("student") and m.has("wait_ok"))      # after a room period: this is about the talks
-	var ftext := tr("IN YOUR NEXT TALKS:  " if talks else "NEXT ROUND FOCUS:  ") + tr(focus_line(fb))
+	var ftext := tr("IN YOUR NEXT TALKS:  " if talks else "NEXT ROUND FOCUS:  ") + tr(focus_line(fb) if _room == "" or not focus.is_empty() else "Keep these moves, and keep an eye on the whole room.")
 	var fl := _label(ftext, Vector2(70, y + 16), Vector2(820, 22), 14, Color(0.70, 1.0, 0.94))
 	_root.add_child(fl)
 	_sections.append(focus_box)

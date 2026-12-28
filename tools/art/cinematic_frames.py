@@ -167,7 +167,7 @@ def board_work(img, box, ink, sid):
         t('1/2 = 2/4', cx, by + 8, 20)
         bar(bx + 30, by + 40, 64, 2, 1); bar(bx + bw - 94, by + 40, 64, 4, 2)
     elif sid == 'independent_fractions':
-        t('1/3 + 1/3 = ?', cx, by + 5, 16)
+        t('1/8  ?  1/4', cx, by + 5, 16)
         for i in range(3):
             rect(img, bx + 30, by + 31 + i * 11, bw - 54, 1, fg2)
             t('%d.' % (i + 1), bx + 20, by + 23 + i * 11, 10, fg2)

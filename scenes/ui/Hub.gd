@@ -555,6 +555,8 @@ func _open_mission_briefing(id: String) -> void:
 
 	var reward := Label.new()
 	reward.text = _mission_reward_text(str(cfg.get("badge", "")), false)
+	if Edition.on() and GameState.has_badge(str(cfg.get("badge", ""))):      # XP and items come with a badge, once
+		reward.text = "You already have this badge. Play for a better grade."
 	reward.position = Vector2(ox + 80, 286)
 	reward.size = Vector2(384, 22)
 	reward.clip_text = true
@@ -656,7 +658,7 @@ func _brief_objectives_text(cfg: Dictionary) -> String:
 	if objectives.is_empty():
 		return "Reach every student without losing the room."
 	var labels: Array = []
-	for o in objectives.slice(0, 3):
+	for o in objectives.slice(0, 5 if Edition.on() else 3):
 		if typeof(o) == TYPE_DICTIONARY and str(o.get("label", "")) != "":
 			labels.append(str(o.get("label", "")))
 	return "  |  ".join(labels)
@@ -692,6 +694,8 @@ func _scenario_adaptive_text(cfg: Dictionary) -> String:
 	var evidence := int(d.get("evidence", 0))
 	if evidence < 3:                                     # the 50% it starts from says nothing about the player
 		return tr("%s. It adjusts once you've tried moves like these.") % tr(Game.adaptive_difficulty_label(d))
+	if Edition.on():
+		return tr("%s. It's set from the %d moves like these you've made.") % [tr(Game.adaptive_difficulty_label(d)), evidence]
 	return tr("%s. It's set from the %d moves like these you've made: about %d%% should land.") % [
 		tr(Game.adaptive_difficulty_label(d)),
 		evidence,
@@ -1261,6 +1265,10 @@ func _open_evidence_journal() -> void:
 	overlay.add_child(target)
 	target.size = Vector2(326, 132)
 
+	var tried := rows.filter(func(r): return int(r["n"]) > 0)      # the skill named on the left is always in the list
+	tried.sort_custom(func(a, b): return float(a["prob"]) < float(b["prob"]))
+	if not tried.is_empty() and rows.find(tried[0]) >= 6:
+		rows.insert(5, tried[0])
 	var y := 58.0
 	for i in range(mini(rows.size(), 6)):
 		var row: Dictionary = rows[i]
@@ -1277,6 +1285,7 @@ func _open_evidence_journal() -> void:
 	recent.add_theme_font_size_override("font_size", UiText.fs(11))
 	recent.add_theme_color_override("font_color", Color(0.72, 0.92, 0.78))
 	overlay.add_child(recent)
+	recent.size = Vector2(264, 48)
 
 	var download := Button.new()
 	download.text = "Download transcript"
@@ -1466,7 +1475,7 @@ func _open_leaderboard() -> void:
 	overlay.add_child(summary)
 
 	var header := Label.new()
-	header.text = "Rank   Score   Mission"
+	header.text = "Grade   Mission" if Edition.on() else "Rank   Score   Mission"
 	header.position = Vector2(84, 68)
 	header.size = Vector2(680, 22)
 	header.add_theme_font_size_override("font_size", UiText.fs(12))
@@ -1536,6 +1545,12 @@ func _add_leaderboard_row(overlay: Control, rec: Dictionary, pos: int, y: float,
 	if str(rec.get("mode", "")) in ["Group", "1:1 Encounter"]:      # one table or one talk of a lesson, not the lesson
 		label.text = tr("#%d  %s   %d points   One table: %s" if str(rec["mode"]) == "Group" else "#%d  %s   %d points   One talk: %s") % [pos, str(rec.get("rank", "-")), int(rec.get("score", 0)),
 			_truncate(UiText.mission_name(str(rec.get("title", "Lesson"))), 50 if wide else 20)]
+	if Edition.on():                       # points of a talk, a lecture and a room do not compare; grades do
+		var kind := str(rec.get("mode", ""))
+		var known := str(rec.get("scenario_id", ""))      # the name in today's language, not in the one it was played in
+		var named := str(_load(known).get("title", "")) if known != "" and FileAccess.file_exists(Game.scenario_path(known)) else ""
+		label.text = tr("%s   One table: %s" if kind == "Group" else "%s   One talk: %s" if kind == "1:1 Encounter" else "%s   %s") % [str(rec.get("rank", "-")),
+			_truncate(UiText.mission_name(named if named != "" else str(rec.get("title", "Lesson"))), 60 if wide else 28)]
 	label.position = Vector2(x + 14, y + 7)
 	label.size = Vector2(w - 102, 24)
 	label.clip_text = true

@@ -1431,8 +1431,12 @@
  },
  "reading_main_idea": {
   "task": {
-   "en": "Read the honeybee article. What is the main idea? Write one sentence.",
-   "ko": "꿀벌 글을 읽고 중심 생각을 한 문장으로 쓰세요."
+   "en": "Read the honeybee article (tap to see it). What is the main idea? Write one sentence.",
+   "ko": "꿀벌 글을 읽고(누르면 보여요) 중심 생각을 한 문장으로 쓰세요."
+  },
+  "article": {
+   "en": "A honeybee can visit a hundred flowers in one trip. It goes there for a sweet drink called nectar. While it drinks, yellow dust called pollen sticks to its body. The bee carries the pollen to the next flower, and that flower can now make seeds. Without bees, many plants would have no seeds and no fruit.",
+   "ko": "꿀벌은 한 번 나가면 꽃 백 송이를 찾아갈 수 있어요. 꽃꿀이라는 단물을 마시러 가는 거예요. 마시는 동안 꽃가루라는 노란 가루가 몸에 붙어요. 벌이 그 꽃가루를 다음 꽃으로 옮기면, 그 꽃은 씨를 만들 수 있어요. 벌이 없으면 많은 식물이 씨도 열매도 맺지 못해요."
   },
   "en": {
    "talia_dominator": {
