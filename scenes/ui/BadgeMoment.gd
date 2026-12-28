@@ -5,7 +5,9 @@ const Art = preload("res://scripts/Art.gd")
 const UiKit = preload("res://scripts/UiKit.gd")
 const UiText = preload("res://scripts/UiText.gd")
 const PIXEL := "res://ui/fonts/Galmuri11-Bold.ttf"
-const RIM := {"routine": "46a5a4", "echo": "4b64c4", "balance": "57a052", "mirror": "a072b5", "insight": "f0bd4a"}
+const RIM := {"routine": "46a5a4", "echo": "4b64c4", "balance": "57a052", "mirror": "a072b5", "bridge": "c2453c", "insight": "f0bd4a"}
+## Every badge a lesson or a talk can give, in the order they are shown.
+const ORDER := ["routine", "echo", "balance", "mirror", "bridge", "insight"]
 
 static var _badges_seen = null       # what this visit has already celebrated (never saved)
 static var _level_seen := 0
@@ -14,6 +16,11 @@ var _rays: Node2D
 var _t := 0.0
 var _hue := Color("f0bd4a")
 var _open_a := 0.0
+
+## Another save has been read in: its badges are not news.
+static func forget() -> void:
+	_badges_seen = null
+	_level_seen = 0
 
 ## Something new since the last look? -> {badges: [...], level: n or 0}; also marks it seen.
 static func take_news() -> Dictionary:

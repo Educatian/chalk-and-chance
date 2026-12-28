@@ -38,6 +38,11 @@ static func style_primary(b: Button, font_size: int = 14, pad: int = 6) -> void:
 	style_button(b, font_size, pad)
 	for st in ["normal", "hover", "pressed", "disabled"]:
 		b.add_theme_stylebox_override(st, _box("res://assets/v3/ui/button_primary_%s.png" % st, 9, pad))
+	if pixel_font() != null:            # red with cream pixel letters, as Play on the first page
+		b.add_theme_font_override("font", pixel_font())
+	for st in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
+		b.add_theme_color_override(st, Color("fff6dc"))
+	b.add_theme_color_override("font_disabled_color", Color("4a3f42"))
 
 static func _box(path: String, margin: int, pad: int) -> StyleBoxTexture:
 	var key := "%s|%d|%d" % [path, margin, pad]
@@ -121,10 +126,27 @@ static func apply_to_theme() -> void:
 	theme.set_color(&"font_pressed_color", &"Button", Color("b9b7a8"))
 	theme.set_color(&"font_focus_color", &"Button", Color("f2eedd"))
 	theme.set_color(&"font_disabled_color", &"Button", Color("8fa39c"))
+	# A line to type on is paper with ink on it, like everything else you write in this school.
+	for st in ["normal", "read_only", "focus"]:
+		var line := StyleBoxFlat.new()
+		line.bg_color = Color("fffdf4")
+		line.border_color = Color("2a2030")
+		line.set_border_width_all(2)
+		line.content_margin_left = 14
+		line.content_margin_right = 10
+		if st == "focus":                                    # drawn over the paper
+			line.draw_center = false
+			line.border_color = Color("2f8f98")
+			line.set_border_width_all(4)
+		theme.set_stylebox(StringName(st), &"LineEdit", line)
+	theme.set_color(&"font_color", &"LineEdit", Color("2a2030"))
+	theme.set_color(&"font_placeholder_color", &"LineEdit", Color("6f635c"))
+	theme.set_color(&"caret_color", &"LineEdit", Color("c23a31"))
+	theme.set_constant(&"caret_width", &"LineEdit", 2)
 
 ## Teaching-move button: paper face, icon left, full label, one-line hint underneath.
 ## Authored in 480x270 space (sizes are scaled x2 by PixelUi.scale_tree afterwards).
-static func style_move_button(b: Button, font_size: int, icon_path: String, hint: String, hint_size: int) -> void:
+static func style_move_button(b: Button, font_size: int, icon_path: String, hint: String, hint_size: int, hint_w := 84.0) -> void:
 	style_button(b, font_size)
 	var f := pixel_font()   # the move's short name is a label, like a title; the hint is smooth
 	if f != null:
@@ -144,11 +166,11 @@ static func style_move_button(b: Button, font_size: int, icon_path: String, hint
 	if hint != "":
 		if not b.is_inside_tree():
 			# Labels measured outside the tree use the fallback font; build the hint on entry.
-			b.tree_entered.connect(func(): _add_move_hint(b, hint, hint_size), CONNECT_ONE_SHOT)
+			b.ready.connect(func(): _add_move_hint(b, hint, hint_size, hint_w), CONNECT_ONE_SHOT)
 		else:
-			_add_move_hint(b, hint, hint_size)
+			_add_move_hint(b, hint, hint_size, hint_w)
 
-static func _add_move_hint(b: Button, hint: String, hint_size: int) -> void:
+static func _add_move_hint(b: Button, hint: String, hint_size: int, hint_w: float) -> void:
 	if true:
 		var h := Label.new()
 		h.name = "MoveHint"
@@ -159,7 +181,20 @@ static func _add_move_hint(b: Button, hint: String, hint_size: int) -> void:
 		h.add_theme_font_size_override("font_size", hint_size + GameState.ui_font_delta())
 		h.add_theme_color_override("font_color", Color("5a3a26"))
 		b.add_child(h)
-		h.size = Vector2(84, 10)   # after the font override, or the default font height wins
+		h.size = Vector2(hint_w, 10)   # after the font override, or the default font height wins
+
+## No room for the hint : the name stands in the middle of the button.
+static func name_only(b: Button) -> void:
+	for st in ["normal", "hover", "pressed", "disabled", "focus"]:
+		b.get_theme_stylebox(st).content_margin_bottom = 6
+		b.get_theme_stylebox(st).content_margin_top = 6
+
+## Bring a button's lettering down until its words fit the room they have (large text, long names).
+static func fit_text(b: Button, room: float, px: int) -> void:
+	var f := b.get_theme_font("font")
+	while px > 10 and f.get_string_size(b.atr(b.text), HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > room:
+		px -= 1
+	b.add_theme_font_size_override("font_size", px)
 
 ## Shared setting for encounter-family screens (480x270 authored space): the dimmed
 ## classroom backdrop, a framed title strip and chalkboard panels behind content regions.

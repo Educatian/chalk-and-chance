@@ -186,6 +186,8 @@ func _process(delta: float) -> void:
 		var step := nxt - current_tile()
 		if absi(step.x) + absi(step.y) == 1 and overworld != null and overworld.is_walkable(nxt):
 			facing = step
+			if _path.is_empty() and _path_face == Vector2i.ZERO and step == Vector2i(0, -1) and load("res://scripts/Edition.gd").on():
+				_path_face = Vector2i(0, 1)      # you pressed where to stand, not where to look: you turn to the room
 			_walking = true
 			_start_walk()
 			_try_move(step)
@@ -198,7 +200,7 @@ func _process(delta: float) -> void:
 		_go_idle()
 		if _path_talk:
 			_path_talk = false
-			_try_interact()
+			_try_interact(overworld.wanted if overworld != null and "wanted" in overworld else Vector2i(-1, -1))
 		return
 	var buffered := _buffer.take(Time.get_ticks_msec())
 	if dir == Vector2i.ZERO and buffered != Vector2i.ZERO:
@@ -342,10 +344,15 @@ func _bump(dir: Vector2i) -> void:
 	_bump_tween.tween_property(visual, "position", base + Vector2(dir) * 3.0, 0.05).set_ease(Tween.EASE_OUT)
 	_bump_tween.tween_property(visual, "position", base, 0.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
-func _try_interact() -> void:
+func _try_interact(wanted := Vector2i(-1, -1)) -> void:
 	if overworld == null:
 		return
 	var target := current_tile() + facing
+	var near: Vector2i = overworld.in_reach(current_tile(), facing) if overworld.has_method("in_reach") else target
+	if near.x >= 0:
+		target = near
+	if wanted.x >= 0:
+		target = wanted                  # the one you pointed at
 	var npc: Dictionary = overworld.npc_at(target)
 	Telemetry.log_player_movement("interact", {
 		"from": _tile_dict(current_tile()),

@@ -15,6 +15,14 @@ const MOVES := [
 	["Observe", "observe"], ["Probe", "probe"], ["Press", "press"],
 	["Redistribute", "redistribute"], ["Move on", "move_on"],
 ]
+## Picture and one-line hint for each move, as in a one-to-one talk.
+const MOVE_LOOK := {
+	"observe": ["res://assets/v3/ui/move_observe.png", "watch before you talk"],
+	"probe": ["res://assets/v2/ui/move_elicit.png", "ask how they think"],
+	"press": ["res://assets/v2/ui/move_extend.png", "push the idea further"],
+	"redistribute": ["res://assets/v3/ui/move_share.png", "bring a quiet one in"],
+	"move_on": ["res://assets/v3/ui/move_next.png", "go to the next table"],
+}
 
 static func build(host: Node, shared_concept: String, members: Array, understanding: float, participation: float, revealed: bool, on_move: Callable) -> Dictionary:
 	var layer := Control.new()
@@ -27,7 +35,7 @@ static func build(host: Node, shared_concept: String, members: Array, understand
 	UiText.keep_centered(row)
 	row.enter()
 	plate(layer, "plate", Rect2(8, 4, 944, 34))
-	var title := label(layer, "Group check-in  -  %s" % shared_concept, Vector2(20, 9), 18, Color("ffd34e"))
+	var title := label(layer, title_text(shared_concept), Vector2(20, 9), 18, Color("ffd34e"))
 	title.size = Vector2(900, 24)
 	title.clip_text = true
 	var member_box := HBoxContainer.new()     # name cards standing on the table
@@ -93,7 +101,10 @@ static func build(host: Node, shared_concept: String, members: Array, understand
 		button.text = mv[0]
 		button.position = Vector2(x, 472)
 		button.size = Vector2(180, HubUi.TAP)
-		UiKit.style_button(button, UiText.fs(14))
+		var look: Array = MOVE_LOOK[mv[1]]
+		UiKit.style_move_button(button, UiText.fs(14), look[0], "", 0)
+		var hint := label(button, look[1], Vector2(10, 38), 11, Color("5a3a26"))
+		hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		button.pressed.connect(on_move.bind(mv[1]))
 		button.set_meta("sfx_press", "commit")
 		InputFeel.add_hotkey_badge(button, buttons.size(), 11, Vector2(6, 2))
@@ -105,13 +116,18 @@ static func build(host: Node, shared_concept: String, members: Array, understand
 		piece = TalkingPiece.new()
 		piece.row_of = func(): return member_box.get_meta("row", null)
 		piece.can_pass = func(): return not (host._busy or host._done)
-		piece.passed.connect(func(_who): on_move.call("redistribute"))
+		piece.passed.connect(func(who):
+			host.passed_to = who
+			on_move.call("redistribute"))
 		layer.add_child(piece)
 	return {
-		"piece": piece, "layer": layer, "member_box": member_box, "status_lbl": status_lbl,
+		"title": title, "piece": piece, "layer": layer, "member_box": member_box, "status_lbl": status_lbl,
 		"reaction_cue": reaction_cue, "u_bar": u_bar, "p_bar": p_bar,
 		"dialogue": dialogue, "coach": coach, "buttons": buttons,
 	}
+
+static func title_text(shared_concept: String) -> String:
+	return "Group check-in  -  %s" % shared_concept
 
 const ROOM := Rect2(20, 44, 920, 238)
 const CUE_POS := Vector2(540, 384)
@@ -120,7 +136,7 @@ static func populate_members(member_box: HBoxContainer, members: Array) -> void:
 	for child in member_box.get_children():
 		child.queue_free()
 	var row: Node2D = member_box.get_meta("row", null)
-	var slot := minf(210.0, 920.0 / maxf(1.0, members.size()))
+	var slot := minf(210.0 if members.size() < 4 else 190.0, 920.0 / maxf(1.0, members.size()))
 	if row != null and row.spots.size() == members.size():
 		for i in members.size():
 			row.spots[i]["pid"] = str(members[i].get("persona_id", ""))

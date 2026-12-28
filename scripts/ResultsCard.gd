@@ -34,7 +34,8 @@ static func build(parent: Node, data: Dictionary) -> Control:
 	if not celebrate and shift == 0.0:
 		var dim := ColorRect.new()
 		dim.color = Color(0.02, 0.03, 0.07, 0.62)
-		dim.size = UiText.DESIGN
+		dim.position = Vector2(-600, -400)        # past the page: a wide phone shows more
+		dim.size = UiText.DESIGN + Vector2(1200, 800)
 		dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		root.add_child(dim)
 	var panel := UiKit.panel("paper")
@@ -79,7 +80,8 @@ static func build(parent: Node, data: Dictionary) -> Control:
 	says.size = Vector2(490, 46)
 
 	# Ruled like a school report: one line above each section.
-	for ry in [r.position.y + 94.0, r.position.y + 176.0]:
+	var grow := 10.0 if GameState.ui_font_delta() > 0 else 0.0      # larger text: two lines of cause need more
+	for ry in [r.position.y + 94.0, r.position.y + 176.0 + grow]:
 		var rule := ColorRect.new()
 		rule.color = Color("dccbb0")
 		rule.position = Vector2(x0, ry)
@@ -94,8 +96,8 @@ static func build(parent: Node, data: Dictionary) -> Control:
 	for i in range(mini(3, parts.size())):
 		var p: Dictionary = parts[i]
 		var px := x0 + i * (cw + 12.0)
-		_label(root, str(p.get("label", "")), Vector2(px, y), Vector2(cw, 16), UiText.fs(14), INK)
-		var v := _label(root, str(p.get("value", "")), Vector2(px, y), Vector2(cw, 16), UiText.fs(14), INK)
+		_label(root, str(p.get("label", "")), Vector2(px, y - grow * 0.3), Vector2(cw, 16), UiText.fs(14), INK)
+		var v := _label(root, str(p.get("value", "")), Vector2(px, y - grow * 0.3), Vector2(cw, 16), UiText.fs(14), INK)
 		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		var frac := clampf(float(p.get("frac", 0.0)), 0.0, 1.0)
 		var bg := Panel.new()
@@ -114,7 +116,7 @@ static func build(parent: Node, data: Dictionary) -> Control:
 		_label(root, str(p.get("cause", "")), Vector2(px, y + 34), Vector2(cw, 34), UiText.fs(12), MUTED, true)
 
 	# Moments that decided it (A4): what you did -> how they reacted -> why it mattered.
-	y = r.position.y + 182.0
+	y = r.position.y + 182.0 + grow
 	_label(root, "Moments that decided it", Vector2(x0, y), Vector2(400, 16), UiText.fs(12), MUTED)
 	y += 20.0
 	var moments: Array = data.get("moments", [])
@@ -153,7 +155,10 @@ static func build(parent: Node, data: Dictionary) -> Control:
 	var items = rw.get("items", {})
 	if typeof(items) == TYPE_DICTIONARY:
 		for id in items.keys():
-			if int(items[id]) > 0 and rx < r.end.x - 120:
+			if int(items[id]) > 0:
+				if rx > r.end.x - 120:                  # no room left on this line
+					rx = x0 + 156.0
+					y += 32.0
 				rx = _icon_chip(root, Items.icon_for(str(id)), TranslationServer.translate("%s x%d") % [Items.short_name_for(str(id)), int(items[id])], Vector2(rx, y))
 	for e in rw.get("extra", []):
 		rx = _icon_chip(root, ICONS["right"], str(e), Vector2(rx, y))
@@ -278,7 +283,7 @@ static func _icon_chip(root: Control, icon: String, text: String, pos: Vector2) 
 
 static func _label(root: Control, text: String, pos: Vector2, size: Vector2, fs: int, color: Color, wrap := false) -> Label:
 	var l := Label.new()
-	l.text = text
+	l.text = str(TranslationServer.translate(text)).replace("->", "→") if text.contains("->") else text
 	l.position = pos
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if wrap:
@@ -298,13 +303,13 @@ static func _verdict_en(rank: String, part: String) -> String:
 	var weak := part.to_lower()
 	match rank:
 		"S":
-			return "Clean run. Nothing to fix."
+			return "Excellent. Keep teaching like this."
 		"A":
 			return "Really good. A little room left in %s." % weak
 		"B":
 			return "Solid. %s held the score back a little." % weak.capitalize()
 		"C":
-			return "You got there the long way. %s is the thing to practice." % weak.capitalize()
+			return "You got there the long way. Next to practice: %s." % weak.capitalize()
 	return "%s pulled the score down. Start there." % weak.capitalize()
 
 ## Classroom grade from the share of the best possible period score. Honest caps: a

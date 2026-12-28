@@ -197,6 +197,11 @@ func on_page(pid: String) -> bool:
 
 func _pose(pid: String, dt: float) -> void:
 	var st: String = work.state(pid) if work != null else ""
+	if st == "" and stage == "" and pid != out and work != null and work.helpers().has(pid):       # showing the one beside them
+		seats[pid]["bang"] = false
+		seats[pid]["busy"] = fposmod(_t + float(seats[pid]["off"]), 2.6) < 1.1
+		_put(pid, _side(pid, seat_pos(work.helpers()[pid])), 0.0)
+		return
 	if st == "" or stage != "" or _arm > 0.0 or pid == out or model.phase == "watched":
 		super(pid, dt)
 		var s: Dictionary = seats[pid]
@@ -225,6 +230,9 @@ func _pose(pid: String, dt: float) -> void:
 			s["busy"] = bool(work.desks[pid].get("busy", false))
 			if work.desks[pid]["page"]._last_yours and work.desks[pid]["page"].over > 0 and not s["busy"]:       # you are doing it: pencil down, looking at you
 				f = _side(pid, teacher.position)
+		"peer":                                       # looking on with the one at the next desk, then trying it
+			f = _side(pid, seat_pos(work.desks[pid]["by"])) if fposmod(beat, 3.0) < 1.8 else 5
+			s["busy"] = f == 5
 		"idle":                                       # and now?
 			f = 6 if fposmod(beat, 2.3) < 0.14 else _side(pid, teacher.position)
 		"alone":                                      # having a go
@@ -249,8 +257,10 @@ func _draw_top(pid: String, n: Node2D) -> void:
 	for i in p.cells:
 		n.draw_rect(Rect2(8.5 + w * edges[i], 5, w * (edges[i + 1] - edges[i]), 6), Color("377a45") if p.cells[i] else Color("2b8288"))
 	n.draw_rect(Rect2(8.5, 5, 18, 6), Color("31437a"), false, 0.9)
-	for x in p.lines:
-		n.draw_rect(Rect2(8.2 + w * x, 5, 0.7, 6), Color("31437a"))
+	for i in p.lines.size():
+		var x: float = p.lines[i]
+		if p.shown(i):
+			n.draw_rect(Rect2(8.2 + w * x, 5, 0.7, 6), Color("31437a"))
 	if seats[pid]["busy"] and out != pid:
 		var x := 14.0 + (sin(_t * 7.0) * 4.0 if Juice.motion_ok() else 0.0)
 		n.draw_line(Vector2(x, 10), Vector2(x + 5, 5), ink, 2.4)
@@ -259,7 +269,7 @@ func _draw_top(pid: String, n: Node2D) -> void:
 		n.draw_rect(Rect2(x + 3, 9, 3, 3), SKIN.get(pid, Color("d9a071")))
 
 func _friend_free() -> bool:
-	return work == null or work.state(friend) == ""
+	return work == null or work.state(friend) == "" and not work.helpers().has(friend)
 
 ## Stopped in front of somebody: one step to the side, so you do not hide their face.
 func _step_aside() -> void:

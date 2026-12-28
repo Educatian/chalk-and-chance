@@ -1,5 +1,7 @@
 extends Control
 const NetGuard = preload("res://scripts/NetGuard.gd")
+const Edition = preload("res://scripts/Edition.gd")
+const RoleTalk = preload("res://scripts/RoleTalk.gd")
 const Content = preload("res://scripts/Content.gd")
 const Cast = preload("res://scripts/Cast.gd")
 const UiKit = preload("res://scripts/UiKit.gd")
@@ -13,11 +15,12 @@ const UiText = preload("res://scripts/UiText.gd")
 
 const Art = preload("res://scripts/Art.gd")
 const PixelUi = preload("res://scripts/PixelUi.gd")
-const CompletionFx = preload("res://scenes/encounter/CompletionFx.gd")
 const Narrative = preload("res://scripts/Narrative.gd")
 const CoachCard = preload("res://scenes/ui/CoachCard.gd")
 const PathJudge = preload("res://scripts/PathJudge.gd")
 const Scaffold = preload("res://scripts/Scaffold.gd")
+const ModeReview = preload("res://scripts/ModeReview.gd")
+const LeavePrompt = preload("res://scenes/encounter/LeavePrompt.gd")
 const CompactButtonStyle = preload("res://scenes/encounter/CompactButtonStyle.gd")
 const InputFeel = preload("res://scripts/InputFeel.gd")
 const TurnBeat = preload("res://scripts/TurnBeat.gd")
@@ -93,6 +96,7 @@ func _ready() -> void:
 func setup(data: Dictionary) -> void:
 	scenario = data.get("scenario", {})
 	composure = GameState.max_composure()
+	GameState.last_lesson = str(scenario.get("id", Game.current_scenario_id))
 	_load_students()
 	if students.is_empty():
 		push_warning("Gym scenario '%s' has an empty roster; returning to hub." % str(Game.current_scenario_id))
@@ -124,6 +128,7 @@ func _load_students() -> void:
 		var base := Cast.persona(scenario, pid)      # the child in this mission's role
 		var legacy_wm: Array = base.get("win_moves", ["elicit", "extend"])
 		var pj = PathJudge.for_persona(base, legacy_wm)
+		pj.strict = Edition.on()
 		students.append({
 			"pj": pj,
 			"pid": pid,
@@ -196,6 +201,7 @@ func _build_ui() -> void:
 	_layer.add_child(_follow)
 	_layer.move_child(_follow, 0)
 	_row.follow = _follow
+	var lift := 3.5 if GameState.ui_font_delta() > 0 else 0.0      # larger names must not sit on the bars
 	for i in range(n):
 		var px := CrisisStage.seat_x(i, n) / UI_SCALE - pw * 0.5
 		var btn := Button.new()
@@ -207,7 +213,7 @@ func _build_ui() -> void:
 		# Name and both readings are on the front of their desk.
 		var dx := px + pw * 0.5 - 46.0
 		var up := 5.0 if CrisisStage._inner(i, n) else 0.0
-		var nm := _label(students[i]["name"], Vector2(dx, 138 - up), UiText.S_BODY, Color("2a2030"))
+		var nm := _label(students[i]["name"], Vector2(dx, 138 - up - lift), UiText.S_BODY, Color("2a2030"))
 		nm.size = Vector2(92, 10)
 		nm.clip_text = true
 		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -232,10 +238,10 @@ func _build_ui() -> void:
 	_dialogue.set_meta("qa_text_rect", dialogue_text)
 	_dialogue.set_meta("qa_min_padding", 4.0)
 	_outcome_chip = Juice.make_outcome_chip(_layer, Vector2(12, 206), Vector2(52, 9), 5)
-	_result = _label("Pick the student who needs you most, then use the move on their Need line. Tell only if stuck.", Vector2(12, 206), UiText.S_CAPTION, Color(0.96, 0.86, 0.50))
+	_result = _label(_opening_line(), Vector2(12, 206), UiText.S_CAPTION, Color(0.96, 0.86, 0.50))
 	_result.size = Vector2(448, 9)
 	_result.clip_text = true
-	_coach = _label("Coach Vee: the Need line tells you which button. Not sure? Use a Profile or Noticing item.", Vector2(12, 215), UiText.S_CAPTION, Color(0.72, 0.92, 0.78))
+	_coach = _label(_opening_coach(), Vector2(12, 215), UiText.S_CAPTION, Color(0.72, 0.92, 0.78))
 	_coach.size = Vector2(448, 12)
 	_coach.clip_text = true
 	_coach.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -250,7 +256,8 @@ func _build_ui() -> void:
 		b.position = Vector2(button_x[i], 229)
 		b.size = Vector2(button_widths[i], 32)
 		b.clip_text = true
-		CompactButtonStyle.apply(b, UiText.S_CAPTION)
+		UiKit.style_move_button(b, UiText.S_CAPTION, "res://assets/v2/ui/move_%s.png" % MOVES[i][1], "", UiText.S_TINY)
+		UiKit.name_only(b)
 		InputFeel.add_hotkey_badge(b, i, UiText.S_TINY)
 		b.set_meta("sfx_press", "commit")
 		b.pressed.connect(_on_move.bind(str(MOVES[i][1])))
@@ -261,6 +268,7 @@ func _build_ui() -> void:
 		_buttons[0].grab_focus.call_deferred()
 
 	_text_input = LineEdit.new()
+	_text_input.keep_editing_on_text_submit = true      # the next sentence can be typed at once
 	_text_input.position = Vector2(6, 229)
 	_text_input.size = Vector2(366, 32)
 	_text_input.placeholder_text = "Type what you'd say to this student."
@@ -279,6 +287,7 @@ func _build_ui() -> void:
 	_mic_btn.tooltip_text = "Speak teacher talk" if VoiceInput.is_supported() else "Voice input is not supported in this browser."
 	_mic_btn.pressed.connect(_start_voice_input)
 	_layer.add_child(_mic_btn)
+	_mic_btn.size = Vector2(48, 32)
 
 	_send_btn = Button.new()
 	_send_btn.text = "Say"
@@ -293,12 +302,13 @@ func _build_ui() -> void:
 
 	_type_toggle = Button.new()
 	_type_toggle.text = "Type"
-	_type_toggle.position = Vector2(414, 20)
-	_type_toggle.size = Vector2(60, 32)
+	_type_toggle.position = Vector2(433, 20)
+	_type_toggle.size = Vector2(41, 32)
 	CompactButtonStyle.apply(_type_toggle, UiText.S_CAPTION, true)
 	_type_toggle.pressed.connect(_toggle_input_mode)
 	_layer.add_child(_type_toggle)
-	_type_toggle.size = Vector2(60, 32)
+	_type_toggle.size = Vector2(41, 32)
+	_layer.add_child(LeavePrompt.button(self, Rect2(390, 20, 41, 32), func(): return not _over))
 
 	_build_item_row()
 	PixelUi.scale_tree(_layer, UI_SCALE)
@@ -311,7 +321,7 @@ func _build_item_row() -> void:
 		var item_id := str(id)
 		var b := Button.new()
 		b.position = Vector2(x, y)
-		b.size = Vector2(41, 32)
+		b.size = Vector2(36, 32)            # four fit before "Leave" at 390
 		b.set_meta("item_id", item_id)
 		b.tooltip_text = tr("%s x%d\n%s") % [Items.name_for(item_id), GameState.item_count(item_id), Items.desc_for(item_id)]
 		b.disabled = not GameState.can_use_item(item_id, "gym")
@@ -325,7 +335,7 @@ func _build_item_row() -> void:
 			CompactButtonStyle.apply(b, UiText.S_MICRO)
 		_layer.add_child(b)
 		_item_buttons.append(b)
-		x += 43.0
+		x += 37.0
 
 func _refresh_item_buttons() -> void:
 	for b in _item_buttons:
@@ -367,6 +377,9 @@ func _use_item(id: String) -> void:
 			for p in s0["pj"].paths:
 				ways.append(str(p.get("label", "")))
 			_coach.text = "Coach Vee: %s needs %s. Ways in: %s." % [str(s0.get("name", "Student")), str(s0.get("target_label", "")), " / ".join(ways)]
+			if Edition.on():
+				_result.text = "Student Profile Card  |  ways in with %s" % str(s0.get("name", "Student"))
+				_coach.text = "Coach Vee: ways in with %s: %s." % [str(s0.get("name", "Student")), " / ".join(ways)]
 		"noticing_lens":
 			var s1: Dictionary = students[sel] if sel >= 0 and sel < students.size() else {}
 			_result.text = "Noticing Lens  |  look closer at them"
@@ -441,6 +454,16 @@ func _bar_at(pos: Vector2, w: float, c: Color, h: float = 6.0, on: Control = nul
 func _support_level() -> int:
 	return Scaffold.FULL if _stepped_in else int(_scaffold["level"])
 
+## The new edition keeps each student's need for the debrief; the usual one shows it as you play.
+func _need_shown() -> bool:
+	return _support_level() >= Scaffold.PARTIAL and not Edition.on()
+
+func _opening_line() -> String:
+	return "Pick the student who needs you most. Listen first, then choose your move." if Edition.on() else "Pick the student who needs you most, then use the move on their Need line. Tell only if stuck."
+
+func _opening_coach() -> String:
+	return "Coach Vee: ask before you explain. Green shows what they understand, red shows how restless they are." if Edition.on() else "Coach Vee: the Need line tells you which button. Not sure? Use a Profile or Noticing item."
+
 func _apply_scaffold() -> void:
 	var lvl := _support_level()
 	if _scaffold_badge == null:
@@ -453,9 +476,9 @@ func _apply_scaffold() -> void:
 	if _stepped_in:
 		return
 	if _result != null:
-		_result.text = ["", "", "Pick a student, then a move.", "Pick the student who needs you most, then use the move on their Need line. Tell only if stuck."][lvl]
+		_result.text = ["", "", "Pick a student, then a move.", _opening_line()][lvl]
 	if _coach != null:
-		_coach.text = "Coach Vee: the Need line tells you which button. Not sure? Use a Profile or Noticing item." if lvl == Scaffold.FULL else ""
+		_coach.text = _opening_coach() if lvl == Scaffold.FULL else ""
 	_refresh()
 
 func _update_contingency(targets: bool, s: Dictionary) -> void:
@@ -472,6 +495,8 @@ func _update_contingency(targets: bool, s: Dictionary) -> void:
 		var p: Dictionary = s["pj"].paths[0]
 		_coach.text = "Coach Vee steps in: %s needs %s. One way in: %s (start with %s)." % [
 			s["name"], str(s.get("target_label", "")).to_lower(), str(p.get("label", "")), str((p["steps"] as Array)[0][0]).capitalize()]
+		if Edition.on():
+			_coach.text = "Coach Vee steps in with %s. One way in: %s (start with %s)." % [s["name"], str(p.get("label", "")), str((p["steps"] as Array)[0][0]).capitalize()]
 		_refresh()
 		Telemetry.log_event({"event": "scaffold_step_in", "scenario_id": str(Game.current_scenario_id), "persona_id": str(s.get("pid", "")), "level": int(_scaffold["level"])})
 
@@ -480,11 +505,22 @@ func _arm_turn() -> void:
 	_refresh_item_buttons()
 
 func _select(i: int) -> void:
+	if _over and Edition.on():
+		return
+	var other := sel != i
 	sel = i
 	_refresh()
+	if other and Edition.on() and _dialogue != null and i >= 0 and i < students.size():      # the last student's words are not this one's
+		var said := str(students[i].get("said", ""))
+		if said == "" and str(students[i].get("opening_line", "")) != "":
+			said = "%s: \"%s\"" % [students[i]["name"], tr(str(students[i]["opening_line"]))]
+		_dialogue.text = said
+		_coach.text = "Coach Vee: %s now. Read their face, then choose." % students[i]["name"]
+		if _outcome_chip != null:
+			_outcome_chip.visible = false
 	if _result != null and sel >= 0 and sel < students.size():
 		var s: Dictionary = students[sel]
-		_result.text = ("With %s. Need: %s." % [s["name"], s.get("target_label", "")]) if _support_level() >= Scaffold.PARTIAL else "With %s. Watch them first." % s["name"]
+		_result.text = ("With %s. Need: %s." % [s["name"], s.get("target_label", "")]) if _need_shown() else "With %s. Watch them first." % s["name"]
 
 func _toggle_input_mode() -> void:
 	_type_mode = not _type_mode
@@ -500,9 +536,14 @@ func _toggle_input_mode() -> void:
 		_mic_btn.visible = _type_mode
 	if _type_mode:
 		_result.text = "Type what you'd say to this student."
+		if Edition.on():
+			_outcome_chip.visible = false
 		_text_input.grab_focus()
 	elif not _buttons.is_empty():
 		_buttons[0].grab_focus()
+	if not _type_mode and Edition.on():
+		_result.text = "Pick a move."
+		_outcome_chip.visible = false
 
 func _start_voice_input() -> void:
 	if _text_input == null:
@@ -517,6 +558,13 @@ func _on_type_submit() -> void:
 		return
 	var line := _text_input.text.strip_edges()
 	if line == "":
+		return
+	var talk := load("res://scripts/TeacherTalk.gd")
+	if talk.hurts(line) or talk.wrong_math(line) or not talk.makes_sense(line, students.map(func(s): return str(s.get("name", "?")))):      # no turn is spent on it
+		_result.text = "That would hurt them. Say it another way." if talk.hurts(line) else "Check the math in that before you say it to them." if talk.wrong_math(line) else "They didn't catch that. Say it as you would in class."
+		if Edition.on():
+			_outcome_chip.visible = false
+		Sfx.play("bump", -6.0)
 		return
 	_text_input.clear()
 	_next_input_mode = "free_text"
@@ -545,6 +593,8 @@ func _on_move(tag: String) -> void:
 	Juice.skip_beats(self)   # a new move lands the previous beat first
 	if _over:
 		return
+	if Edition.on() and _outcome_chip != null:
+		_outcome_chip.visible = false            # until this move has its own verdict
 	var input_mode := _next_input_mode
 	var free_text := _next_free_text
 	_next_input_mode = "menu"
@@ -552,7 +602,11 @@ func _on_move(tag: String) -> void:
 	_turns += 1
 	var s: Dictionary = students[sel]
 	if s.get("resolved", false):
+		if Edition.on():
+			_turns -= 1                       # nothing was said, so it is no turn
 		_result.text = "%s is already with you. Pick someone else." % s["name"]
+		if Edition.on():
+			_outcome_chip.visible = false
 		_coach.text = "Coach Vee: %s is fine. Who else needs you?" % s["name"]
 		return
 	var raw_wait_ms := Time.get_ticks_msec() - _ready_ms
@@ -566,6 +620,8 @@ func _on_move(tag: String) -> void:
 	var fit: Dictionary = s["pj"].evaluate(tag, wait_ok)
 	var targets := str(fit["fit"]) == "advance"
 	var kind := TurnBeat.outcome(targets, str(fit["fit"]))
+	if Edition.on() and tag == "wait" and kind == TurnBeat.WRONG and wait_ok:
+		kind = TurnBeat.PAUSE
 	var before := [composure, order]
 	s["last_fit"] = fit
 	s["scaffold"] = _support_level()
@@ -576,7 +632,9 @@ func _on_move(tag: String) -> void:
 		s["u"] = clampf(float(s["u"]) + float(fit["credit"]) * 1.5, 0.0, 1.0)
 		s["restless"] = maxf(0.0, float(s["restless"]) - 0.35)
 		composure = clampf(composure + 1.0, 0.0, GameState.max_composure())
-		_dialogue.text = "%s: \"...okay, that helps.\"" % s["name"]
+		var own: Array = RoleTalk.lines(str(s.get("role_id", "")), tag) if Edition.on() else []
+		_dialogue.text = "%s: \"%s\"" % [s["name"], own[_turns % own.size()]] if not own.is_empty() else ("%s: " + ["\"...okay, that helps.\"", "\"Oh. So that's how it goes.\"", "\"Wait, I can do that part.\"", "\"Okay. Let me try it that way.\"",
+			"\"Yeah... I see what you mean.\"", "\"Oh, I skipped that. Hang on.\"", "\"That makes more sense.\"", "\"Okay. I'm still with you.\""][_turns % 8 if Edition.on() else 0]) % s["name"]
 		_result.text = "%s +%d understanding  |  %s" % [s["name"], int(round((float(s["u"]) - old_u) * 100.0)), str(fit["path_label"])]
 		if str(fit["note"]) != "":
 			_result.text += "  |  " + str(fit["note"])
@@ -585,20 +643,25 @@ func _on_move(tag: String) -> void:
 		s["u"] = clampf(float(s["u"]) + 0.04, 0.0, 1.0)
 		_dialogue.text = "%s: \"Hm... wait, I don't get it yet.\"" % s["name"]
 		_result.text = "%s  |  right idea, too early" % s["name"]
-		_coach.text = "Coach Vee: %s is right for %s, but %s." % [tag.capitalize(), s["name"], str(fit["note"]).trim_prefix("right idea, too early: ")]
+		_coach.text = tr("Coach Vee: %s is the right idea for %s, just not yet. Try %s first.") % [tr(tag.capitalize()), s["name"], PathJudge.first_moves(str(fit["note"]), MOVES.map(func(m): return str(m[1])))]
 	elif tag == "tell":
 		s["restless"] = minf(1.0, float(s["restless"]) + 0.1)
 		composure = clampf(composure - 4.0, 0.0, GameState.max_composure())
 		_dialogue.text = "%s: \"Oh... okay, I guess.\"" % s["name"]
 		_result.text = "Composure -4  |  you told %s instead of asking" % s["name"]
 		_coach.text = "Coach Vee: you did the thinking for %s." % s["name"]
+	elif kind == TurnBeat.PAUSE:              # marked a good pause: it costs nothing
+		_dialogue.text = "%s: \"...\"" % s["name"]
+		_result.text = "%s had time to think  |  now try another move" % s["name"]
+		_coach.text = "Coach Vee: good pause. %s needs a different kind of move now." % s["name"]
 	else:
 		composure = clampf(composure - 2.0, 0.0, GameState.max_composure())
 		_dialogue.text = "%s: \"...\"" % s["name"]
 		_result.text = "Composure -2  |  not the move %s needs yet" % s["name"]
-		_coach.text = "Coach Vee: not what %s needs. Try %s." % [s["name"], s.get("target_label", "")]
+		_coach.text = "Coach Vee: not what %s needs. Try %s." % [s["name"], s.get("target_label", "")] if not Edition.on() else "Coach Vee: that didn't move %s. Try another kind of move." % s["name"]
 
-	_update_contingency(targets, s)
+	if kind != TurnBeat.PAUSE:
+		_update_contingency(targets, s)
 	# Resolve?
 	if float(s["u"]) >= _win_u and targets:
 		s["resolved"] = true
@@ -617,6 +680,7 @@ func _on_move(tag: String) -> void:
 			students[j]["restless"] = 0.55
 			_row.boil(j)
 
+	s["said"] = _dialogue.text
 	_row.attend(sel, _turns)
 	_refresh()
 	# The face changes only when the rules say this student got there; before that the capstone
@@ -624,6 +688,7 @@ func _on_move(tag: String) -> void:
 	if _row != null and bool(s["resolved"]):
 		_row.react(sel, "excited", "exclaim")
 		Sfx.play("open_mind")
+	_last_one = {"turn": _turns, "tag": tag, "targets": targets, "construct": Competency.TAG_SKILL.get(tag, ""), "reaction": _dialogue.text, "meter": "Order %d%% | Composure %d%%" % [int(order), int(composure)]}
 	_check_end()
 	if not _over:
 		_play_turn_beat(kind, _bar_deltas(before))
@@ -631,6 +696,7 @@ func _on_move(tag: String) -> void:
 	if not _over and not bool(s.get("resolved", false)):
 		_request_llm_turn(tag, wait_ms, wait_ok, targets, s, input_mode, free_text)
 	else:
+		_heard.append(_dialogue.text)
 		_move_history.append({"turn": _turns, "tag": tag, "targets": targets, "construct": Competency.TAG_SKILL.get(tag, ""),
 			"student": str(s.get("name", "")), "fit": str(s.get("last_fit", {}).get("fit", "")), "path": str(s.get("last_fit", {}).get("path_label", "")), "note": str(s.get("last_fit", {}).get("note", "")), "scaffold": int(s.get("scaffold", 3)), "reaction": str(s.get("name", "Student")) + " shifts with the room.", "meter": "Order %d%% | Composure %d%%" % [int(order), int(composure)]})
 		_log_gym_turn(tag, input_mode, free_text, wait_ms, wait_ok, targets, s, {}, "")
@@ -642,12 +708,14 @@ func _request_llm_turn(tag: String, wait_ms: int, wait_ok: bool, targets: bool, 
 		_log_gym_turn(tag, input_mode, free_text, wait_ms, wait_ok, targets, student, {}, "")
 		return
 	_dialogue_tail.append({"speaker": "Teacher", "text": _move_gloss(tag, input_mode, free_text)})
+	_heard.append(_dialogue.text)
 	_move_history.append({"turn": _turns, "tag": tag, "targets": targets, "construct": Competency.TAG_SKILL.get(tag, ""),
 		"student": str(student.get("name", "")), "fit": str(student.get("last_fit", {}).get("fit", "")), "path": str(student.get("last_fit", {}).get("path_label", "")), "note": str(student.get("last_fit", {}).get("note", "")), "scaffold": int(student.get("scaffold", 3)), "reaction": str(student.get("name", "Student")) + " considers the move.", "meter": "Order %d%% | Composure %d%%" % [int(order), int(composure)]})
 	if LLMClient.use_stub:
 		_log_gym_turn(tag, input_mode, free_text, wait_ms, wait_ok, targets, student, {}, "")
 		return
 	var payload := {
+		"locale": LLMClient.locale(),
 		"scenario_id": str(Game.current_scenario_id),
 		"scenario_context": _gym_scenario_context(student),
 		"target_behavior": str(student.get("target_label", "")),
@@ -688,6 +756,9 @@ func _on_llm_reply(result: int, code: int, _headers: PackedStringArray, body: Pa
 	var speaker := str(utter.get("speaker", _last_student.get("name", "Student")))
 	if text != "":
 		_dialogue.text = "%s: \"%s\"" % [speaker, tr(text)]
+		_last_student["said"] = _dialogue.text
+		if not _heard.is_empty():
+			_heard[-1] = _dialogue.text
 		_dialogue_tail.append({"speaker": speaker, "text": text})
 	var tip := str(resp.get("coach_tip", ""))
 	if tip != "":
@@ -801,6 +872,17 @@ func _set_move_buttons_disabled(disabled: bool) -> void:
 	for b in _item_buttons:
 		b.disabled = disabled or not GameState.can_use_item(str(b.get_meta("item_id", "")), "gym")
 
+## New edition: the moves for the Trace, with what each student really said and with the move that ended it.
+var _heard: Array = []
+var _last_one := {}
+func _told() -> Array:
+	if not Edition.on():
+		return _move_history
+	var all := _move_history.duplicate(true)
+	for i in mini(all.size(), _heard.size()):
+		all[i]["reaction"] = _heard[i]
+	return all + ([_last_one] if not _last_one.is_empty() else [])
+
 func _check_end() -> void:
 	var all_resolved := true
 	for s in students:
@@ -813,6 +895,8 @@ func _check_end() -> void:
 
 func _finish(won: bool) -> void:
 	_over = true
+	if Edition.on():
+		_outcome_chip.visible = false            # it may be about an earlier move
 	for b in _buttons:
 		b.disabled = true
 	var resolved := 0
@@ -826,8 +910,10 @@ func _finish(won: bool) -> void:
 	if won:
 		var badge := str(scenario.get("badge", ""))
 		var reward := {}
-		if badge != "":
+		var cleared := not Edition.on() or Edition.clears(GameState._rank_for_score(resolved * 60 + int(round(composure + order))))
+		if badge != "" and cleared:
 			reward = GameState.award_badge(badge)
+			GameState.note_cleared(str(Game.current_scenario_id))
 			if bool(reward.get("level_up", false)):
 				_result.text = "Level %d reached. Upgrade point earned." % int(reward.get("level_after", GameState.teacher_level))
 		if _practice_goal_active:
@@ -841,12 +927,14 @@ func _finish(won: bool) -> void:
 			"score": score,
 			"detail": "%d/%d reached  Order %d%%  Composure %d%%" % [resolved, students.size(), int(order), int(composure)],
 			"level_up": bool(reward.get("level_up", false)),
-			"trace": Game.evidence_trace_from_moves(_move_history),
-			"trace_steps": Game.evidence_trace_steps_from_moves(_move_history),
+			"trace": Game.evidence_trace_from_moves(_told()),
+			"trace_steps": Game.evidence_trace_steps_from_moves(_told()),
 		})
 		Sfx.play("win")
 		_coach.text = "Coach Vee: you kept the whole room and got to every kid. That's the capstone."
-		_show_complete_panel(true, resolved, reward, run_record)
+		if not cleared:
+			_coach.text = "Coach Vee: you finished, but a D doesn't clear the mission. Try it again."
+		_show_complete_panel(cleared, resolved, reward, run_record)
 	else:
 		_coach.text = "Coach Vee: the room got away from you. %d of %d reached. Move around faster." % [resolved, students.size()]
 		_show_complete_panel(false, resolved, {}, {})
@@ -870,82 +958,39 @@ func _show_complete_panel(won: bool, resolved: int, reward: Dictionary, run_reco
 		_result.visible = false
 	if _coach != null:
 		_coach.visible = false
-	var overlay := Control.new()
-	overlay.name = "GymComplete"
-	_layer.add_child(overlay)
-	var panel := Panel.new()
-	panel.position = Vector2(34, 78)
-	panel.size = Vector2(436, 184)
-	overlay.add_child(panel)
-	var score := int(run_record.get("score", resolved * 60 + int(round(composure + order))))
-	var rank := str(run_record.get("rank", GameState._rank_for_score(score)))
-	CompletionFx.add_completion_burst(overlay, Rect2(panel.position, panel.size), won, rank)
-	_overlay_label(overlay, "GYM DEBRIEF", Vector2(48, 94), UiText.S_DISPLAY - 1, Color(0.97, 0.95, 0.86), Vector2(300, 16))
-	var score_lbl := _overlay_label(overlay, "", Vector2(48, 118), UiText.S_CAPTION, Color(0.96, 0.86, 0.50), Vector2(300, 14))
-	CompletionFx.count_up(score_lbl, "%s   |   Score {score}" % ("CLEARED" if won else "TRY AGAIN"), score)
-	var reward_line := tr("Reached %d/%d | Order %d%% | Composure %d%%") % [resolved, students.size(), int(order), int(composure)]
-	if bool(reward.get("level_up", false)):
-		reward_line += tr(" | +upgrade")
-	_overlay_label(overlay, reward_line, Vector2(48, 140), UiText.S_CAPTION, Color(0.72, 0.82, 0.96), Vector2(300, 28))
-	var trace_line := str(run_record.get("evidence_trace", ""))
-	_overlay_label(overlay, "Trace: " + (trace_line if trace_line != "" else "no scored moves yet"), Vector2(48, 166), UiText.S_CAPTION, Color(0.72, 0.78, 0.88), Vector2(404, 22))
-	_overlay_label(overlay, "Next: " + Game.evidence_practice_target(false), Vector2(48, 192), UiText.S_CAPTION, Color(0.72, 0.92, 0.78), Vector2(404, 22))
-	var cont := Button.new()
-	cont.text = "Return to hub"
-	cont.position = Vector2(326, 222)
-	cont.size = Vector2(126, 32)
-	cont.add_theme_font_size_override("font_size", 7)
-	cont.pressed.connect(func(): Narrative.go_hub_with_outro(scenario, won))
-	overlay.add_child(cont)
-	# Coached rehearsal loop: talk it through with Coach Vee, then re-run immediately.
-	var coach := Button.new()
-	coach.text = "Coach Vee  >"
-	coach.position = Vector2(190, 222)
-	coach.size = Vector2(126, 32)
-	coach.add_theme_font_size_override("font_size", 7)
-	coach.pressed.connect(func():
-		CoachCard.open(self, _move_history, str(scenario.get("id", Game.current_scenario_id)),
-			func(): SceneRouter.change_scene("res://scenes/encounter/GymEncounter.tscn", {"scenario": scenario}),
-			func(): Narrative.go_hub_with_outro(scenario, won)))
-	overlay.add_child(coach)
-	HubUi.paper_page(overlay, false)
-	for b in [cont, coach]:
-		UiKit.style_board_button(b, 7, 4)
-		b.size.y = 32
-	UiKit.style_primary(coach, 7, 4)
-	PixelUi.scale_tree(overlay, UI_SCALE)
-	coach.grab_focus()
-	_play_ending(won, overlay)
+	(_layer.get_node("Leave") as Button).visible = false
+	var hub := func(): Narrative.go_hub_with_outro(scenario, won)
+	var foot := [{"label": "Return to hub", "cb": hub},
+		# Coached rehearsal loop: talk it through with Coach Vee, then re-run immediately.
+		{"label": "Coach Vee  >", "primary": true, "cb": func():
+			CoachCard.open(self, _move_history, str(scenario.get("id", Game.current_scenario_id)),
+				func(): SceneRouter.change_scene("res://scenes/encounter/GymEncounter.tscn", {"scenario": scenario}), hub)}]
+	if Edition.on():
+		foot.push_front({"label": "What they needed", "cb": func(): load("res://scenes/new_edition/NeedsList.gd").open(get_node("GymComplete"),
+			students.map(func(s): return {"name": s["name"], "need": s["target_label"], "reached": s["resolved"]}))})
+	var page := ModeReview.crisis(self, won, run_record, reward, {"title": UiText.mission_name(str(scenario.get("title", "Capstone"))), "badge": str(scenario.get("badge", "")),
+		"score": resolved * 60 + int(round(composure + order)), "reached": resolved, "of": students.size(),
+		"order": order, "composure": composure / GameState.max_composure() * 100.0}, _move_history, foot)
+	_play_ending(won, page)
 
 ## The capstone closes on its own scene before the debrief. The result is already decided, saved
 ## and logged; any key or tap goes straight to the debrief.
 func _play_ending(won: bool, overlay: Control) -> void:
 	_ending = true
 	_ending_ms = Time.get_ticks_msec()
-	overlay.process_mode = Node.PROCESS_MODE_DISABLED     # its stamp and count-up start when it is seen
+	overlay.process_mode = Node.PROCESS_MODE_DISABLED     # its stamp starts when it is seen
+	overlay.modulate.a = 0.0
 	_layer.modulate.a = 0.0
 	_row.ended.connect(func():
 		_ending = false
 		overlay.process_mode = Node.PROCESS_MODE_INHERIT
+		overlay.modulate.a = 1.0
+		(overlay.get_meta("card").get_meta("focus") as Button).grab_focus()
 		if Juice.motion_ok():
 			_layer.create_tween().tween_property(_layer, "modulate:a", 1.0, 0.25)
 		else:
 			_layer.modulate.a = 1.0, CONNECT_ONE_SHOT)
 	_row.play_finale(won, students.map(func(s): return str(s["win_line"])))
-
-func _overlay_label(parent: Node, text: String, pos: Vector2, fs: int, color: Color, size: Vector2) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.position = pos
-	l.size = size
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.clip_text = true
-	l.add_theme_font_size_override("font_size", fs + GameState.ui_font_delta())
-	l.add_theme_color_override("font_color", color)
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	parent.add_child(l)
-	l.size = size                 # again: before wrapping was on, the text had pushed it wide
-	return l
 
 # --- view --------------------------------------------------------------------
 
@@ -959,7 +1004,7 @@ func _refresh() -> void:
 	if sel >= 0 and sel < students.size():
 		var s2: Dictionary = students[sel]
 		_row.select(sel)
-		_title.text = ("GYM: target = %s  (%s)" % [s2["name"], s2.get("target_label", "")]) if _support_level() >= Scaffold.PARTIAL else "GYM: target = %s" % s2["name"]
+		_title.text = (tr("Talking with %s  (%s)") % [s2["name"], s2.get("target_label", "")]) if _need_shown() else tr("Talking with %s") % s2["name"]
 
 func _set_fill(fill: ColorRect, frac: float) -> void:
 	if fill == null:
@@ -1012,6 +1057,9 @@ func _input(event: InputEvent) -> void:
 
 ## Number keys choose a move directly (menu mode only).
 func _unhandled_key_input(event: InputEvent) -> void:
+	if LeavePrompt.key(self, event, not _over):
+		get_viewport().set_input_as_handled()
+		return
 	if _over or _type_mode:
 		return
 	if InputFeel.press_hotkey(_buttons, event):

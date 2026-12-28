@@ -116,6 +116,11 @@ func _fill(tmpl: String, m: RegExMatch) -> Array:
 			out += v
 			i += 1
 		last = p.get_end()
+		if tmpl.substr(last, 3) == "(이)":      # Korean names: "%s(이)와" is 하은이와, 준서와
+			last += 3
+			var c := out.unicode_at(out.length() - 1) - 0xAC00 if out != "" else -1
+			if c >= 0 and c < 11172 and c % 28 != 0:
+				out += "이"
 	return [out + tmpl.substr(last), pen]
 
 static func _escape(t: String) -> String:

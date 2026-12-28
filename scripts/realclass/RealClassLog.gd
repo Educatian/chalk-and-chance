@@ -1,9 +1,14 @@
 extends RefCounted
-## The mode's own diary: user://real_class.json on this device, apart from the game save. Nothing in
+## The mode's own diary on this device, apart from the game save: user://real_class.json, and a second
+## one for the new edition, so neither moves the other's turn order. Nothing in
 ## it is sent anywhere, and no part of the main game reads it. No text the player typed. It also keeps
 ## this device's seed and how many lessons have begun, so the pupils take turns across plays.
 const PATH := "user://real_class.json"
+const NEW_PATH := "user://real_class_new_edition.json"
 const KEEP := 40
+
+static func here() -> String:
+	return NEW_PATH if load("res://scripts/Edition.gd").on() else PATH
 
 static func _all(path: String) -> Dictionary:
 	if not FileAccess.file_exists(path):

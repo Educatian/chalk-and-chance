@@ -42,7 +42,7 @@ func build(kind: String, pids: Array, rect: Rect2, view: String = "window") -> v
 		return
 	var n := pids.size()
 	_zoom = 1.0 if kind == "lecture" else 2.0
-	var slot := rect.size.x / float(n) if kind != "table" else minf(210.0, rect.size.x / float(n))
+	var slot := rect.size.x / float(n) if kind != "table" else minf(210.0 if n < 4 else 190.0, rect.size.x / float(n))
 	var x0 := rect.get_center().x - slot * n * 0.5
 	var order: Array = range(n)
 	if kind == "lecture":                    # back row first, so the front row overlaps it

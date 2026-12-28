@@ -7,6 +7,7 @@ const UiText = preload("res://scripts/UiText.gd")
 ##   CoachCard.open(parent, moves, scenario_id, on_rehearse, on_continue)
 
 const CoachFeedback = preload("res://scripts/CoachFeedback.gd")
+const ModeReview = preload("res://scripts/ModeReview.gd")
 const UiKit = preload("res://scripts/UiKit.gd")
 const Crisp = preload("res://scripts/Crisp.gd")
 const HubUi = preload("res://scenes/ui/HubUi.gd")
@@ -15,14 +16,16 @@ const VP := Vector2(960, 540)
 
 var _root: Control
 var _sections: Array[Control] = []
+var _room := ""           # the goal of the room that was missed, so good talks do not hide it
 var _group_moves := 0     # table check-ins this period: they are not in the move list, so say so
 
-static func open(parent: Node, moves: Array, scenario_id: String, on_rehearse: Callable, on_continue: Callable, group_moves := 0) -> CanvasLayer:
+static func open(parent: Node, moves: Array, scenario_id: String, on_rehearse: Callable, on_continue: Callable, group_moves := 0, room := "") -> CanvasLayer:
 	var card = load("res://scenes/ui/CoachCard.gd").new()
 	card.layer = 80
 	card.name = "CoachCard"
 	parent.add_child(card)
 	card._group_moves = group_moves
+	card._room = room
 	card._build(moves, scenario_id, on_rehearse, on_continue)
 	return card
 
@@ -65,6 +68,7 @@ func _build(moves: Array, scenario_id: String, on_rehearse: Callable, on_continu
 			"focus_tag": str(prev_focus.get("tag", "")), "met": bool(prev["met"]), "got": int(prev["got"]), "need": int(prev["need"])})
 
 	_root = Control.new()
+	_root.set_meta("card", true)
 	_root.size = VP
 	_root.position.x = maxf(0.0, (get_viewport().get_visible_rect().size.x - VP.x) * 0.5)   # centred on a wide phone
 	add_child(_root)
@@ -114,12 +118,11 @@ func _build(moves: Array, scenario_id: String, on_rehearse: Callable, on_continu
 			GameState.coach_focus.erase(scenario_id)
 
 	if fb.is_empty():
-		var none := _label("You worked with the tables this period. You didn't sit down with one student, so there is no one-on-one talk to look back on."
-			if _group_moves > 0 else "You didn't make any moves this round. Next time, try one that asks a student how they're thinking.", Vector2(230, y), Vector2(660, 40), 14, Color(0.9, 0.9, 0.9))
-		none.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var none := _para("You worked with the tables this period. You didn't sit down with one student, so there is no one-on-one talk to look back on."
+			if _group_moves > 0 else "You didn't make any moves this round. Next time, try one that asks a student how they're thinking.", Vector2(230, y), 660.0, 14, Color(0.9, 0.9, 0.9))
 		_root.add_child(none)
 		_sections.append(none)
-		y += 48.0
+		y += maxf(48.0, none.get_content_height() + 10.0)
 		# Something to do with that: one good first move and how to say it.
 		_sections.append(_section(Vector2(230, y), "A GOOD FIRST MOVE", "Elicit  ·  ask how they got it",
 			tr("Ask one student how they got their answer, then wait. You learn what they think before you decide what to teach."),
@@ -132,10 +135,16 @@ func _build(moves: Array, scenario_id: String, on_rehearse: Callable, on_continu
 			y += 86.0
 		var grow: Dictionary = fb.get("grow", {})
 		if not grow.is_empty():
-			var head := "%s  ·  %s  ->  try %s" % [grow["when"], grow["label"], grow.get("better_label", "")]
-			if str(grow.get("note", "")) != "":
-				head += "   (%s)" % str(grow["note"])
-			var body := str(grow["text"])
+			var head := tr("%s  ·  %s  ->  try %s") % [tr(str(grow["when"])), tr(str(grow["label"])), tr(str(grow.get("better_label", "")))]
+			if str(grow.get("better", "")) == str(grow.get("tag", "-")):      # "Wait -> try Wait" says nothing
+				head = "%s  ·  %s  ->  the same move, a little longer" % [grow["when"], grow["label"]] if str(grow["tag"]) == "wait" else "%s  ·  %s  ->  the same move, another way" % [grow["when"], grow["label"]]
+			var body := tr(str(grow["text"]))
+			var note := str(grow.get("note", ""))
+			for k in ModeReview.PLAIN:                  # the record's wording, in plain words
+				if note.begins_with(k):
+					note = ModeReview.PLAIN[k]
+			if note != "":
+				body += " (" + tr(note) + ")"
 			_sections.append(_section(Vector2(230, y), "TRY INSTEAD", head, body, str(grow.get("starter", "")), Color(0.98, 0.82, 0.30)))
 			y += 118.0
 		var ways: Array = fb.get("ways", [])
@@ -151,16 +160,23 @@ func _build(moves: Array, scenario_id: String, on_rehearse: Callable, on_continu
 			_sections.append(pat)
 			y += maxf(44.0, pat.get_content_height() + 6.0)
 
+	if _room != "":
+		var rm := _para(tr("THE ROOM") + "\n" + tr(_room), Vector2(230, y), 660.0, 13, Color(0.98, 0.62, 0.45))
+		_root.add_child(rm)
+		_sections.append(rm)
+		y += maxf(44.0, rm.get_content_height() + 6.0)
+
 	# The card is as tall as what it has to say: focus and buttons follow the content
 	# (never above the portrait), then the whole card is centred on screen.
 	y = maxf(y, 220.0)
-	var focus: Dictionary = fb.get("focus", {})
+	var focus: Dictionary = fb.get("focus", {}) if _room == "" else {}      # a missed goal of the room goes first: one thing to work on, not two
 	var focus_box := Panel.new()
 	focus_box.position = Vector2(56, y + 6)
 	focus_box.size = Vector2(848, 40)
 	focus_box.add_theme_stylebox_override("panel", UiKit.speech())
 	_root.add_child(focus_box)
-	var ftext := tr("NEXT ROUND FOCUS:  ") + tr(focus_line(fb))
+	var talks := moves.any(func(m): return m.has("student") and m.has("wait_ok"))      # after a room period: this is about the talks
+	var ftext := tr("IN YOUR NEXT TALKS:  " if talks and _room == "" else "NEXT ROUND FOCUS:  ") + tr(focus_line(fb) if _room == "" else "The room first. The talks come after that.")
 	var fl := _label(ftext, Vector2(70, y + 16), Vector2(820, 22), 14, Color(0.70, 1.0, 0.94))
 	_root.add_child(fl)
 	_sections.append(focus_box)
@@ -175,6 +191,8 @@ func _build(moves: Array, scenario_id: String, on_rehearse: Callable, on_continu
 	rehearse.pressed.connect(func():
 		if not focus.is_empty():
 			GameState.coach_focus[scenario_id] = focus
+			GameState.save_game()
+		elif _room != "" and GameState.coach_focus.erase(scenario_id):
 			GameState.save_game()
 		Telemetry.log_event({"event": "coach_rehearse", "scenario_id": scenario_id, "focus_tag": str(focus.get("tag", ""))})
 		queue_free()
@@ -212,6 +230,8 @@ static func focus_line(fb: Dictionary) -> String:
 		return str(focus.get("text", ""))
 	if (fb.get("glow", {}) as Dictionary).is_empty():
 		return "Ask one student how they got their answer, then wait."
+	if str(fb.get("summary", "")).contains("every one was") and load("res://scripts/Edition.gd").on():
+		return "Use a second kind of move next time, right after the first one lands."
 	return "Do what worked again, on purpose."
 
 ## Sections slide in one after another so the feedback reads like a conversation.
@@ -254,11 +274,15 @@ func _section(pos: Vector2, kicker: String, head: String, body: String, starter:
 		box.add_child(ql)
 	return box
 
+## The page shows a drawn arrow; the text keeps the typed one, which is what the Korean is keyed by.
+func _arrows(t: String) -> String:
+	return tr(t).replace("->", "→") if t.contains("->") else t
+
 ## Wrapping paragraph (RichTextLabel wraps reliably without a container).
 func _para(text: String, pos: Vector2, width: float, fs: int, color: Color) -> RichTextLabel:
 	var rt := RichTextLabel.new()
 	rt.bbcode_enabled = false
-	rt.text = text
+	rt.text = _arrows(text)
 	rt.fit_content = true
 	rt.scroll_active = false
 	rt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -272,7 +296,7 @@ func _para(text: String, pos: Vector2, width: float, fs: int, color: Color) -> R
 
 func _label(text: String, pos: Vector2, size: Vector2, fs: int, color: Color) -> Label:
 	var l := Label.new()
-	l.text = text
+	l.text = _arrows(text)
 	l.position = pos
 	l.size = size
 	l.clip_text = true

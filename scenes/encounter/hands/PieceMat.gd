@@ -395,7 +395,7 @@ func _draw() -> void:
 	if pieces.is_empty() and _held.is_empty():
 		var r := Rect2(LEFT + 6, LANE_Y[0] + 6, 2 * _unit - 12, LANE_H - 12)
 		draw_rect(r, Color(1, 1, 1, 0.35), false, 2.0)
-		_text(f, tr("Drag"), r.get_center(), 14, Color(1, 1, 1, 0.75))
+		_text(f, tr("Drag here"), r.get_center(), 14, Color(1, 1, 1, 0.75))
 	if not _held.is_empty():                   # where it will land
 		var n := int(_held["n"])
 		var corner := _hand - _grab

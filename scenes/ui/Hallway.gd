@@ -2,6 +2,7 @@ extends Control
 ## The way between lessons: a school hallway. Every mission is a classroom door, and the menus
 ## have a place on the wall. Walking here is navigation only: nothing is scored or logged, and
 ## each door opens the same briefing the mission list opened. World units are texels, shown x2.
+const BadgeMoment = preload("res://scenes/ui/BadgeMoment.gd")
 const Art = preload("res://scripts/Art.gd")
 const Crisp = preload("res://scripts/Crisp.gd")
 const UiKit = preload("res://scripts/UiKit.gd")
@@ -219,14 +220,14 @@ func _add_station(kind: String, x: float) -> void:
 		_pic("fountain", Vector2(cx - 50, FLOOR - 45))
 	elif kind == "trophy":
 		var i := 0
-		for id in ["routine", "echo", "balance", "mirror", "insight"]:
+		for id in BadgeMoment.ORDER:
 			var b := Sprite2D.new()
 			b.texture = Art.tex("res://assets/ui/badge_%s.png" % id)
 			if b.texture == null:
 				continue
 			b.scale = Vector2.ONE * (18.0 / b.texture.get_width())
 			b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			b.position = Vector2(cx - 24 + 24 * (i % 3) + (12 if i > 2 else 0), FLOOR - 94 + (27 if i < 3 else 57))
+			b.position = Vector2(cx - 24 + 24 * (i % 3), FLOOR - 94 + (27 if i < 3 else 57))
 			if not GameState.has_badge(id):
 				b.modulate = Color(0.32, 0.42, 0.56, 0.55)
 			_world.add_child(b)

@@ -11,15 +11,17 @@ const RIGHT := "right"
 const EARLY := "early"
 const WRONG := "wrong"
 const NEUTRAL := "neutral"
+const PAUSE := "pause"        # new edition: the silence was long enough, though it opened no path by itself
 
-const CUES := {RIGHT: "turn_right", EARLY: "turn_early", WRONG: "turn_wrong", NEUTRAL: "turn_neutral"}
-const LABELS := {RIGHT: "LANDED", EARLY: "TOO EARLY", WRONG: "NOT YET", NEUTRAL: "NOTED"}
+const CUES := {RIGHT: "turn_right", EARLY: "turn_early", WRONG: "turn_wrong", NEUTRAL: "turn_neutral", PAUSE: "turn_neutral"}
+const LABELS := {RIGHT: "LANDED", EARLY: "TOO EARLY", WRONG: "NOT YET", NEUTRAL: "NOTED", PAUSE: "GOOD PAUSE"}
 ## Wrong is a muted coral, not alarm red: informative, not punitive.
 const COLORS := {
 	RIGHT: Color(0.45, 0.88, 0.55),
 	EARLY: Color(0.55, 0.78, 1.0),
 	WRONG: Color(0.95, 0.62, 0.52),
 	NEUTRAL: Color(0.80, 0.84, 0.92),
+	PAUSE: Color(0.55, 0.78, 1.0),
 }
 
 ## Map the judge's existing verdict to a presentation kind. Does not judge anything.

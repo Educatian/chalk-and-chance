@@ -148,7 +148,9 @@ func _input(event: InputEvent) -> void:
 			queue_redraw()
 			return
 		var flick := _speed * 6.0 if Time.get_ticks_msec() - _moved_ms < 50 else Vector2.ZERO
-		var who := _reach(_at + flick)        # a flick carries on the way it was going
+		var who := _reach(_at)                # let go over a student: that one, however fast it came
+		if who < 0:
+			who = _reach(_at + flick)         # a flick from your side carries on the way it was going
 		if who < 0:
 			_light(-1)
 			_go_home()
@@ -226,7 +228,7 @@ func _draw() -> void:
 	var mid := _at - position
 	var f := UiKit.pixel_font()
 	if not _held and _at.distance_to(HOME + BOX * 0.5) < 2.0:
-		var t := tr("Pass it")
+		var t := tr("Pass it" if not _by_key else "To whom?")
 		var w := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
 		draw_rect(Rect2(38 - w * 0.5 - 5, 58, w + 10, 18), Color("221a2c"))
 		draw_string(f, Vector2(roundf(38 - w * 0.5), 72), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("fdf8ea"))

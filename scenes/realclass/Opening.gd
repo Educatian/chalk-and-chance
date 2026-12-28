@@ -34,6 +34,7 @@ func build(host: Control, room: Node2D) -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	_menu = Control.new()
 	_menu.size = size
+	_menu.set_meta("card", true)          # the keys stay on it (FocusKeys)
 	add_child(_menu)
 	var dim := ColorRect.new()
 	dim.color = Color(0.06, 0.05, 0.12, 0.6)
@@ -43,14 +44,14 @@ func build(host: Control, room: Node2D) -> void:
 	var paper := UiKit.panel("paper")
 	var tall := 338.0 if GameState.ui_font_delta() > 0 else 262.0      # large text needs the longer card
 	var top := 432.0 - tall - 34.0
-	paper.position = Vector2(56, top - 54.0)
+	paper.position = Vector2(106, top - 54.0)
 	paper.size = Vector2(848, tall + 166.0)
 	_menu.add_child(paper)
-	var h: Label = _host._label(Lines.say("open_head"), Rect2(118, top - 34.0, 750, 30), 20, Color("221a2c"), _menu)
+	var h: Label = _host._label(Lines.say("open_head"), Rect2(136, top - 34.0, 750, 30), 20, Color("221a2c"), _menu)
 	h.add_theme_font_override("font", UiKit.pixel_font())
 	for i in ALL.size():
-		_card(ALL[i], Rect2(86 + i * 266, top + 6.0, 256, tall))
-	_go = _host._button(Lines.say("open_go"), Rect2(642, 418, 230, 62), _start, true, _menu)
+		_card(ALL[i], Rect2(136 + i * 266, top + 6.0, 256, tall))
+	_go = _host._button(Lines.say("open_go"), Rect2(692, 418, 230, 62), _start, true, _menu)
 	_go.name = "Go"
 	_go.disabled = true
 	(_cards["door"] as Button).grab_focus()
@@ -122,6 +123,7 @@ func _start() -> void:
 		_tex = load("res://assets/v3/ui/%s.png" % PIC[k])
 		_item = HOME
 		_note.text = Lines.say("h_" + k)
+		_note.hide()
 		await call("_do_" + k)
 		if not is_inside_tree():
 			return
@@ -191,6 +193,7 @@ var _count := 0
 
 func _next() -> Vector2:
 	ready_to_use = true
+	_note.show()
 	_pad.queue_redraw()
 	var at: Vector2 = await _used
 	_item = HOME

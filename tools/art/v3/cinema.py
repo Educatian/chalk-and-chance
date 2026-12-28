@@ -132,6 +132,7 @@ def teacher(k, x, y, col=1):
 def main(recast_only=False):
     F.room, F.class_layer, F.portrait, F.foreground_bust = room, class_layer, portrait, bust
     F.ring = lambda *a, **k: None if a[3] == 70 else ring(*a, **k)
+    F.DEAD = (146, 10, 188, 60)
     F.teacher_walking = teacher(1, 224, 116, 0)
     F.B.teacher_frame = lambda *a: Image.new('RGBA', (1, 1))
     ch = json.load(open(os.path.join(F.ROOT, 'data', 'narrative', 'chapters.json'), encoding='utf8'))['chapters']

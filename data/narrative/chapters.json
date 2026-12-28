@@ -43,7 +43,7 @@
         {"speaker": "you", "text": "Three seconds. It's going to feel like forever."}
       ],
       "outro_win": {"speaker": "vee", "mood": "proud", "text": "You waited long enough for the quiet ideas to come out. Did you see {sam_withdrawn}'s face?", "fallback": "You waited long enough for the quiet ideas to come out. Did you see their faces?"},
-      "outro_retry": {"speaker": "vee", "mood": "thinking", "text": "{talia_dominator} steered the whole thing today. Wait longer, and you decide who talks.", "fallback": "One loud voice steered the whole thing today. Wait longer, and you decide who talks."}
+      "outro_retry": {"speaker": "vee", "mood": "thinking", "text": "{talia_dominator} will take every silence you don't hold. Wait longer, and you decide who talks.", "fallback": "The loudest voice takes every silence you don't hold. Wait longer, and you decide who talks."}
     },
     "reading_main_idea": {
       "chapter": 4, "month": "LATE OCTOBER", "region": "Questioning Forest", "title": "The Whole Point",
@@ -54,7 +54,7 @@
         {"speaker": "vee", "mood": "neutral", "text": "Don't hand them the main idea. Ask how they got theirs, then build on it."}
       ],
       "outro_win": {"speaker": "vee", "mood": "proud", "text": "They got to the main idea on their own. You just kept asking."},
-      "outro_retry": {"speaker": "vee", "mood": "thinking", "text": "You told them the main idea. Next time, ask them how they got theirs first."}
+      "outro_retry": {"speaker": "vee", "mood": "thinking", "text": "Not quite there yet. Next time, ask them how they got their main idea before you say anything about it."}
     },
     "culturally_responsive_intro": {
       "chapter": 5, "month": "NOVEMBER", "region": "Questioning Forest", "title": "Know Them First",
@@ -66,7 +66,7 @@
         {"speaker": "vee", "mood": "serious", "text": "Find out what they know before you correct anything."}
       ],
       "outro_win": {"speaker": "vee", "mood": "proud", "text": "You taught fractions with an orange and a bike chain. They'll remember that one."},
-      "outro_retry": {"speaker": "vee", "mood": "thinking", "text": "You went straight to correcting. Next time, start with what each of them already knows."}
+      "outro_retry": {"speaker": "vee", "mood": "thinking", "text": "Not everything got done this time. Next time, start with what each of them already knows."}
     },
     "custom_comparing_decimals": {
       "chapter": 6, "month": "DECEMBER", "region": "Questioning Forest", "title": "Longer Isn't Bigger",
@@ -77,7 +77,7 @@
         {"speaker": "vee", "mood": "neutral", "text": "Get an idea out of everyone. You'll learn the most from the wrong ones."}
       ],
       "outro_win": {"speaker": "vee", "mood": "proud", "text": "You let a wrong idea come out in public and the class took it apart. That's hard to do."},
-      "outro_retry": {"speaker": "vee", "mood": "thinking", "text": "You fixed the answer, but the wrong idea is still there. Ask about it next time."}
+      "outro_retry": {"speaker": "vee", "mood": "thinking", "text": "A right answer can still hide the wrong idea. Ask about the idea next time."}
     },
     "group_work_fractions": {
       "chapter": 7, "month": "JANUARY", "region": "Equity Caverns", "title": "The Plateau",
@@ -89,7 +89,7 @@
         {"speaker": "vee", "mood": "neutral", "text": "Visit every group. Make sure every kid gets a real turn to talk."}
       ],
       "outro_win": {"speaker": "vee", "mood": "proud", "text": "You got to every group and everybody talked. Hollis was watching from the door, by the way."},
-      "outro_retry": {"speaker": "vee", "mood": "thinking", "text": "One group took over and another drifted. Visit all of them, and keep turns even."}
+      "outro_retry": {"speaker": "vee", "mood": "thinking", "text": "Not every goal was met this time. It happens. Pick one thing from the review and do it sooner next time."}
     },
     "science_force_motion": {
       "chapter": 8, "month": "MARCH", "region": "Equity Caverns", "title": "Heavy Carts Go Faster",
@@ -100,7 +100,7 @@
         {"speaker": "vee", "mood": "warm", "text": "Don't tell {marcus_volatile} he's wrong. Let the cart show him. Just get them looking at the results together.", "fallback": "Don't tell anybody they're wrong. Let the cart show them. Just get them looking at the results together."}
       ],
       "outro_win": {"speaker": "vee", "mood": "proud", "text": "Their own results changed their minds. Hollis asked to borrow your ramps."},
-      "outro_retry": {"speaker": "vee", "mood": "thinking", "text": "They ran the experiment but kept their old ideas. Get them talking about the results together."}
+      "outro_retry": {"speaker": "vee", "mood": "thinking", "text": "The experiment alone won't change their minds. Get them talking about the results together."}
     },
     "gym_capstone": {
       "chapter": 9, "month": "MAY", "region": "The Capstone", "title": "The Lesson That Went Sideways",

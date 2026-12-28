@@ -54,11 +54,10 @@ func _ready() -> void:
 			"SUCCESS",
 			"SCORED ON",
 			"DIFFICULTY",
-			"Scored:",
 			"FIRST MOVE",
 			"Start rehearsal",
 		])
-		_assert_label_groups_do_not_overlap("Mission briefing", briefing, ["SCORED ON", "Scored:"], ["DIFFICULTY", "Starting"])
+		_assert_label_groups_do_not_overlap("Mission briefing", briefing, ["SCORED ON"], ["DIFFICULTY", "Starting"])
 		_assert_label_groups_do_not_overlap("Mission briefing", briefing, ["Reward:"], ["DIFFICULTY", "Starting"])
 		briefing.queue_free()
 	await _frames(1)
@@ -66,15 +65,14 @@ func _ready() -> void:
 	GameState.upgrade_points = 0
 	hub._open_upgrades_or_explain()
 	await _frames(2)
-	var upgrade_notice := hub.get_node_or_null("NoticeOverlay")
+	var upgrade_notice := hub.get_node_or_null("UpgradeOverlay")
 	if upgrade_notice == null:
 		_issue("No-upgrade notice did not open")
 	else:
 		_assert_text("No-upgrade notice", upgrade_notice, [
-			"NO UPGRADE POINTS YET",
-			"Level up",
-			"earn XP",
-			"spend the point",
+			"No points right now",
+			"Clear a mission",
+			"Rank 0/3",
 		])
 		upgrade_notice.queue_free()
 	await _frames(1)
@@ -101,12 +99,11 @@ func _ready() -> void:
 		_issue("Leaderboard overlay did not open")
 	else:
 		_assert_text("Leaderboard", leaderboard, [
-			"LEADERBOARD / COACH REPORT",
+			"YOUR BEST RUNS",
 			"Level",
-			"Coach Report",
+			"Score   Mission",
 			"Intro to Fractions",
-			"Focus",
-			"TRACE",
+			"Next to practice",
 			"Trace",
 			"Quality",
 			"TeacherSim",
@@ -126,13 +123,11 @@ func _ready() -> void:
 		_issue("Trace Detail overlay did not open")
 	else:
 		_assert_text("Trace Detail", trace_detail, [
-			"TRACE DETAIL",
-			"Turn 1",
-			"Skill",
-			"Why:",
-			"Reaction:",
-			"Meter:",
-			"Next:",
+			"MOVE BY MOVE",
+			"Move 1",
+			"it helped",
+			"Next to practice",
+			"Class stayed with the chunk.",
 		])
 		trace_detail.queue_free()
 

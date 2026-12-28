@@ -144,7 +144,7 @@ func _stroke(p0: Vector2, p1: Vector2) -> void:
 		if i < 0 or i in done or is_done():
 			continue
 		_hit[i][clampi(int((p.x - _cell(i).position.x) / _cell(i).size.x * COLS), 0, COLS - 1)] = true
-		if _hit[i].size() >= COLS * 0.62:
+		if _hit[i].size() >= COLS * 0.45:
 			_finish(i)
 	_heard -= p0.distance_to(p1)
 	if _heard <= 0.0:

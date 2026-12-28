@@ -43,7 +43,7 @@ static func press_hotkey(buttons: Array, event: InputEvent) -> bool:
 
 ## Small hotkey number tucked into the button's top-left corner. A child label, so the
 ## button's own text and minimum size are untouched (layout audits stay valid).
-static func add_hotkey_badge(button: Button, i: int, font_size: int, inset: Vector2 = Vector2(3, 1)) -> Label:
+static func add_hotkey_badge(button: Button, i: int, font_size: int, inset: Vector2 = Vector2(5, 2)) -> Label:
 	if i >= 9:
 		return null
 	var l := Label.new()

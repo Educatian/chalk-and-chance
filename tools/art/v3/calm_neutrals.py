@@ -1,11 +1,13 @@
 """Neutral faces that carry no role. The neutral portrait opens every talk, and three of them
 were drawn for the one role each child used to have: Marcus scowled, Sam's eyes were half shut,
 Mei-Lin's mouth turned down. This repaints only those features, with strokes taken from the same
-child's own calm portrait; the feeling now comes from the other eleven expressions.
+child's own calm portrait; the feeling now comes from the other eleven expressions. Jordan, Deshawn,
+Riley and Sam still looked fed up at rest, so they get the open eyes of their friendly portrait.
 
     python tools/art/v3/calm_neutrals.py      (once, right after cast.py)
 """
 import os
+import sys
 import numpy as np
 from PIL import Image
 
@@ -65,8 +67,41 @@ def meilin():
     return a
 
 
+def level(a, box):
+    """The mouth inside box as one level line: the turned-down corners go, the length stays."""
+    x0, y0, x1, y1 = box
+    s = a[y0:y1, x0:x1, :3].astype(int).sum(2)
+    m = s < np.median(s) - 70
+    ys, xs = np.nonzero(m)
+    line, y = a[y0:y1, x0:x1][m].min(0), y0 + int(round(np.median(ys)))
+    left, right = x0 + xs.min(), x0 + xs.max()
+    skin(a, (left - 1, y0 + ys.min(), right + 2, y0 + ys.max() + 1), (left - 1, y0 + ys.min() - (ys.max() - ys.min() + 2)))
+    a[y, left:right + 1] = line
+
+
+def eyes(n, by, box, mouth=None):
+    """Heavy lids at rest: the open eyes and level brows of the same child's friendly portrait."""
+    a, b = load(n + '_neutral'), load(n + '_warming')
+    (dx, dy), (x0, y0, x1, y1) = by, box
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            u, v = (2 * x - x0 - x1) / (x1 - x0), (2 * y - y0 - y1) / (y1 - y0)
+            if u ** 4 + v ** 4 <= 1 and b[y - dy, x - dx, 3] > 0:
+                a[y, x] = b[y - dy, x - dx]
+    if mouth:
+        level(a, mouth)
+    return a
+
+
+EYES = {'jordan_skeptic': ((9, 8), (46, 50, 81, 75), (57, 74, 71, 80)), 'deshawn_offtask': ((10, 6), (43, 47, 79, 72), (52, 73, 66, 79)),
+        'riley_avoidant': ((8, 5), (45, 51, 79, 72), (56, 73, 68, 79)), 'sam_withdrawn': ((9, 9), (45, 58, 79, 74), None)}
+
 if __name__ == '__main__':
-    for n, f in (('marcus_volatile', marcus), ('sam_withdrawn', sam), ('meilin_anxious', meilin)):
+    todo = [('marcus_volatile', marcus), ('sam_withdrawn', sam), ('meilin_anxious', meilin)]
+    todo += [(n, lambda n=n: eyes(n, *EYES[n])) for n in EYES]
+    if '--eyes' in sys.argv:                           # the first three are done already
+        todo = todo[3:]
+    for n, f in todo:
         out = f()
         Image.fromarray(out.astype(np.uint8), 'RGBA').save(os.path.join(P, n + '_neutral.png'), optimize=True)
         print('calm neutral:', n)

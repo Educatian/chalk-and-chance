@@ -109,6 +109,7 @@ func _make_btn(label: String, x: float, y: float, w: float, cb: Callable) -> But
 func _draw_equipped_items(pos: Vector2) -> void:
 	var label := Label.new()
 	label.text = "Loadout"
+	label.visible = not GameState.equipped_item_ids().is_empty()
 	label.position = pos
 	label.size = Vector2(86, 20)
 	label.add_theme_font_size_override("font_size", UiText.fs(12))
@@ -144,15 +145,16 @@ func _refresh() -> void:
 	var src := tr("AI (fits your content)") if _scenario.get("persona_overrides", null) != null else tr("offline (from format and objectives)")
 	var first_move := _first_recommended_move()
 	var errors := _validate_scenario(_scenario)
+	var seconds := int(load("res://scripts/Edition.gd").period(float(_scenario.get("period_seconds", 120))))
 	_summary.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED   # translated piece by piece here
-	_summary.text = tr("%s\n\nYour class: %d students (%s)\nThe job: keep the room with you and hear from everyone.\nTo win: check off every objective before the period ends.\nTry first: %s\n%s\n%s\n\nFormat: %s     Seating: %s     Period: %ds     Badge: %s\nBuilt: %s\n\nObjectives:\n%s") % [
+	_summary.text = tr("%s\n\nYour class: %d students (%s)\nThe job: keep the room with you and hear from everyone.\nTo win: check off every objective before the period ends.\nTry first: %s\n%s\n%s\n\nFormat: %s     Seating: %s     Period: %s     Badge: %s\nBuilt: %s\n\nObjectives:\n%s") % [
 		tr(str(_scenario.get("title", "Lesson"))),
 		names.size(), ", ".join(names), tr(first_move),
 		tr(Game.scenario_signature(_scenario)),
 		tr(Game.scenario_edge_label(_scenario)),
 		tr(FORMAT_NAMES.get(str(_scenario.get("format", "")), str(_scenario.get("format", "?")))),
 		tr(SEATING_NAMES.get(str(_scenario.get("arrangement", "")), str(_scenario.get("arrangement", "?")))),
-		int(_scenario.get("period_seconds", 120)), tr(str(_scenario.get("badge", "")).capitalize()),
+		"%d:%02d" % [seconds / 60, seconds % 60], tr(str(_scenario.get("badge", "")).capitalize()),
 		src, objs]
 	if _validation != null:
 		if errors.is_empty():

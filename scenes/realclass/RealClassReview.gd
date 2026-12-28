@@ -142,12 +142,17 @@ func lanes() -> Array:
 	for e in _work.log:
 		if not e["who"] in who:
 			who.append(e["who"])
+	for e in _work.stood:
+		if e["to"] - e["t"] >= 3.0 and not e["who"] in who and e["who"] != talker:
+			who.append(e["who"])
 	who.sort_custom(func(a, b): return Casting.pupils().find(a) < Casting.pupils().find(b))
 	return who + [talker]
 
 ## One row for each pupil something happened with: waiting in yellow, talking in purple, you beside them in green.
 func _draw_lanes(n: Control) -> void:
-	var span := maxf(float(model.T["work"]["length"]), model.t)
+	var span := maxf(float(model.T["work"]["length"]), model.t + 0.1)
+	for e in _work.stood:
+		span = maxf(span, float(e["to"]))
 	var x0 := 128.0
 	var w := n.size.x - x0
 	var f := get_theme_default_font()
@@ -161,6 +166,9 @@ func _draw_lanes(n: Control) -> void:
 		n.draw_rect(Rect2(x0, y + 10, w, 22), Color("e9dcc0"))
 		if who[i] == talker:
 			var from := -1.0
+			for e in _work.stood:
+				if e["who"] == talker and e["to"] - e["t"] >= 3.0:
+					n.draw_rect(Rect2(x0 + float(e["t"]) / span * w, y + 12, (float(e["to"]) - float(e["t"])) / span * w, 18), DID)
 			for e in model.log + [{"t": model.t, "what": "end"}]:
 				if e["what"] in ["start", "back"]:
 					from = float(e["t"])
@@ -171,6 +179,9 @@ func _draw_lanes(n: Control) -> void:
 				if e["what"] in ["near", "say", "paper", "seat", "job", "name"]:
 					n.draw_rect(Rect2(x0 + float(e["t"]) / span * w - 1.0, y + 12, 5, 18), DID)
 			continue
+		for e in _work.stood:
+			if e["who"] == who[i] and e["to"] - e["t"] >= 3.0:
+				n.draw_rect(Rect2(x0 + float(e["t"]) / span * w, y + 12, (float(e["to"]) - float(e["t"])) / span * w, 18), DID)
 		var up := -1.0
 		var by := -1.0
 		var still := -1.0                                 # stuck, no hand yet
@@ -180,7 +191,7 @@ func _draw_lanes(n: Control) -> void:
 			if still >= 0.0 and what in ["hand", "visit", "done", "end"]:
 				n.draw_rect(Rect2(x0 + still / span * w, y + 12, maxf(3.0, (t - still) / span * w), 18), Color("f3d998"))
 				still = -1.0
-			if up >= 0.0 and what in ["visit", "down", "end"]:
+			if up >= 0.0 and what in ["visit", "down", "peer", "end"]:
 				n.draw_rect(Rect2(x0 + up / span * w, y + 12, maxf(3.0, (t - up) / span * w), 18), Color("e2ad3a"))
 				up = -1.0
 			if by >= 0.0 and what in ["left", "tick", "done", "end"]:
@@ -216,6 +227,9 @@ func visits() -> Array:
 					key = "v_going" if e["going"] and not after.is_empty() and after[0]["what"] == "done" else "v_left"
 				elif e["what"] == "tick":
 					key = ("v_nod" if int(e["over"]) == 0 else "v_nod_over") if e["right"] else "v_tick"
+					var began: Array = _work.log.filter(func(d): return d["who"] == e["who"] and d["what"] in ["hand", "stuck"] and d["t"] <= e["t"])
+					if key == "v_nod" and not began.is_empty() and began[-1]["kind"] != "fine":      # it was not fine before you came
+						key = "v_nod_with"
 				elif int(e.get("over", 0)) > 0:
 					key = "v_over"
 				for i in range(said.size() - 1, -1, -1):
@@ -223,11 +237,13 @@ func visits() -> Array:
 						said[i]["text"] += " " + Lines.say(key).format({"name": name_})
 						break
 				continue
+			"peer":
+				t = Lines.say("v_peer").format({"name": name_, "friend": Lines.names([e["by"]])})
 			"down":
 				t = Lines.say("v_down").format({"name": name_, "s": int(e["wait"])})
 			_:
 				continue
-		said.append({"t": e["t"], "text": t, "noise": e["what"] == "down", "who": e["who"]})
+		said.append({"t": e["t"], "text": t, "noise": false, "hand": e["what"] == "down", "who": e["who"]})
 	return said
 
 func _sheet(head: String) -> void:
@@ -238,7 +254,7 @@ func _sheet(head: String) -> void:
 	card.position = Vector2(80, 8)
 	card.size = Vector2(800, 524)
 	_page.add_child(card)
-	_text(_page, Lines.say(head), Rect2(LEFT, 26, WIDE, 26), 18, INK).add_theme_font_override("font", UiKit.pixel_font())
+	_text(_page, Lines.say(head), Rect2(LEFT, 22, WIDE, 32), 22, INK).add_theme_font_override("font", UiKit.pixel_font())
 	_y = 62.0
 
 func _tall(t: String, w: float, px: int) -> float:
@@ -257,7 +273,7 @@ func _fill() -> void:
 		var tall := _tall(t, LEFT + WIDE - x, 13 if d.has("head") else 14)
 		if d.has("face"):
 			tall = maxf(tall, 44.0)
-		var need := tall + (30.0 if d.has("head") else 0.0)          # a heading never stands alone at the bottom
+		var need := tall + (2.2 * _tall("A", WIDE, 14) + 6.0 if d.has("head") else 0.0)          # a heading never stands alone at the bottom
 		if _y + need > FLOOR:
 			break
 		_todo.pop_front()
@@ -269,7 +285,9 @@ func _fill() -> void:
 			var mark := Control.new()                     # the same marks as on the strip above
 			mark.position = Vector2(LEFT, _y)
 			mark.draw.connect(func():
-				if d["noise"]:
+				if d.get("hand", false):
+					mark.draw_rect(Rect2(1, 6, 11, 11), Color("e3a833"))       # yellow, like the raised hands above
+				elif d["noise"]:
 					mark.draw_rect(Rect2(1, 6, 11, 11), NOISE)
 				else:
 					mark.draw_colored_polygon(PackedVector2Array([Vector2(1, 16), Vector2(12, 16), Vector2(6.5, 7)]), DID))
@@ -324,6 +342,22 @@ func _buttons(what: Array) -> void:
 		b.size = Vector2(228, 62)
 		b.disabled = true                               # a last tap on the board must not skip this page
 		_held.append(b)
+
+## The lesson's own Leave lies under this page, so the same button stands here beside the card.
+## Like the others it opens only when the hands are off the board.
+func keep(under: Button) -> void:
+	under.visible = false
+	var b := Hands.unlogged(Button.new())
+	b.text = under.text
+	b.name = "Leave"
+	b.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	UiKit.style_button(b, UiText.fs(14))
+	b.pressed.connect(closed.emit)
+	add_child(b)
+	b.position = under.position + _page.position
+	b.size = Vector2(68, 62)
+	b.disabled = true
+	_held.append(b)
 
 ## The next page: the question, what the class heard, and what you tried. Same rule as the first:
 ## what happened, and nothing about what should have.

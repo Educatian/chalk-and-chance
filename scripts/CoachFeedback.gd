@@ -6,6 +6,7 @@ extends RefCounted
 ## {turn, tag, targets, construct, reaction, meter, student?, note?}.
 
 ## Per-tag coaching content. "better" names the alternative move tag for a miss.
+const Edition = preload("res://scripts/Edition.gd")
 const MOVES := {
 	# 1:1 encounter / gym
 	"elicit": {"label": "Elicit", "glow": "You asked instead of telling. Now you can see their thinking and teach to it.",
@@ -44,7 +45,7 @@ const MOVES := {
 		"starter": "\"Let me show it a different way, with the fraction strips.\""},
 	"poll": {"label": "Check", "glow": "You checked the whole room. Now you know instead of guessing.",
 		"miss": "The check didn't lead to anything. Use what it shows you.", "better": "reexplain",
-		"starter": "\"Thumbs up, sideways, or down: which fraction is bigger, 1/3 or 1/4?\""},
+		"starter": "\"Everyone, fingers up: 3 if one third is bigger, 4 if one fourth is.\""},
 	# group check-in
 	"observe": {"label": "Observe", "glow": "You watched before stepping in, so your next move fit the group.",
 		"miss": "You watched for too long. The mistake was already out there.", "better": "press",
@@ -59,6 +60,13 @@ const MOVES := {
 		"miss": "Everyone was already getting a turn, so there was nothing to rebalance.", "better": "probe",
 		"starter": "\"Sam, what do you think about Talia's idea?\""},
 }
+
+## A silence of three seconds or more that opened no path by itself. The page praised it when it happened,
+## so nothing later calls it a miss (new edition).
+static func good_wait(m: Dictionary) -> bool:
+	if not Edition.on() or str(m.get("tag", "")) != "wait" or bool(m.get("targets", false)) or str(m.get("fit", "miss")) != "miss":
+		return false
+	return bool(m["wait_ok"]) if m.has("wait_ok") else m.has("fit") and str(m.get("note", "")) == ""
 
 ## -> {glow, grow, pattern, focus, summary}. Empty dict when there is nothing to coach.
 static func analyze(moves: Array) -> Dictionary:
@@ -76,10 +84,14 @@ static func analyze(moves: Array) -> Dictionary:
 		var ok := bool(m.get("targets", false))
 		if ok and glow.is_empty():
 			glow = _line(m, true)
-		if not ok:
-			misses_by_tag[tag] = int(misses_by_tag.get(tag, 0)) + 1
+		if not ok and not good_wait(m):
+			if not Edition.on() or str(m.get("fit", "")) != "early":      # the right move too soon is no habit
+				misses_by_tag[tag] = int(misses_by_tag.get(tag, 0)) + 1
 			if grow.is_empty():
 				grow = _line(m, false)
+				var at := clean.find(m)
+				if Edition.on() and tag in ["observe", "probe", "press", "redistribute"] and at > 0 and str(clean[at - 1]["tag"]) == tag:
+					grow["text"] = "You had just made the same move. Twice in a row does nothing new."
 	# Prefer the LAST productive move as the glow (most recent success is most memorable).
 	for i in range(clean.size() - 1, -1, -1):
 		if bool(clean[i].get("targets", false)):
@@ -99,11 +111,17 @@ static func analyze(moves: Array) -> Dictionary:
 		else:
 			pattern = "You fell back on %s %d times and it didn't land. Next time, try %s instead." % [
 				_label(worst_tag), worst_n, _label(alt)]
+	if Edition.on() and worst_tag != "" and worst_tag == str(grow.get("better", "")):
+		pattern = ""                        # never "try Elicit" and "stop using Elicit" on one card
+		worst_n = 0
 	var focus := _focus_for(grow, worst_tag, worst_n)
+	if Edition.on() and not focus.is_empty() and not grow.is_empty() and str(grow["tag"]) != str(focus["tag"]) \
+			and clean.filter(func(m): return str(m["tag"]) == str(focus["tag"]) and bool(m.get("targets", false))).size() >= 2:
+		focus["text"] = "Try %s once in place of %s." % [_label(str(focus["tag"])), str(grow["label"])]      # they can already do it
 	var hits := 0
 	for m in clean:
-		if bool(m.get("targets", false)):
-			hits += 1
+		if bool(m.get("targets", false)) and not (Edition.on() and str(m.get("meter", "")).contains("asked again")):
+			hits += 1                        # asking the same student again is noted, it does not land
 	return {
 		"glow": glow, "grow": grow, "pattern": pattern, "focus": focus,
 		"ways": _ways_lines(clean),
@@ -186,6 +204,10 @@ static func _line(m: Dictionary, ok: bool) -> Dictionary:
 		"text": str(info.get("glow" if ok else "miss", "")),
 		"note": str(m.get("note", "")),
 	}
+	if ok and tag == "present" and Edition.on():
+		d["text"] = "That step landed, and they could follow it."
+	if tag == "wait" and Edition.on():
+		d["note"] = ""                       # the sentence above says it already
 	if not ok and str(m.get("fit", "")) == "early":
 		var nxt := str(m.get("note", "")).get_slice("first ", 1).get_slice(" ", 0).to_lower()
 		d["text"] = "That move works for %s, just not yet. Set it up first." % (who if who != "" else "this student")

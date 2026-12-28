@@ -24,6 +24,7 @@ const ThinkRing = preload("res://scripts/ThinkRing.gd")
 const ResultsCard = preload("res://scripts/ResultsCard.gd")
 const EncounterStage = preload("res://scenes/encounter/EncounterStage.gd")
 const TalkLayout = preload("res://scenes/encounter/TalkLayout.gd")
+const Edition = preload("res://scripts/Edition.gd")
 const METER_W := 84.0            # authored width of a meter bar
 ## v2 layout (480x270 authored = 1 unit per texel): portrait panel left, meters and the
 ## student's line in chalkboard panels right, verdict + coach line, move buttons below.
@@ -154,6 +155,7 @@ var _mic_btn: Button = null
 var _continue_btn: Button = null
 var _type_mode: bool = false
 var _item_buttons: Array = []
+var _quiet_focus := false
 var _wait_item_ready := false
 var _practice_goal_active := false
 # Turn-resolution beat: while a beat plays, result/coach text is held and revealed in order.
@@ -165,6 +167,7 @@ var _meters_live := false      # false while building: bars snap; true after: ba
 var _meter_delay := 0.0
 var _meter_nodes: Array = []
 var _result_card: Control = null
+var _ed: Node = null              # NewTalk: all of the new edition here; null in the usual one
 
 func _ready() -> void:
 	_apply_upgrade_baselines()
@@ -194,6 +197,8 @@ func setup(data: Dictionary) -> void:
 	_scaffold = Scaffold.level_for(Scaffold.skills_for_moves(win_moves))
 	_apply_scaffold()
 	_refresh_praise_hint()
+	if _ed != null:
+		_ed.begin()
 	_maybe_prompt_notice()   # B2: the strip names this student
 
 ## Warm demander / care ethic: a relationship built in earlier periods carries over and
@@ -297,7 +302,7 @@ func _apply_scaffold() -> void:
 		_scaffold_badge.clip_text = true
 		_scaffold_badge.add_theme_color_override("font_outline_color", Color("221a2c"))
 		_scaffold_badge.add_theme_constant_override("outline_size", 6)
-		_scaffold_badge.size = Vector2(76, 10)
+		_scaffold_badge.size = Vector2(120, 10)
 		_scaffold_badge.mouse_filter = Control.MOUSE_FILTER_PASS
 		PixelUi.scale_tree(_scaffold_badge, UI_SCALE)
 	_scaffold_badge.text = Scaffold.badge_text(int(_scaffold["level"]), _stepped_in)
@@ -322,16 +327,21 @@ func _apply_scaffold() -> void:
 				_set_coach("")
 
 func _refresh_intro() -> void:
-	var show_need := _support_level() >= Scaffold.PARTIAL
+	var show_need := _support_level() >= Scaffold.PARTIAL and _ed == null   # the new edition tells it afterwards
 	if _name_label != null:
 		_name_label.text = ("ENCOUNTER  -  %s  (%s)" % [display_name, target_concept]) if show_need else "ENCOUNTER  -  %s" % display_name
 	if _need_label != null:
 		_need_label.text = ("Need: %s" % target_concept) if show_need else "Need: read %s's cues" % display_name
 	if _student_name_label != null:
 		_student_name_label.text = display_name
+	if _ed != null and not _ed.turns.is_empty():
+		return                                # support changed mid-talk: their last words and face stay
 	if opening_line != "":
-		_set_dialogue("%s: \"%s\"" % [display_name, opening_line])
-		TTSClient.speak(persona_id, opening_line, "neutral")
+		if opening_line.begins_with("("):                # what you see, not what they say
+			_set_dialogue("%s: %s" % [display_name, tr(opening_line)])
+		else:
+			_set_dialogue("%s: \"%s\"" % [display_name, opening_line])
+			TTSClient.speak(persona_id, opening_line, "neutral")
 	_update_portrait("neutral")
 
 func _refresh_backdrop() -> void:
@@ -488,10 +498,13 @@ func _build_ui() -> void:
 		b.size = Vector2(bw, 35)   # re-apply once themed fonts resolve in the tree
 		_buttons.append(b)
 	if not _buttons.is_empty():
+		_quiet_focus = Edition.on()      # the first button only holds the focus; its help would read as advice
 		_buttons[0].grab_focus()
+		_quiet_focus = false
 
 	# Free-text input (hidden until the player toggles to Type mode), sharing the move row.
 	_text_input = LineEdit.new()
+	_text_input.keep_editing_on_text_submit = true      # the next sentence can be typed at once
 	_text_input.position = Vector2(8, 228)
 	_text_input.size = Vector2(270, 31)
 	_text_input.placeholder_text = "Type what you'd say..."
@@ -572,6 +585,10 @@ func _build_ui() -> void:
 	_talk.setup({"speech": _plates[2], "strip": _plates[3], "tab": _plates[4], "need": _need_label,
 		"bubble": _layer.get_node("DialogueBubble"), "dialogue": _dialogue, "coach": _coach, "result": _result,
 		"chip": _outcome_chip, "vee": vee, "stage": _stage, "has_items": not _item_buttons.is_empty()})
+	if Edition.on():
+		_ed = load("res://scenes/new_edition/NewTalk.gd").new()
+		add_child(_ed)
+		_ed.build(self)
 
 # --- hands on: pieces on the desk (optional, unscored) ------------------------------------------
 
@@ -597,11 +614,16 @@ func _open_mat() -> void:
 	if _pieces_btn == null or _resolved or (_mat != null and _mat.visible) or (_notice_panel != null and _notice_panel.visible):
 		return
 	if _mat == null:
-		_mat = PieceMat.new()
+		_mat = PieceMat.new() if _ed == null else _ed.make_mat(_piece_kind)
 		_mat.setup(_piece_kind)
 		_layer.add_child(_mat)
 		_mat.position = Vector2(16, 388)
-		_mat.closed.connect(_close_mat)
+		_mat.closed.connect(func():
+			_close_mat()
+			if _mat.has_method("total") and _mat.total(0) + _mat.total(1) > 0:
+				_set_result(tr("The pieces are on the desk, where you can both see them." if _ed != null else "The pieces are on the desk. Ask what they notice."))
+			elif _ed != null and _piece_kind == "decimals":
+				_set_result(tr("The number line is on the desk, where you can both see it.")))
 		_mat.lined_up.connect(func(): _stage.lean_in())
 		_mat.handled.connect(func(x01): _stage.glance(x01))
 	_mat.visible = true
@@ -646,6 +668,8 @@ func _build_item_row() -> void:
 	var y := 76.0
 	for id in GameState.equipped_item_ids():
 		var item_id := str(id)
+		if Edition.on() and not GameState.can_use_item(item_id, "encounter"):
+			continue                             # a grey box that never works here says nothing
 		var b := Button.new()
 		b.position = Vector2(x, y)
 		b.size = Vector2(32, 32)
@@ -727,6 +751,8 @@ func _toggle_input_mode() -> void:
 		return   # B2: read the student first
 	_type_mode = not _type_mode
 	_type_toggle.text = "Menu" if _type_mode else "Type"
+	if _type_toggle.has_node("MoveHint"):
+		_type_toggle.get_node("MoveHint").text = "pick a move" if _type_mode else "say it your way"
 	for b in _buttons:
 		b.visible = not _type_mode
 	if _text_input != null:
@@ -740,17 +766,24 @@ func _toggle_input_mode() -> void:
 			_buttons[0].grab_focus()
 	if _type_mode:
 		_set_result("Type it out. Offline, the game guesses which move you meant.")
+		if _ed != null and _outcome_chip != null:
+			_outcome_chip.visible = false            # the last verdict is not about this
+	elif _ed != null:
+		_set_result("Pick a move.")
+		_outcome_chip.visible = false
 
 func _start_voice_input() -> void:
 	if _text_input == null:
 		return
+	if _ed != null:
+		_outcome_chip.visible = false            # the last verdict is not about this
 	if VoiceInput.start_for_line_edit(_text_input):
 		_set_result("Listening... go ahead.")
 	else:
 		_set_result("This browser can't use the mic.")
 
 func _preview_move(tag: String) -> void:
-	if _busy or _resolved or _support_level() < Scaffold.PARTIAL:
+	if _busy or _resolved or _quiet_focus or _support_level() < Scaffold.PARTIAL:
 		return
 	_set_result(str(MOVE_HELP.get(tag, "")))
 
@@ -855,7 +888,7 @@ func _process(_delta: float) -> void:
 			_long_fired = true
 			engagement = clampf(engagement + Tuning.WT_LONG_ENGAGEMENT, 0.0, 100.0)
 			_refresh_meters()
-			Juice.float_text(_layer, tr("drifting"), _ring.position + Vector2(_ring.size.x * 0.5 - 30, _ring.size.y - 40), Color("aab6c8"), UiText.fs(14))
+			Juice.float_text(_layer, tr("drifting"), _ring.position + Vector2(_ring.size.x * 0.5 - 30, -26), Color("fdf8ea"), UiText.fs(14))
 			Telemetry.log_event({"event": "wait_too_long", "scenario_id": str(Game.current_scenario_id),
 				"persona_id": persona_id, "turn": _turns, "idle_ms": idle, "engagement_delta": Tuning.WT_LONG_ENGAGEMENT})
 
@@ -914,7 +947,8 @@ func _on_move(tag: String) -> void:
 	# Connect is handled locally: it is deterministic asset/relationship state, not an
 	# LLM round-trip. First press NOTICES the asset (attend/interpret); the next CONNECTS.
 	if tag == "connect":
-		_do_connect()
+		if _ed == null or not _ed.connect_move():
+			_do_connect()
 		return
 	_dispatch_move(tag, "")
 
@@ -931,6 +965,13 @@ func _on_type_submit(text: String = "") -> void:
 		return
 	var line := (text if text != "" else (_text_input.text if _text_input != null else "")).strip_edges()
 	if line == "":
+		return
+	var talk := load("res://scripts/TeacherTalk.gd")
+	if talk.hurts(line) or talk.wrong_math(line) or not talk.makes_sense(line, [display_name]):      # no turn is spent on it
+		_result.text = "That would hurt them. Say it another way." if talk.hurts(line) else "Check the math in that before you say it to them." if talk.wrong_math(line) else "They didn't catch that. Say it as you would in class."
+		if _ed != null and _outcome_chip != null:
+			_outcome_chip.visible = false
+		Sfx.play("bump", -6.0)
 		return
 	if _text_input != null:
 		_text_input.clear()
@@ -992,17 +1033,19 @@ func _maybe_prompt_notice() -> void:
 	if _resolved or _thinking:
 		return
 	if _notice_panel != null and _notice_panel.visible:
-		(_notice_panel.get_node("Q") as Label).text = tr("Read %s first: what do you notice?") % display_name
+		(_notice_panel.get_node("Q") as Label).text = tr("Read %s first: what do you notice?" if _ed == null else "Look at %s before you go on: what do you notice?") % display_name
+		return
+	if _ed != null and _shown_emotion == "neutral":      # a calm face shows nothing yet: no fair question
 		return
 	var truth: Array = Tuning.NOTICE_TRUTH.get(_shown_emotion, ["distracted"])
 	var cat := str(truth[0])
-	if cat == _noticed_cat or _notice_prompts >= Tuning.NOTICE_MAX_PROMPTS:
+	if cat == _noticed_cat or _notice_prompts >= (4 if _ed != null else Tuning.NOTICE_MAX_PROMPTS):
 		return
 	_notice_prompts += 1
 	_close_mat()
 	if _notice_panel == null:
 		_build_notice_panel()
-	(_notice_panel.get_node("Q") as Label).text = tr("Read %s first: what do you notice?") % display_name
+	(_notice_panel.get_node("Q") as Label).text = tr("Read %s first: what do you notice?" if _ed == null else "Look at %s before you go on: what do you notice?") % display_name
 	_notice_panel.visible = true
 	_notice_hidden = []
 	for b in _buttons + [_text_input, _send_btn, _mic_btn, _type_toggle, _pieces_btn]:   # the strip replaces the move row until you answer
@@ -1040,6 +1083,8 @@ func _build_notice_panel() -> void:
 
 func _on_notice(chip: String) -> void:
 	var truth: Array = Tuning.NOTICE_TRUTH.get(_shown_emotion, ["distracted"])
+	if _ed != null and _shown_emotion in ["engaged", "curious"]:     # drawn with open hands: busy with it, not there yet
+		truth = truth + ["confused"]
 	var right := chip in truth
 	_noticed_cat = str(truth[0])
 	_notice_panel.visible = false
@@ -1059,8 +1104,12 @@ func _on_notice(chip: String) -> void:
 		_release_result()
 	else:
 		Sfx.play("turn_neutral")
+		if _ed != null:
+			_outcome_chip.visible = false        # "Landed" was about the move, not about this reading
 		# One whole sentence per reading (a label dropped into a sentence reads badly in Korean).
-		_set_coach("Coach Vee: " + tr("Look again. Their face and posture say %s. Answer that." % str(Tuning.NOTICE_LABELS[str(truth[0])]).to_lower()))
+		if _ed != null and str(truth[0]) == "gets_it":
+			_set_coach("Coach Vee: " + tr("Look again. They're still with you and working on it. Answer that."))
+		else: _set_coach("Coach Vee: " + tr("Look again. Their face and posture say %s. Answer that." % str(Tuning.NOTICE_LABELS[str(truth[0])]).to_lower()))
 		_release_coach()
 	_ready_at_ms = Time.get_ticks_msec()   # the pause starts once you have read them
 
@@ -1068,7 +1117,7 @@ func _refresh_praise_hint() -> void:
 	if _praise_btn != null:
 		var ph := _praise_btn.get_node_or_null("MoveHint") as Label
 		if ph != null:
-			ph.text = tr("names what they just did") if _praise_specific() else tr("nothing to name yet")
+			ph.text = tr("name what they did") if _praise_specific() else tr("nothing to name yet")
 
 ## B3: praise is specific only when there is something nameable: the last move landed, or
 ## praise fits the student's path now (a designed "catch them doing it right" moment).
@@ -1077,7 +1126,16 @@ func _praise_specific() -> bool:
 		return true
 	return _pj != null and _pj.fits_now("praise")
 
+const STILL := {
+	"elicit": ["Um... give me a second.", "Um... where do I start?", "Can I look at it a bit more first?"],
+	"extend": ["Hm. I'd have to think about that.", "Um... can you say that again?", "I'm still stuck on this part."],
+	"revoice": ["I guess.", "Kind of.", "Um... maybe?"],
+	"wait": ["...um.", "...(looks at the paper again)", "...I'm still thinking."],
+}
+
 func _on_reply(resp: Dictionary) -> void:
+	if _ed != null:
+		_ed.before(resp)
 	var ptags: Array = resp.get("judge", {}).get("move_tags", [])
 	if ptags.size() > 0 and str(ptags[0]) == "praise":
 		var pj: Dictionary = resp.get("judge", {})
@@ -1086,6 +1144,8 @@ func _on_reply(resp: Dictionary) -> void:
 		if pj["praise_kind"] == "generic":
 			resp["meter_deltas"] = Tuning.PRAISE_GENERIC_DELTAS.duplicate()
 			resp["coach_tip"] = "That praise was generic. They hadn't done anything yet to name. Praise right after they show their thinking, and say what they did."
+			if _ed != null:
+				resp["coach_tip"] = tr("That praise was general. Praise right after they show their thinking, and say what they did.")
 	var before := _meter_snapshot()
 	_hold_text = true
 	_meter_delay = TURN_CUE_AT
@@ -1122,12 +1182,25 @@ func _on_reply(resp: Dictionary) -> void:
 		deltas["understanding"] = credit
 		_refresh_meters()
 		if str(fit["fit"]) == "early":
-			resp["coach_tip"] = "%s is the right idea for %s, just not yet: %s." % [tag0.capitalize(), display_name, str(fit["note"]).trim_prefix("right idea, too early: ")]
+			resp["coach_tip"] = tr("%s is the right idea for %s, just not yet. Try %s first.") % [tr(tag0.capitalize()), display_name,
+				PathJudge.first_moves(str(fit["note"]))]
 			_set_coach("Coach Vee: " + str(resp["coach_tip"]))
+		elif Edition.on() and LLMClient.last_offline and str(fit["fit"]) == "miss" and not bool(resp.get("cut", false)):
+			# the fixed offline tip praises the move whether or not it helped this student
+			resp["coach_tip"] = (tr("Good pause. Now ask about what they were working out.") if _pj.fits_now("elicit") else tr("Good pause, but they need something else first. Look at their face again.")) if tag0 == "wait" and bool(judge.get("wait_time_ok", false)) \
+				else tr("That didn't get %s any further. Look at the paper again and try another kind of move.") % display_name
+			_set_coach("Coach Vee: " + str(resp["coach_tip"]))
+		if Edition.on() and LLMClient.last_offline and not bool(resp.get("cut", false)) and not str(fit["fit"]) in ["", "advance"] and STILL.has(tag0) and (tag0 != "wait" or bool(judge.get("wait_time_ok", false))):
+			var flat: Array = STILL[tag0]          # a fixed line that sounds like a breakthrough would say the opposite
+			utter["text"] = tr(str(flat[(_turns + absi(hash(persona_id))) % flat.size()]))
+			resp["student_utterance"] = utter
+			_set_dialogue("%s: \"%s\"" % [display_name, str(utter["text"])])
 	_last_fit = fit
 	_update_contingency(targets, tag0)
 	_set_result(_result_text(tag0, targets, bool(judge.get("wait_time_ok", false)), deltas))
 	var kind := TurnBeat.outcome(targets, str(fit.get("fit", "")))
+	if Edition.on() and tag0 == "wait" and kind == TurnBeat.WRONG and bool(judge.get("wait_time_ok", false)):
+		kind = TurnBeat.PAUSE
 	Game.log_move(tag0, bool(judge.get("wait_time_ok", false)), targets)
 	# Accumulate the student's reply + the move outcome for coherence and adaptive coaching.
 	_transcript.append({"speaker": display_name, "text": str(utter.get("text", ""))})
@@ -1172,6 +1245,8 @@ func _on_reply(resp: Dictionary) -> void:
 	# Live ECD competency estimate (in-engine multivariate Elo over the same evidence).
 	Competency.observe(tag0, role_id, win_moves, judge, deltas)
 
+	if _ed != null:
+		_ed.after(resp, tag0, fit)
 	# Judgment, scoring and logging are done. Game state continues immediately (same
 	# timing as before); only the presentation is staged by the beat.
 	_play_turn_beat(kind, before)
@@ -1198,7 +1273,7 @@ func _do_connect() -> void:
 		_refresh_meters()
 		_refresh_bond()
 		var hint := asset_hint if asset_hint != "" else "You ask %s what they're into outside of class." % display_name
-		var look := "You stop and actually look at %s." % display_name
+		var look := (tr("You stop and actually look at %s.") if _ed != null else "You stop and actually look at %s.") % display_name
 		var tip := str(_persona_data.get("asset_use", ""))
 		if tip != "":
 			# A cast child: what they love goes in the box, what this role needs in the coach line.
@@ -1212,6 +1287,8 @@ func _do_connect() -> void:
 		else:
 			_set_coach("Coach Vee: %s  Press Connect again to tie the lesson to it." % hint)
 		_update_portrait("thinking")
+		if _ed != null:
+			_ed.connected(true)
 		_play_turn_beat(TurnBeat.NEUTRAL, before)
 		_arm_turn()
 		return
@@ -1238,6 +1315,8 @@ func _do_connect() -> void:
 		"reaction": line, "meter": "Rapport up | Engagement up", "student": display_name,
 		"fit": str(cfit.get("fit", "")), "path": str(cfit.get("path_label", ""))})
 	_update_portrait("excited" if connect_resolves else "thinking")
+	if _ed != null:
+		_ed.connected(false)
 	var ckind := TurnBeat.RIGHT if (connect_resolves or connect_advances) else TurnBeat.NEUTRAL
 	_play_turn_beat(ckind, before)
 	if connect_resolves and understanding >= WIN_UNDERSTANDING:
@@ -1268,7 +1347,10 @@ func _update_contingency(targets: bool, tag: String) -> void:
 		if _pj != null and not _pj.paths.is_empty():
 			var p: Dictionary = _pj.paths[0]
 			way = " One way in: %s (start with %s)." % [str(p.get("label", "")), str((p["steps"] as Array)[0][0]).capitalize()]
-		_set_coach("Coach Vee steps in: %s needs %s.%s" % [display_name, target_concept.to_lower(), way])
+		if _ed != null and way != "":        # inside another sentence: translated here or not at all
+			var p: Dictionary = _pj.paths[0]
+			way = tr(" One way in: %s (start with %s).") % [tr(str(p.get("label", ""))), tr(str((p["steps"] as Array)[0][0]).capitalize())]
+		_set_coach("Coach Vee steps in: %s needs %s.%s" % [display_name, target_concept.to_lower(), way] if _ed == null else _ed.step_in_line(way))
 		Telemetry.log_event({"event": "scaffold_step_in", "persona_id": persona_id, "scenario_id": str(Game.current_scenario_id), "level": int(_scaffold["level"])})
 
 func _check_win(targets: bool, tags: Array) -> bool:
@@ -1290,19 +1372,22 @@ func _win(route: String = "reasoning") -> void:
 	_resolved = true
 	_busy = true
 	_disable_moves()
+	if _ed != null:
+		_ed.won()
+	var earned := target_badge if _ed == null or _ed.clears() else ""   # new edition: a D finishes the talk without the badge
 	Telemetry.log_event({"event": "resolve", "scenario_id": str(Game.current_scenario_id), "persona_id": persona_id, "route": route,
-		"turns": _turns, "understanding": understanding, "badge": target_badge,
+		"turns": _turns, "understanding": understanding, "badge": earned,
 		"bond": GameState.bond(persona_id)})
 	Telemetry.upload_competency()
 	Telemetry.flush()   # push this lesson's events to the learner's cloud account
-	var reward := GameState.award_badge(target_badge)
+	var reward := GameState.award_badge(earned) if earned != "" else {}
 	if _practice_goal_active:
 		GameState.add_teacher_xp(35, "practice_goal:%s" % str(Game.current_scenario_id))
 	var run_record := GameState.record_leaderboard({
 		"scenario_id": str(Game.current_scenario_id),
 		"title": str(_scenario_context.get("title", display_name)),
 		"mode": "1:1 Encounter",
-		"badge": target_badge,
+		"badge": earned,
 		"score": int(round(understanding * 100.0)) + maxi(0, 42 - _turns * 4) + int(round(GameState.bond(persona_id) * 30.0)),
 		"detail": "%s reached in %d turns; bond %d%%" % [display_name, _turns, int(round(GameState.bond(persona_id) * 100.0))],
 		"level_up": bool(reward.get("level_up", false)),
@@ -1373,14 +1458,14 @@ func _show_session_complete_panel(badge_id: String, reward: Dictionary, run_reco
 	var parts := _result_parts()
 	var weak := ResultsCard.weakest(parts)
 	var rank := str(run_record.get("rank", "-"))
-	var card := ResultsCard.build(_layer, {
+	var data := {
 		"title": "Done with %s  ·  score %d" % [display_name, int(run_record.get("score", 0))],
 		"rank": rank,
 		"verdict": ResultsCard.verdict(rank, str(parts[weak]["label"])),
 		"parts": parts,
 		"rewards": {"badge": badge_id if bool(reward.get("badge_new", false)) else "",
 			"caption": "First clear reward" if bool(reward.get("badge_new", false)) else "Completion",
-			"none": tr("You already have the %s badge.") % tr(badge_id.capitalize()),
+			"none": tr("You already have the %s badge.") % tr(badge_id.capitalize()) if _ed == null else tr("The lesson's badge comes with the bell."),
 			"level_up": bool(reward.get("level_up", false)),
 			"level_after": int(reward.get("level_after", GameState.teacher_level)), "items": reward.get("items_awarded", {})},
 		"moments": _pivotal_moments(),
@@ -1396,7 +1481,8 @@ func _show_session_complete_panel(badge_id: String, reward: Dictionary, run_reco
 			Music.duck(false),
 		"buttons": [{"label": "Return to room", "primary": true,
 			"cb": func(): SceneRouter.change_scene("res://scenes/overworld/Overworld.tscn")}],
-	})
+	}
+	var card := ResultsCard.build(_layer, data if _ed == null else _ed.card(data))
 	card.name = "SessionComplete"
 	_result_card = card
 	for b in card.find_children("*", "Button", true, false):
@@ -1417,12 +1503,13 @@ func _result_parts() -> Array:
 			landed += 1
 	var u := int(round(understanding * 100.0))
 	var pace := maxi(0, 42 - _turns * 4)
+	var shown: int = _turns if _ed == null else _ed.count()
 	var bond_pts := int(round(GameState.bond(persona_id) * 30.0))
 	return [
 		{"label": "Understanding", "frac": u / 100.0, "value": "%d" % u,
 			"cause": tr("{landed} of {total} moves landed on their path").format({"landed": landed, "total": _move_history.size()})},
 		{"label": "Pace", "frac": pace / 42.0, "value": "%d" % pace,
-			"cause": (tr("reached it in %d turn") if _turns == 1 else tr("reached it in %d turns")) % _turns},
+			"cause": (tr("reached it in %d turn") if shown == 1 else tr("reached it in %d turns")) % shown},
 		{"label": "Bond", "frac": bond_pts / 30.0, "value": "%d" % bond_pts,
 			"cause": "they trust you more now" if bond_pts >= 10 else "not much connection yet"},
 	]
@@ -1445,10 +1532,10 @@ func _pivotal_moments() -> Array:
 	picks.sort()
 	var out: Array = []
 	for i in picks:
-		out.append(_moment_line(_move_history[i]))
+		out.append(_moment_line(_move_history[i], i))
 	return out
 
-func _moment_line(m: Dictionary) -> Dictionary:
+func _moment_line(m: Dictionary, i: int = -1) -> Dictionary:
 	var fit := str(m.get("fit", ""))
 	var tag := str(m.get("tag", ""))
 	var said := str(m.get("reaction", ""))
@@ -1456,22 +1543,28 @@ func _moment_line(m: Dictionary) -> Dictionary:
 		said = said.substr(0, 54).strip_edges() + "…"
 	var why := ""
 	var kind := "neutral"
-	match fit:
+	match fit if not CoachFeedback.good_wait(m) else "pause":
+		"pause":
+			why = "a good pause; they needed a question after it"
 		"advance":
 			kind = "right"
 			why = ("it fit where they were (%s)" % str(m["path"]).to_lower()) if str(m.get("path", "")) != "" else "it fit where they were"
 		"early":
 			kind = "early"
 			why = str(m.get("note", "")) if str(m.get("note", "")) != "" else "right idea, too early"
+		"miss" when _ed != null and tag == "connect":
+			why = "it built trust"
 		"miss":
 			kind = "wrong"
 			why = str(m.get("note", "")) if str(m.get("note", "")) != "" else "it wasn't what they needed"
 		_:
 			why = "it kept the conversation open"
-	return {"kind": kind, "text": "Turn %d  %s  ->  \"%s\"  ->  %s." % [int(m.get("turn", 0)), tr(tag.capitalize()), said, _tr_reason(why)]}
+	return {"kind": kind, "text": "Turn %d  %s  ->  \"%s\"  ->  %s." % [int(m.get("turn", 0)) if _ed == null else _ed.numbers.get(i, int(m.get("turn", 0))), tr(tag.capitalize()), said, _tr_reason(why)]}
 
 ## A reason built from a PathJudge note or path label, translated piece by piece.
 func _tr_reason(why: String) -> String:
+	if why.begins_with("right idea, too early: first "):
+		return tr("right idea, too early: try %s first") % PathJudge.first_moves(why)
 	var cut := why.find(": ")
 	if cut > 0:
 		var head := why.substr(0, cut)
@@ -1513,6 +1606,8 @@ func _result_text(tag: String, targets: bool, wait_ok: bool, deltas: Dictionary)
 	var rapport_delta := int(round(float(deltas.get("trust", 0.0)) * 100.0))
 	var order_delta := int(round(float(deltas.get("order", 0.0)) * 100.0))
 	if understanding_delta != 0:
+		if _ed != null:
+			parts.clear()                    # the bar shows the total: one number is enough
 		parts.append("Understanding %s" % _signed(understanding_delta))
 	if engagement_delta != 0:
 		parts.append("Engagement %s" % _signed(engagement_delta))
@@ -1531,7 +1626,7 @@ func _result_text(tag: String, targets: bool, wait_ok: bool, deltas: Dictionary)
 	elif fit_kind == "early":
 		parts.append("Right idea, too early")
 	elif tag != "":
-		parts.append("Not the move %s needs yet" % display_name)
+		parts.append(("Good pause. Now ask %s something" % display_name if _ed == null or _pj.fits_now("elicit") else "Good pause") if tag == "wait" else "Not the move %s needs yet" % display_name)
 	if _last_input_mode == "free_text":
 		parts.append("read as %s" % tag.capitalize())
 	# Each part is its own catalogue key; the joined line would match none.
@@ -1651,7 +1746,13 @@ func _move_gloss(tag: String) -> String:
 		"extend": return "Okay. And what if you take that one step further?"
 		"revoice": return "So what you're saying is..."
 		"tell": return "Here, let me just show you how it works."
-		"praise": return "You walked me through how you got that. That's what I want to see." if _praise_specific() else "Good job!"
+		"praise":
+			if not _praise_specific():
+				return "Good job!"
+			# new edition: only thank them for explaining when they did
+			if _ed != null and not _move_history.any(func(m): return bool(m["targets"]) and str(m["tag"]) in ["elicit", "extend", "wait"]):
+				return "You stayed with this problem. That's what I want to see."
+			return "You walked me through how you got that. That's what I want to see."
 		"redirect": return "Hey, eyes back on the problem."
 		"wait": return "(waits quietly)"
 		"connect": return "What are you really good at outside of school?"
@@ -1660,6 +1761,8 @@ func _move_gloss(tag: String) -> String:
 func _affect_for(tags: Array) -> String:
 	if "tell" in tags:
 		return "withdrawn"
+	if _ed != null and ("revoice" in tags or "praise" in tags):
+		return "engaged"                      # "Yes, that's what I meant" is no puzzled face
 	if understanding >= 0.80:
 		return "excited"
 	if understanding >= 0.45:
@@ -1843,6 +1946,9 @@ func _display_result(t: String) -> String:
 			break
 	if verdict != "":
 		parts.push_front(verdict)
+	# Whole numbers or none: what does not fit is already floating beside its own bar.
+	while parts.size() > 1 and _result.size.x > 40.0 and _result.get_theme_font("font").get_string_size("  ·  ".join(parts), HORIZONTAL_ALIGNMENT_LEFT, -1, _result.get_theme_font_size("font_size")).x > _result.size.x - 6.0:
+		parts.pop_back()
 	return "  ·  ".join(parts)
 
 func _release_coach() -> void:
@@ -1872,7 +1978,7 @@ func _float_meter_deltas(before: Dictionary) -> void:
 ## readers are never stuck watching text trickle in. Handled in _input so the same press
 ## does not also fire the focused move button. Typing in the free-text box is left alone.
 func _input(event: InputEvent) -> void:
-	if not InputFeel.is_skip_press(event):
+	if not InputFeel.is_skip_press(event) or _ed != null and event is InputEventKey and event.keycode == KEY_ESCAPE:
 		return
 	if event is InputEventKey and _text_input != null and _text_input.has_focus():
 		return
@@ -1880,6 +1986,8 @@ func _input(event: InputEvent) -> void:
 		ResultsCard.reveal(_result_card)
 		get_viewport().set_input_as_handled()
 		return
+	if _ed != null and event is InputEventMouseButton and _ed.on_leave(event.position):
+		return                               # Leave works at the first press, whatever is still being written
 	var skipped := Juice.skip_beats(self)
 	for tw in [_dialogue_tween, _coach_tween]:
 		if tw != null and tw.is_valid() and tw.is_running():
@@ -1894,6 +2002,13 @@ func _input(event: InputEvent) -> void:
 
 ## Number keys 1-8 choose a move directly (menu mode only).
 func _unhandled_key_input(event: InputEvent) -> void:
+	if _ed != null and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+		if _type_mode:
+			_toggle_input_mode()
+		else:
+			_ed.leave()               # the same as its Leave button
+		get_viewport().set_input_as_handled()
+		return
 	if _notice_panel != null and _notice_panel.visible:
 		if InputFeel.press_hotkey(_notice_btns, event):
 			get_viewport().set_input_as_handled()

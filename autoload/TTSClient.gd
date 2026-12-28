@@ -98,7 +98,7 @@ func voice_status_label() -> String:
 
 func voice_status_detail() -> String:
 	if voice_gate_required and not voice_gate_unlocked:
-		return "Voice is off in the public demo. Use a voice passcode to turn it on."
+		return "Voice is off in the public demo."
 	if enabled:
 		return "Voice is on. The Sound switch mutes effects and student voices together."
 	return "Voice isn't set up on this server."

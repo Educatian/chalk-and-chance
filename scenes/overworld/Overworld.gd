@@ -1,6 +1,9 @@
 extends Node2D
+const BadgeMoment = preload("res://scenes/ui/BadgeMoment.gd")
 const Content = preload("res://scripts/Content.gd")
 const Cast = preload("res://scripts/Cast.gd")
+const CoachFeedback = preload("res://scripts/CoachFeedback.gd")
+const Edition = preload("res://scripts/Edition.gd")
 ## Top-down classroom (US-style rows of individual desks; students seated facing the
 ## viewer with a desk in front). Exposes walkability + NPC lookup for the grid-moving
 ## Player. See GAME_CONCEPT.md sections 3.1 and 9.1.
@@ -132,6 +135,42 @@ var INTERRUPTS := [
 	},
 ]
 
+## New edition: every seat is taken there, so nobody walks in late. These come instead.
+const MORE_INTERRUPTS := [
+	{
+		"text": "A phone buzzes in somebody's bag. Heads turn.",
+		"ladder": true,
+		"options": [
+			{"label": "Walk past the bag, keep talking", "dcomp": -2.0, "dnoise": -6.0, "ddis": 0, "tier": 1, "works": true,
+			 "coach": "You walked past and the phone went quiet. The lesson never stopped."},
+			{"label": "Look at the bag, then go on", "dcomp": -3.0, "dnoise": -2.0, "ddis": 0, "tier": 2, "works": true,
+			 "coach": "The look was enough. Walking past would have been quieter still."},
+			{"label": "Say quietly: \"Phones away, please\"", "dcomp": -4.0, "dnoise": 2.0, "ddis": 0, "tier": 3, "works": true,
+			 "coach": "It worked. You could have done it without a word, though."},
+			{"label": "Stop and ask whose phone it is", "dcomp": -10.0, "dnoise": 14.0, "ddis": 1, "tier": 4, "works": true,
+			 "coach": "Now everyone is talking about the phone. Keep teaching and settle it after class."},
+		],
+	},
+	{
+		"text": "The projector goes dark, and the task was on it.",
+		"options": [
+			{"label": "Write the task on the board and keep going", "dcomp": -6.0, "dnoise": 4.0, "ddis": 0,
+			 "coach": "Good. The lesson was never in the projector."},
+			{"label": "Stop and fix the projector", "dcomp": -11.0, "dnoise": 16.0, "ddis": 0,
+			 "coach": "They waited while you pushed buttons. Next time, write it up and fix it later."},
+		],
+	},
+	{
+		"text": "Rain starts hammering on the windows. Everybody looks outside.",
+		"options": [
+			{"label": "Let them look for ten seconds, then ask a question", "dcomp": -5.0, "dnoise": 3.0, "ddis": 0,
+			 "coach": "They had their look, and your question brought them back."},
+			{"label": "Talk louder over the rain", "dcomp": -10.0, "dnoise": 14.0, "ddis": 0,
+			 "coach": "You can't out-shout the rain. Give them a moment, then bring them back."},
+		],
+	},
+]
+
 const COLOR_BG := Color(0.10, 0.09, 0.12)
 const COLOR_FLOOR := Color(0.46, 0.37, 0.28)
 const COLOR_WALL := Color(0.20, 0.22, 0.30)
@@ -163,6 +202,7 @@ var _objective_toggle: Button = null
 var _hud: Node2D = null
 var _objective_plate: Panel = null
 var _objectives_open := false
+var _objectives_shut := false     # the player closed them, so they stay closed
 var _objective_toast_left := 0.0
 var _objective_quiet_left := 0.0
 var _coach_hold_left := 0.0       # an interrupt's coaching line stays up this long before room hints resume   # after the player toggles the panel, no auto-open toasts
@@ -182,6 +222,9 @@ var _next_interrupt := 9.0
 var _interrupt_clock_left := 0.0   # B4: seconds the clock still runs while a card is open
 var _lesson_over := false
 var _overlay: Control = null
+var _leave_btn: Button                # touch only: there is no Esc on a phone
+var _met_all := [-9999, 0.0]     # when every goal was last met, and the attention then
+var _room_note := ""        # the first missed goal, for the talk with Coach Vee
 var _pending_card := {}   # results card data, shown after the reflection step
 var _ambience: Node2D = null
 var _cam := Vector2.ZERO        # small camera lean toward the player (the whole class stays in frame)
@@ -190,6 +233,10 @@ var _room_support := 3     # B5: Scaffold level for room management (behavior_mg
 
 func _ready() -> void:
 	var cfg := _load_scenario(Game.current_scenario_id)
+	if Edition.on():        # talks take class time there, so the period is longer
+		cfg = cfg.duplicate()
+		cfg["period_seconds"] = Edition.period(float(cfg.get("period_seconds", PERIOD_SECONDS)))
+		INTERRUPTS = INTERRUPTS.filter(func(ev): return not str(ev["text"]).contains("walks in late")) + MORE_INTERRUPTS
 	_scenario_cfg = cfg
 	_scenario_title = str(cfg.get("title", "Lesson"))
 	_room_support = int(Scaffold.level_for(["behavior_mgmt"])["level"])
@@ -200,6 +247,7 @@ func _ready() -> void:
 		_period_left = float(Game.lesson.get("period_left", cfg.get("period_seconds", PERIOD_SECONDS)))
 		_composure = float(Game.lesson.get("composure", GameState.max_composure()))
 		_disruptions = int(Game.lesson.get("disruptions", 0))
+		_objectives_shut = bool(Game.lesson.get("goals_shut", false))
 	else:
 		Game.start_lesson(Game.current_scenario_id, float(cfg.get("period_seconds", PERIOD_SECONDS)))
 		_period_left = float(cfg.get("period_seconds", PERIOD_SECONDS))
@@ -232,7 +280,7 @@ func _ready() -> void:
 	for st in _npcs.keys():
 		_npcs[st]["offtask"] = float(ot_saved.get(_npcs[st]["persona_id"], 0.0))
 	_build_seating(occupied)
-	_spawn_player(Vector2i(11, 2))
+	_spawn_player(Game.lesson.get("teacher_at", Vector2i(11, 2)))
 	_add_badge_strip()
 	_build_hud()
 	UiText.keep_centered(self, DESIGN, ROOM_ORIGIN)
@@ -512,7 +560,7 @@ func _room_feedback(info: Dictionary, ot: float, near: bool, unseen: bool) -> vo
 	if node == null or fill == null:
 		return
 	if near and band < int(info.get("band", band)):
-		Juice.float_text(node, "calm", fill.position + Vector2(-2, -16), Color("7fe08a"), UiText.fs(12))
+		Juice.float_text(node, tr("calm"), fill.position + Vector2(-2, -16), Color("7fe08a"), UiText.fs(12))
 	info["band"] = band
 	var q: Label = info.get("q", null)
 	if q == null and unseen:
@@ -529,6 +577,76 @@ func _room_feedback(info: Dictionary, ot: float, near: bool, unseen: bool) -> vo
 		info["q"] = q
 	if q != null:
 		q.visible = unseen
+
+const FLARE_GAP := 10.0           # seconds between two flare-ups that count (new edition)
+var _flare_wait := 0.0
+
+## The plate has room for two digits.
+func _count_shown() -> String:
+	return str(_disruptions) if _disruptions < 100 else "99+"
+
+## New edition: the counter never goes up on its own. You see whose flare-up it was, where they sit.
+func _show_flare(info: Dictionary) -> void:
+	var node: Node2D = info.get("node", null)
+	var fill: ColorRect = info.get("fill", null)
+	if not Edition.on() or node == null or fill == null or node.has_node("Flare"):
+		return
+	var l := Label.new()
+	l.name = "Flare"
+	l.text = tr("acting up!")
+	l.z_index = 30
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_font_size_override("font_size", UiText.fs(13))
+	l.add_theme_color_override("font_color", Color("fff6dc"))
+	var plate := StyleBoxFlat.new()
+	plate.bg_color = Color("a83a34")
+	plate.border_color = Color("2a2030")
+	plate.set_border_width_all(2)
+	plate.content_margin_left = 6
+	plate.content_margin_right = 6
+	l.add_theme_stylebox_override("normal", plate)
+	node.add_child(l)
+	l.reset_size()
+	l.position = Vector2(roundf(-l.size.x * 0.5), DRIFT_FOOT - 60.0)
+	Juice.pop_in(l)
+	var off := l.create_tween()
+	off.tween_interval(1.6)
+	off.tween_callback(l.queue_free)
+	if _disrupt_label != null:
+		Juice.float_text(_hud_node(), "+1", _disrupt_label.position + Vector2(34, 4), Color("ff8a70"), UiText.fs(14))
+	Sfx.play("turn_wrong")
+	if _coach_hint != null:
+		_coach_hint.text = "Coach Vee: %s is acting up. Go stand near them." % str(info.get("display_name", "")) if _room_names_shown() else tr("Coach Vee: someone is acting up. Look for the red sign.")
+		_coach_hold_left = 4.0
+
+## New edition: everyone heard and half the period gone: from here on, waiting for the bell teaches nothing. You may end it.
+var _done_btn: Button = null
+func _offer_end() -> void:
+	var on: bool = Edition.on() and not input_locked and not _lesson_over and _npcs.size() > 0 and _engaged_count() >= _npcs.size() and _period_left > 8.0 and _period_left <= 0.67 * float(_scenario_cfg.get("period_seconds", PERIOD_SECONDS))
+	if on and _done_btn == null:
+		_done_btn = Hands.unlogged(Button.new())
+		_done_btn.name = "EndLesson"
+		_done_btn.text = "End the lesson"
+		_done_btn.position = Vector2(DESIGN.x - 184, DESIGN.y - 116)
+		_done_btn.size = Vector2(174, 62)
+		_done_btn.focus_mode = Control.FOCUS_NONE
+		_done_btn.add_theme_font_size_override("font_size", UiText.fs(14))
+		load("res://scenes/ui/HubUi.gd").apply_button_style(_done_btn, true)
+		_done_btn.z_index = 60
+		_done_btn.pressed.connect(func():
+			if not input_locked and not _lesson_over:
+				_end_lesson(true))
+		_hud_node().add_child(_done_btn)
+		Juice.pop_in(_done_btn)
+		if _coach_hint != null:
+			_coach_hint.text = "Coach Vee: you've heard everyone. Settle the room, then end the lesson when you like."
+			_coach_hold_left = 6.0
+	if _done_btn != null:
+		_done_btn.visible = on
+	elif Edition.on() and not input_locked and not _lesson_over and not Game.lesson.get("told_end", false) and _npcs.size() > 0 and _engaged_count() >= _npcs.size() and _coach_hint != null:
+		Game.lesson["told_end"] = true
+		_coach_hint.text = "Coach Vee: you've heard everyone. Keep the room together a little longer, then you can end the lesson."
+		_coach_hold_left = 6.0
 
 ## B5: name the drifting student in HUD text only while room support is Partial/Full.
 func _room_names_shown() -> bool:
@@ -645,7 +763,7 @@ func _add_rect(pos: Vector2, size: Vector2, color: Color, z: int) -> void:
 
 ## Shows earned badges as icons in the top-right (GAME_CONCEPT.md gym-badge progression).
 func _add_badge_strip() -> void:
-	var order := ["routine", "echo", "balance", "mirror", "insight"]
+	var order := BadgeMoment.ORDER
 	var got := order.filter(func(b): return GameState.has_badge(b)).size()
 	if got > 0:
 		_hud_plate(Vector2(DESIGN.x - 14.0 - got * 23.0, 3), Vector2(got * 23.0 + 10.0, 34), Color.WHITE, "plate")
@@ -811,19 +929,29 @@ func _spawn_npc(tile: Vector2i, persona_id: String, display_name: String) -> voi
 	tag.add_theme_color_override("font_outline_color", Color(0, 0, 0))
 	tag.add_theme_constant_override("outline_size", 4)
 	node.add_child(tag)
+	if Edition.on() and (Game.lesson.get("voiced", {}) as Dictionary).has(persona_id):      # who has been heard already
+		tag.add_theme_color_override("font_color", Color("8ff0a0"))
+		var tick := TextureRect.new()
+		tick.name = "Heard"
+		tick.texture = Art.tex(str(ResultsCard.ICONS["right"]))
+		tick.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		tick.position = Vector2(TILE * 0.5 - UiText.fs(13) * 0.31 * (display_name.length() + 1) - 18.0, TILE - 12.0)
+		tick.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tick.z_index = 8
+		node.add_child(tick)
 
 	# Off-task bar above the head (green = attentive, red = drifting).
 	var barbg := ColorRect.new()
-	barbg.size = Vector2(24, 4)
-	barbg.position = Vector2(4, head_y - 8)
-	barbg.color = Color(0, 0, 0, 0.55)
-	barbg.z_index = 6
+	barbg.size = Vector2(6, 26)                 # upright beside them: over the head it hid behind the next row's names
+	barbg.position = Vector2(-7, DRIFT_FOOT - 25.0)
+	barbg.color = Color(0, 0, 0, 0.6)
+	barbg.z_index = 9
 	node.add_child(barbg)
 	var barfill := ColorRect.new()
-	barfill.size = Vector2(0, 4)
-	barfill.position = Vector2(4, head_y - 8)
+	barfill.size = Vector2(4, 0)
+	barfill.position = Vector2(-6, DRIFT_FOOT)
 	barfill.color = Color(0.3, 0.8, 0.4)
-	barfill.z_index = 7
+	barfill.z_index = 9
 	node.add_child(barfill)
 
 	node.z_index = 1
@@ -832,6 +960,8 @@ func _spawn_npc(tile: Vector2i, persona_id: String, display_name: String) -> voi
 		"persona_id": persona_id, "display_name": display_name, "node": node,
 		"offtask": 0.0, "fill": barfill, "anim": char_spr,
 	}
+
+const DRIFT_FOOT := 18.0      # where the upright drift bar stands, from the top of the tile
 
 ## A bobbing "!" bubble just above an NPC's head to invite interaction.
 func _add_talk_emote(node: Node2D, head_y: float) -> void:
@@ -937,7 +1067,7 @@ func _build_hud() -> void:
 	_hud_text("PERIOD", Vector2(402, top + 3), UiText.HUD)
 	_clock_label = _hud_text("2:00", Vector2(402, top + 17), UiText.HUD_VALUE)
 	_hud_text("DISRUPTIONS", Vector2(472, top + 3), UiText.HUD)
-	_disrupt_label = _hud_text("0", Vector2(472, top + 17), UiText.HUD_VALUE, Color("e0a93a"))
+	_disrupt_label = _hud_text(_count_shown(), Vector2(472, top + 17), UiText.HUD_VALUE, Color("e0a93a"))
 	_hud_text(tr("HEARD"), Vector2(572, top + 3), UiText.HUD)
 	_equity_label = _hud_text("0/0", Vector2(572, top + 17), UiText.HUD_VALUE, Color("6fa8e8"))
 
@@ -989,7 +1119,7 @@ func _build_hud() -> void:
 	_interact_label = _hud_text("", Vector2(80, bot + 3), UiText.HUD, Color("ffd34e"))
 	_interact_label.size = Vector2(580, 18)
 	_interact_label.clip_text = true
-	var keys := _hud_text("Tap a student to talk" if InputFeel.is_touch() else "Arrows walk | Z talk | O goals | Esc leave",
+	var keys := _hud_text("Tap a student to talk" if InputFeel.is_touch() else "Arrows or click | Z talk | O goals | Esc leave",
 		Vector2(DESIGN.x - 290, bot + 3), UiText.HUD, Color("b9b7a8"))
 	keys.size = Vector2(276, 18)
 	keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -998,6 +1128,7 @@ func _build_hud() -> void:
 	_coach_hint.clip_text = true
 	if InputFeel.is_touch():                  # there is no Esc on a phone: the same question, from a button
 		var leave := Hands.unlogged(Button.new())
+		_leave_btn = leave
 		leave.text = "Leave"
 		leave.position = Vector2(DESIGN.x - 104, bot - 4)
 		leave.size = Vector2(96, 44)
@@ -1064,6 +1195,7 @@ func _fit_objective_plate() -> void:
 
 func _toggle_objectives_by_player() -> void:
 	_set_objectives_open(not _objectives_open, false)
+	_objectives_shut = Edition.on() and not _objectives_open
 	_objective_quiet_left = OBJ_PLAYER_QUIET_SECONDS
 
 func _set_objectives_open(open: bool, toast: bool) -> void:
@@ -1113,6 +1245,7 @@ func _process(delta: float) -> void:
 		_period_left = maxf(0.0, _period_left - dt)
 		if _clock_label != null:
 			_clock_label.text = "%d:%02d" % [int(_period_left) / 60, int(_period_left) % 60]
+	_show_reach()
 	if _lesson_over or input_locked:
 		return
 
@@ -1126,13 +1259,19 @@ func _process(delta: float) -> void:
 
 	# Interrupt events the teacher must triage.
 	_next_interrupt -= delta
+	if _next_interrupt <= 0.0 and Edition.on() and _period_left < 15.0:
+		_next_interrupt = 60.0                       # nobody walks in on the last seconds: the bell is next
 	if _next_interrupt <= 0.0:
 		_trigger_interrupt()
 		return
 
+	_flare_wait -= delta
+	_offer_end()
 	if not _npcs.is_empty():
 		var ptile: Vector2i = _player.current_tile()
 		var facing_up: bool = _player.facing == Vector2i(0, -1)   # writing at the board, back to class
+		if facing_up and Edition.on() and _npcs.keys().any(func(at): return at.y < ptile.y):
+			facing_up = false                        # you are looking at students, not at the board
 		if facing_up:
 			_back_secs += delta
 
@@ -1154,15 +1293,19 @@ func _process(delta: float) -> void:
 				ot += rise * delta
 			ot = clampf(ot, 0.0, 100.0)
 			if ot >= 100.0:
-				_disruptions += 1
-				if _disrupt_label != null:
-					_disrupt_label.text = str(_disruptions)
-				ot = 65.0                                # brief cooldown after a flare-up
+				ot = 40.0 if Edition.on() else 65.0      # brief cooldown after a flare-up; long enough there to win the room back
+				if not Edition.on() or _flare_wait <= 0.0:   # one at a time: a room left alone is one problem, not ten a second
+					_flare_wait = FLARE_GAP
+					_disruptions += 1
+					if _disrupt_label != null:
+						_disrupt_label.text = _count_shown()
+					_show_flare(info)
 			info["offtask"] = ot
 			_room_feedback(info, ot, dist <= PROX_TILES, facing_up and st.y > ptile.y and dist > PROX_TILES)
 			var fill: ColorRect = info.get("fill", null)
 			if fill != null:
-				fill.size = Vector2(24.0 * ot / 100.0, 4)
+				fill.size = Vector2(4, 24.0 * ot / 100.0)
+				fill.position.y = DRIFT_FOOT - fill.size.y
 				fill.color = Color(0.3, 0.8, 0.4).lerp(Color(0.9, 0.3, 0.25), ot / 100.0)
 			total += ot
 			if ot > worst:
@@ -1179,16 +1322,20 @@ func _process(delta: float) -> void:
 
 		# Room cue shares the bottom line with the talk prompt (talk prompt wins when facing a student).
 		# B5: at Light/Off support the HUD stops doing the noticing; read the postures.
-		if worst >= 45.0 and not _room_names_shown():
+		if Edition.on() and _flare_wait > FLARE_GAP - 4.0:
+			_room_cue = ""                           # the coach line names one student: not a second one above it
+		elif worst >= 45.0 and not _room_names_shown():
 			_room_cue = tr("Watch how they're sitting. That tells you who's drifting.")
 		elif worst >= 70.0:
-			_room_cue = "%s is drifting (%d%%). Get over there now." % [worst_name, int(worst)]
+			_room_cue = "%s is drifting. Get over there now." % worst_name if Edition.on() else "%s is drifting (%d%%). Get over there now." % [worst_name, int(worst)]
 		elif worst >= 45.0:
-			_room_cue = "%s is starting to drift (%d%%)." % [worst_name, int(worst)]
+			_room_cue = "%s is starting to drift." % worst_name if Edition.on() else "%s is starting to drift (%d%%)." % [worst_name, int(worst)]
 		else:
-			_room_cue = "Room's settled. Green bar is focused, red is drifting."
+			_room_cue = "Room's settled. Green bar is focused, red is drifting." if worst < 35.0 else "Green bar is focused, red is drifting."
+			if Edition.on():                         # the bar is empty until somebody drifts
+				_room_cue = "Room's settled." if worst < 35.0 else "The bar beside a student fills and turns red as they drift."
 
-		var faced: Vector2i = ptile + _player.facing
+		var faced: Vector2i = in_reach(ptile, _player.facing)
 		for st2 in _npcs.keys():
 			_set_student_state(_npcs[st2], st2 == faced)
 		if _interact_label != null:
@@ -1203,10 +1350,12 @@ func _process(delta: float) -> void:
 			_objective_label.text = _objectives_status(attention_now)
 			_fit_objective_plate()
 			var met := _objectives_met_count(attention_now)
+			if met == _objectives.size():
+				_met_all = [Time.get_ticks_msec(), attention_now]
 			if met != _last_objectives_met:
 				var first := _last_objectives_met < 0
 				_last_objectives_met = met
-				if not first and not _objectives_open and _objective_quiet_left <= 0.0:
+				if not first and not _objectives_open and not _objectives_shut and _objective_quiet_left <= 0.0:
 					_set_objectives_open(true, true)
 				_refresh_objective_toggle()
 			_objective_quiet_left = maxf(0.0, _objective_quiet_left - delta)
@@ -1232,12 +1381,25 @@ func _process(delta: float) -> void:
 
 func _trigger_interrupt(idx: int = -1) -> void:
 	Sfx.play("interrupt")
-	var ev: Dictionary = INTERRUPTS[idx if idx >= 0 and idx < INTERRUPTS.size() else randi() % INTERRUPTS.size()]
+	var n := idx if idx >= 0 and idx < INTERRUPTS.size() else randi() % INTERRUPTS.size()
+	if Edition.on() and idx < 0:              # none comes twice before the others have come once
+		var seen: Array = Game.lesson.get("seen_events", [])
+		if seen.size() >= INTERRUPTS.size():
+			seen = [seen.back()]                 # and never the same one twice running
+		while n in seen:
+			n = (n + 1) % INTERRUPTS.size()
+		seen.append(n)
+		Game.lesson["seen_events"] = seen
+	var ev: Dictionary = INTERRUPTS[n]
 	_interrupt_clock_left = Tuning.INTERRUPT_CLOCK_SECONDS
 	if bool(ev.get("ladder", false)):
 		_show_ladder_card(ev)
 		return
-	_show_overlay(str(ev["text"]), ev["options"])
+	var options: Array = ev["options"]
+	if Edition.on():                         # the good answer is not always on top
+		options = options.duplicate()
+		options.shuffle()
+	_show_overlay(str(ev["text"]), options)
 
 ## One neutral chip colour for every step: colour must not hint which step is right; the
 ## outcome in the room teaches that.
@@ -1249,7 +1411,14 @@ const LADDER_CHIP_COLOR := Color("4a5a72")
 func _show_ladder_card(ev: Dictionary) -> void:
 	input_locked = true
 	_set_objectives_open(false, false)
+	if _objective_toggle != null:
+		_objective_toggle.hide()
+	if _leave_btn != null:
+		_leave_btn.hide()
+	if _done_btn != null:
+		_done_btn.hide()
 	_overlay = Control.new()
+	_overlay.set_meta("card", true)          # FocusKeys keeps the keys on it
 	_overlay.position = -ROOM_ORIGIN - _cam
 	_overlay.size = DESIGN
 	_overlay.z_index = 100
@@ -1311,9 +1480,12 @@ func _show_ladder_card(ev: Dictionary) -> void:
 			x += 180.0
 		y += 64.0
 	var first: Button = null
+	var choices: Array = []                  # 1 to 4 choose, as on every other card
+	_overlay.set_meta("choices", choices)
 	for opt in opts:
 		var tier := int(opt.get("tier", 1))
 		var b := Button.new()
+		choices.append(b)
 		b.text = tr(str(opt.get("label", ""))).format({"a": str(_npcs[who[0]].get("display_name", "")) if not who.is_empty() else tr("you")})
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		for st2 in ["normal", "hover", "pressed", "disabled", "focus"]:
@@ -1339,6 +1511,9 @@ func _show_ladder_card(ev: Dictionary) -> void:
 		b.add_child(chip)
 		chip.position = Vector2(8, 19)
 		chip.size = Vector2(132, 24)
+		var badge := InputFeel.add_hotkey_badge(b, choices.size() - 1, UiText.fs(12), Vector2(10, 1))
+		if badge != null:
+			badge.add_theme_color_override("font_color", Color("f5cf6b"))
 		if first == null:
 			first = b
 		y += 66.0
@@ -1396,7 +1571,7 @@ func _resolve_interrupt(opt: Dictionary) -> void:
 	_apply_noise(float(opt.get("dnoise", 0.0)))
 	_disruptions += int(opt.get("ddis", 0))
 	if _disrupt_label != null:
-		_disrupt_label.text = str(_disruptions)
+		_disrupt_label.text = _count_shown()
 	if _composure_fill != null:
 		_composure_fill.size = Vector2(HUD_COMP_W * _composure / GameState.max_composure(), 8)
 	if _coach_hint != null:
@@ -1414,18 +1589,25 @@ func _resolve_interrupt(opt: Dictionary) -> void:
 		"works": bool(opt.get("works", true)),
 	})
 	_close_overlay()
-	_next_interrupt = randf_range(INTERRUPT_MIN, INTERRUPT_MAX)
+	_next_interrupt = randf_range(INTERRUPT_MIN, INTERRUPT_MAX) * (Edition.INTERRUPT_SCALE if Edition.on() else 1.0)
 	if _composure <= 0.0:
 		_end_lesson()
 
-func _end_lesson() -> void:
+func _end_lesson(by_hand := false) -> void:
 	if _lesson_over:
 		return
 	_lesson_over = true
+	if _equity_label != null:
+		_equity_label.text = "%d/%d" % [_engaged_count(), _npcs.size()]      # the bell can ring before the counter was ever drawn
 	var total := 0.0
 	for st in _npcs.keys():
 		total += _npcs[st].get("offtask", 0.0)
 	var attention := 100.0 - total / float(max(1, _npcs.size()))
+	if by_hand and _objectives_met_count(attention) < _objectives.size() and Time.get_ticks_msec() - int(_met_all[0]) < 2500:
+		attention = _met_all[1]                                                 # you pressed on the numbers you could see
+	if _attention_fill != null:                                                 # the same number the review shows
+		_attention_fill.size.x = HUD_ATT_W * attention / 100.0
+		_attention_fill.color = Color("ec8a6e").lerp(Color("5fbf6a"), attention / 100.0)
 	var objective_tags: Array = []
 	var stars := 0
 	for o in _objectives:
@@ -1435,23 +1617,19 @@ func _end_lesson() -> void:
 		objective_tags.append("%s %s" % ["OK" if ok else "MISS", _objective_short_label(o)])
 	var reward_info := {}
 	var retry_info := _settle_retry_focus(attention)
-	if stars == _objectives.size() and stars > 0 and _badge != "":
+	var cleared := stars == _objectives.size() and stars > 0
+	if cleared and Edition.on():
+		cleared = Edition.clears(str(_card_data(attention, stars, {})["rank"]))
+	if cleared and _badge != "":
 		var reward := GameState.award_badge(_badge)
+		GameState.note_cleared(str(Game.current_scenario_id))
 		reward_info = reward
 		Sfx.play("badge")
-		var moves: Array = Game.lesson.get("moves", [])
-		GameState.record_leaderboard({
-			"scenario_id": str(Game.current_scenario_id),
-			"title": _scenario_title,
-			"mode": "Classroom",
-			"badge": _badge,
-			"score": stars * 80 + int(round(attention)) + int(round(_composure)) + _engaged_count() * 10 - _disruptions * 12,
-			"detail": "Objectives %d/%d  Attention %d%%  Engaged %d/%d" % [stars, _objectives.size(), int(attention), _engaged_count(), _npcs.size()],
-			"level_up": bool(reward.get("level_up", false)),
-			"trace": Game.evidence_trace_from_moves(moves),
-			"trace_steps": Game.evidence_trace_steps_from_moves(moves),
-		})
+		if not Edition.on():
+			_note_run(attention, stars, bool(reward.get("level_up", false)))
 	_pending_card = _card_data(attention, stars, reward_info)
+	if Edition.on():                       # every lesson you finished is on the Board, with the grade of its review
+		_note_run(attention, stars, bool(reward_info.get("level_up", false)))
 	if bool(retry_info.get("met", false)):
 		var rw: Dictionary = _pending_card["rewards"]
 		rw["extra"] = [tr("+%d XP, retry goal met") % Tuning.RETRY_XP_BONUS]
@@ -1464,11 +1642,11 @@ func _end_lesson() -> void:
 		"stars": stars, "objectives": _objectives.size(), "objective_tags": objective_tags,
 		"attention": attention, "composure": _composure, "disruptions": _disruptions,
 		"engaged": _engaged_count(), "students": _npcs.size(),
-		"won": stars == _objectives.size() and stars > 0,
+		"won": cleared,
 	})
 	Telemetry.upload_competency()
 	Telemetry.flush()
-	_lesson_won = stars == _objectives.size() and stars > 0
+	_lesson_won = cleared
 	var reflection_options := _reflection_options(attention)
 	_last_moves = []
 	var i := 0
@@ -1476,11 +1654,14 @@ func _end_lesson() -> void:
 		i += 1
 		var mm: Dictionary = (m as Dictionary).duplicate()
 		mm["turn"] = i
+		mm.merge((Game.lesson.get("talk_moves", {}) as Dictionary).get(i - 1, {}), true)   # who it was with, and which turn
 		_last_moves.append(mm)
+	if Edition.on() and _last_moves.is_empty():
+		_last_moves = Game.lesson.get("table_moves", [])
 	_last_group_moves = int(Game.lesson.get("group_moves", 0))
 	Game.clear_lesson()
 	# Reflection-on-action FIRST (Schon): the player names what they noticed before seeing a score.
-	_show_overlay("REFLECT 1/2\n\nBefore you see the score. What's sticking with you from that period?", reflection_options)
+	_show_overlay("REFLECT\n\nBefore you see the score. What's sticking with you from that period?", reflection_options)
 
 func _on_reflect(opt: Dictionary) -> void:
 	GameState.log_reflection({
@@ -1530,6 +1711,23 @@ func _settle_retry_focus(attention: float) -> Dictionary:
 			break
 	return info
 
+func _note_run(attention: float, stars: int, level_up: bool) -> void:
+	var moves: Array = Game.lesson.get("moves", [])
+	if moves.is_empty() and Edition.on():          # tables only
+		moves = Game.lesson.get("table_moves", [])
+	GameState.record_leaderboard({
+		"scenario_id": str(Game.current_scenario_id),
+		"title": _scenario_title,
+		"mode": "Classroom",
+		"badge": _badge,
+		"score": stars * 80 + int(round(attention)) + int(round(_composure)) + _engaged_count() * 10 - _disruptions * 12,
+		"rank": str(_pending_card.get("rank", "")),
+		"detail": "Objectives %d/%d  Attention %d%%  Engaged %d/%d" % [stars, _objectives.size(), int(attention), _engaged_count(), _npcs.size()],
+		"level_up": level_up,
+		"trace": Game.evidence_trace_from_moves(moves),
+		"trace_steps": Game.evidence_trace_steps_from_moves(moves),
+	})
+
 func _show_results_card() -> void:
 	input_locked = true
 	# Own canvas layer: the card is taller than the room and must sit over the HUD bands.
@@ -1537,6 +1735,7 @@ func _show_results_card() -> void:
 	cl.layer = 20
 	add_child(cl)
 	_overlay = Control.new()
+	_overlay.set_meta("card", true)          # FocusKeys keeps the keys on it
 	_overlay.size = DESIGN
 	cl.add_child(_overlay)
 	_overlay.tree_exited.connect(cl.queue_free)
@@ -1549,6 +1748,10 @@ func _show_results_card() -> void:
 	]
 	ResultsCard.build(_overlay, data)
 
+## The goals by the names the bar at the top uses.
+const GOAL_NAMES := {"attention_min": "attention", "disruptions_max": "disruptions", "composure_min": "composure",
+	"engaged_min": "hearing their thinking", "waittime_min": "waiting after you ask", "connect_min": "what they care about"}
+
 ## Teaching-language next step for each objective metric.
 const NEXT_FOR := {
 	"attention_min": "Keep walking. Stand near whoever's drifting, and face the room when you talk.",
@@ -1556,7 +1759,7 @@ const NEXT_FOR := {
 	"composure_min": "Correct quietly, one on one. Public blowups wear you down.",
 	"engaged_min": "Get everyone explaining, including the ones who never call out. Try Elicit or Revoice.",
 	"waittime_min": "After you ask, wait three seconds before your next move.",
-	"connect_min": "Find something a student cares about and tie it to the lesson. Use Connect twice.",
+	"connect_min": "Press Connect to find out what a student cares about, then Connect again to tie the lesson to it. Do that with three students.",
 }
 
 func _card_data(attention: float, stars: int, reward: Dictionary) -> Dictionary:
@@ -1565,16 +1768,16 @@ func _card_data(attention: float, stars: int, reward: Dictionary) -> Dictionary:
 	for o in _objectives:
 		if not _objective_met(o, attention):
 			missed.append(o)
-	var miss_names: Array = missed.map(func(o): return tr(_objective_short_label(o)))
+	var miss_names: Array = missed.map(func(o): return tr(ON_CARD.get(_objective_short_label(o), _objective_short_label(o))))
 	var reached := _engaged_count()
 	var back := int(round(_back_secs))
 	var parts := [
 		{"label": "Objectives", "frac": float(stars) / n, "value": "%d/%d" % [stars, _objectives.size()],
-			"cause": tr("all cleared") if missed.is_empty() else tr("missed: ") + ", ".join(miss_names)},
+			"cause": tr("all cleared") if missed.is_empty() else tr("missed: ") + ", ".join(miss_names.slice(0, 3)) + ("" if miss_names.size() <= 3 else " +%d" % (miss_names.size() - 3))},
 		{"label": "Attention", "frac": attention / 100.0, "value": "%d%%" % int(attention),
-			"cause": ("%ds with your back to the room" % back) if back >= 10 else "you kept moving and kept facing them"},
+			"cause": ("%ds with your back to the room" % back) if back >= 10 else "they drifted while you were busy elsewhere" if attention < 60.0 else "some of them drifted now and then" if _disruptions > 3 or missed.any(func(o): return str(o.get("metric", "")) == "attention_min") else "you kept moving and kept facing them"},
 		{"label": "Reach", "frac": float(reached) / maxi(1, _npcs.size()), "value": "%d/%d" % [reached, _npcs.size()],
-			"cause": tr("you heard {reached} of {total} students explain their thinking").format({"reached": reached, "total": _npcs.size()})},
+			"cause": tr("their tables talked it out: {reached} of {total} students" if Edition.on() and _format == "group_work" else "you heard {reached} of {total} students explain their thinking").format({"reached": reached, "total": _npcs.size()})},
 	]
 	var score := stars * 80 + int(round(attention)) + int(round(_composure)) + reached * 10 - _disruptions * 12
 	var best := _objectives.size() * 80 + 200 + _npcs.size() * 10
@@ -1584,18 +1787,25 @@ func _card_data(attention: float, stars: int, reward: Dictionary) -> Dictionary:
 	if _attempt > 1:
 		title += "  ·  replay #%d (they drift faster each time)" % _attempt
 	var next := "Want more? Hear from every student and keep attention over 90%."
+	if reached >= _npcs.size() and attention >= 90.0:
+		next = "Want more? Get to everyone with fewer moves each."
+	elif reached >= _npcs.size():
+		next = "Want more? Keep attention over 90% to the end."
 	if not missed.is_empty():
-		next = tr(str(NEXT_FOR.get(str(missed[0].get("metric", "")), "Go again with this one in mind."))) + " " + tr("It goes first on your list next time (+%d XP).") % Tuning.RETRY_XP_BONUS
+		_room_note = str(NEXT_FOR.get(str(missed[0].get("metric", "")), "Go again with this one in mind."))
+		if Edition.on() and str(missed[0].get("metric", "")) == "disruptions_max":
+			_room_note = "Flare-ups come from students left alone too long. Go to the one who is drifting before their bar turns red."
+		next = tr(_room_note) + " " + tr("It goes first on your list next time (+%d XP).") % Tuning.RETRY_XP_BONUS
 	return {
 		"title": title,
 		"rank": rank,
-		"verdict": ResultsCard.verdict(rank, str(parts[weak]["label"])),
+		"verdict": ResultsCard.verdict(rank, str(parts[weak]["label"])) if missed.is_empty() or not Edition.on() else tr("Not every goal was met. Start with this one: %s.") % tr(str(GOAL_NAMES.get(str(missed[0].get("metric", "")), miss_names[0]))),
 		"parts": parts,
 		"rewards": {"badge": _badge if bool(reward.get("badge_new", false)) else "",
 			"caption": "First clear" if bool(reward.get("badge_new", false)) else "Mission badge",
 			"level_up": bool(reward.get("level_up", false)),
 			"level_after": int(reward.get("level_after", 0)), "items": reward.get("items_awarded", {}),
-			"none": (tr("You already have the %s badge.") % tr(_badge.capitalize())) if not reward.is_empty()
+			"none": (tr("You already have the %s badge.") % tr(_badge.capitalize())) if not reward.is_empty() or GameState.has_badge(_badge)
 				else (tr("Clear every objective to earn the %s badge.") % tr(_badge.capitalize()) if _badge != "" else "This mission has no badge.")},
 		"moments": _classroom_moments(back),
 		"next": next,
@@ -1610,12 +1820,21 @@ func _classroom_moments(back: int) -> Array:
 	for i in range(moves.size()):
 		if hit < 0 and bool(moves[i].get("targets", false)):
 			hit = i
-		if off < 0 and not bool(moves[i].get("targets", false)):
+		if off < 0 and not bool(moves[i].get("targets", false)) and not CoachFeedback.good_wait(moves[i]):
 			off = i
 	if moves.is_empty() and int(Game.lesson.get("group_moves", 0)) > 0:
-		out.append({"kind": "early", "text": "Table check-ins only  ->  you never heard one student's own thinking  ->  get at least one to explain."})
+		out.append({"kind": "right", "text": "You sat down with the tables  ->  their thinking came out  ->  keep going round before they drift."})
 	elif moves.is_empty():
 		out.append({"kind": "wrong", "text": "No conferences  ->  you never heard anyone's thinking  ->  get at least one to explain."})
+	var with: Dictionary = Game.lesson.get("talk_moves", {})
+	if hit >= 0 and with.has(hit):
+		out.append({"kind": "right", "text": tr("With %s, turn %d: %s  ->  it was what they needed  ->  they got further.") % [with[hit]["student"], with[hit]["turn"], tr(str(moves[hit]["tag"]).capitalize())]})
+		hit = -1
+	if off >= 0 and with.has(off):
+		var early: bool = str(with[off]["fit"]) == "early"
+		var because := "it was the same move again" if str(with[off]["note"]).begins_with("the same move again") else "right idea, too early" if early else "the pause was cut short" if str(moves[off]["tag"]) == "wait" and not bool(moves[off].get("wait_ok", false)) else "it wasn't what they needed yet"
+		out.append({"kind": "early" if early else "wrong", "text": tr("With %s, turn %d: %s  ->  %s.") % [with[off]["student"], with[off]["turn"], tr(str(moves[off]["tag"]).capitalize()), tr(because)]})
+		off = -1
 	if hit >= 0:
 		out.append({"kind": "right", "text": "Move %d  %s  ->  it was what they needed  ->  they got further." % [hit + 1, tr(str(moves[hit].get("tag", "")).capitalize())]})
 	if off >= 0:
@@ -1624,6 +1843,8 @@ func _classroom_moments(back: int) -> Array:
 			"text": "Move %d  %s  ->  didn't land  ->  %s." % [off + 1, tr(str(moves[off].get("tag", "")).capitalize()), tr(why)]})
 	if back >= 10:
 		out.append({"kind": "early", "text": "%ds facing the board  ->  they drifted twice as fast  ->  look back as you write." % back})
+	elif _disruptions > 20:
+		out.append({"kind": "wrong", "text": "More than 20 flare-ups  ->  the room was left on its own for too long  ->  walk past the drifting ones first."})
 	elif _disruptions > 0:
 		out.append({"kind": "wrong", "text": (tr("%d flare-up  ->  someone who'd drifted blew up  ->  get there before the bar goes red.") if _disruptions == 1 else tr("%d flare-ups  ->  someone who'd drifted blew up  ->  get there before the bar goes red.")) % _disruptions})
 	return out
@@ -1652,8 +1873,13 @@ func _reflection_options(attention: float) -> Array:
 			{"label": "A kid's interest I used", "_reflect": "asset"},
 			{"label": "Something to push for next time", "_reflect": "stretch"},
 		]
-	while opts.size() < 3:
-		opts.append({"label": "A moment I'd replay", "_reflect": "replay_moment"})
+	for more in [{"label": "A moment I'd replay", "_reflect": "replay_moment"}, {"label": "Something to push for next time", "_reflect": "stretch"}]:
+		if opts.size() < 3:
+			opts.append(more)
+	if Edition.on():                          # "replay" is a button elsewhere; here it is only a thought
+		for o in opts:
+			if o["_reflect"] == "replay_moment":
+				o["label"] = "A moment I'd handle differently"
 	return opts.slice(0, 3)
 
 ## B6: students whose thinking was heard (see Game.note_voiced), not merely visited.
@@ -1694,12 +1920,12 @@ func _objective_met(o: Dictionary, attention: float) -> bool:
 
 ## A2: the teaching skill behind each objective metric.
 const OBJ_SKILL := {
-	"attention_min": "Withitness",
-	"disruptions_max": "Least-intrusive management",
+	"attention_min": "Watching the room",
+	"disruptions_max": "Small fixes first",
 	"composure_min": "Composure",
-	"engaged_min": "Equity of voice",
+	"engaged_min": "Hearing everyone",
 	"waittime_min": "Wait time",
-	"connect_min": "Funds of knowledge",
+	"connect_min": "What they already know",
 }
 
 func _objectives_status(attention: float) -> String:
@@ -1717,7 +1943,7 @@ func _objectives_status(attention: float) -> String:
 			"disruptions_max":
 				current = _disruptions
 			"composure_min":
-				current = int(_composure)
+				current = mini(100, int(_composure))      # an upgrade holds more than the bar shows
 			"engaged_min":
 				current = _engaged_count()
 			"waittime_min":
@@ -1727,9 +1953,18 @@ func _objectives_status(attention: float) -> String:
 		var ok := _objective_met(o, attention)
 		# A2: each objective names the teaching skill it practises, then the rule and count.
 		var focus_tag := ("[color=#f2c14e]%s[/color]" % _bb(tr("RETRY FOCUS  "))) if bool(o.get("retry", false)) else ""
-		rows.append("[cell]%s[/cell][cell]%s%s  %d/%d\n[color=#b9b7a8]%s[/color][/cell]" % [
-			"[color=#7fd08a][lb]OK[rb][/color]" if ok else "[lb]    [rb]", focus_tag,
-			_bb(tr(str(OBJ_SKILL.get(metric, "Practice")))), current, target, _bb(tr(str(o.get("label", metric))))])
+		var goal := tr(str(o.get("label", metric)))
+		if metric == "waittime_min":          # any move counts once you have paused, and "Wait" is also a button
+			goal = tr("Pause 3 seconds before you speak (%d times)") % target
+		elif metric == "engaged_min":
+			goal = tr("Get %d students to show their thinking") % target
+			if Edition.on():                  # what counts
+				goal += "\n" + tr("(Probe or Redistribute at their table)" if _format == "group_work" else "(an Elicit or Revoice that lands)")
+		if metric in ["engaged_min", "waittime_min", "connect_min"]:
+			current = mini(current, target)
+		rows.append("[cell]%s [/cell][cell]%s%s  %s\n[color=#b9b7a8]%s[/color][/cell]" % [
+			"[color=#7fd08a]●[/color]" if ok else "[color=#b9b7a8]○[/color]", focus_tag,
+			_bb(tr(str(OBJ_SKILL.get(metric, "Practice")))), ("%d%%" % current if metric in ["attention_min", "composure_min"] else str(current) if metric == "disruptions_max" else "%d/%d" % [current, target]), _bb(goal)])
 	return "\n".join(lines) + "\n[table=2]" + "".join(rows) + "[/table]"
 
 ## Literal text inside the objectives BBCode ("[OK]", a "[" in a label) must not parse as tags.
@@ -1742,6 +1977,9 @@ func _objectives_met_count(attention: float) -> int:
 		if _objective_met(o, attention):
 			n += 1
 	return n
+
+## The record keeps the short names; the card says two of them in plain words.
+const ON_CARD := {"on-task": "attention", "asset connect": "Connect with enough students", "wait-time": "waiting after you ask"}
 
 func _objective_short_label(o: Dictionary) -> String:
 	match str(o.get("metric", "")):
@@ -1762,7 +2000,14 @@ func _objective_short_label(o: Dictionary) -> String:
 func _show_overlay(text: String, options: Array) -> void:
 	input_locked = true
 	_set_objectives_open(false, false)   # a modal never sits under the open objectives panel
+	if _objective_toggle != null:
+		_objective_toggle.hide()         # nor under its button
+	if _done_btn != null:
+		_done_btn.hide()
+	if _leave_btn != null:
+		_leave_btn.hide()
 	_overlay = Control.new()
+	_overlay.set_meta("card", true)          # FocusKeys keeps the keys on it
 	_overlay.position = -ROOM_ORIGIN - _cam
 	_overlay.size = DESIGN
 	_overlay.z_index = 100
@@ -1815,10 +2060,17 @@ func _show_overlay(text: String, options: Array) -> void:
 	lbl.clip_text = true
 	Juice.pop_in(panel)
 
+	var choices: Array = []                  # 1 to 9 choose, as on every other row of moves
+	_overlay.set_meta("choices", choices)
 	for i in range(btns.size()):
 		var opt: Dictionary = btns[i]
 		var b := Button.new()
 		b.text = str(opt.get("label", "OK"))
+		if btns.size() > 1:
+			choices.append(b)
+			var badge := InputFeel.add_hotkey_badge(b, i, UiText.fs(12), Vector2(12, 6))
+			if badge != null:
+				badge.add_theme_color_override("font_color", Color("f5cf6b"))      # these buttons are dark
 		b.position = Vector2(px + 22, by + i * 66.0)
 		b.size = Vector2(pw - 44, 62)
 		b.add_theme_font_size_override("font_size", UiText.fs(14))
@@ -1826,7 +2078,10 @@ func _show_overlay(text: String, options: Array) -> void:
 			b.pressed.connect(_on_reflect.bind(opt))
 		elif opt.has("_action"):
 			var act := str(opt["_action"])
-			if act == "hub":
+			if act == "end":
+				_close_overlay()
+				_end_lesson(true)
+			elif act == "hub":
 				b.pressed.connect(_go_hub)
 			elif act == "close":
 				b.pressed.connect(_close_overlay)
@@ -1845,10 +2100,14 @@ func _close_overlay() -> void:
 		_overlay.queue_free()
 	_overlay = null
 	input_locked = false
+	if _objective_toggle != null:
+		_objective_toggle.visible = not _lesson_over
+	if _leave_btn != null:
+		_leave_btn.visible = not _lesson_over
 
 func _open_coach() -> void:
 	_close_overlay()
-	CoachCard.open(self, _last_moves, str(Game.current_scenario_id), _restart_lesson, _go_hub, _last_group_moves)
+	CoachCard.open(self, _last_moves, str(Game.current_scenario_id), _restart_lesson, _go_hub, _last_group_moves, _room_note if Edition.on() else "")
 
 func _restart_lesson() -> void:
 	Game.clear_lesson()   # fresh period
@@ -1875,16 +2134,30 @@ func _unhandled_input(event: InputEvent) -> void:
 	if tile.x < 0 or tile.y < 0 or tile.x >= COLS or tile.y >= ROWS:
 		return
 	var from: Vector2i = _player.current_tile()
+	wanted = Vector2i(-1, -1)
+	if Edition.on() and _figure_at(local).x >= 0:
+		tile = _figure_at(local)
 	if not npc_at(tile).is_empty():
 		# Walk to the nearest free side of the student, then face them and talk.
 		var best: Array = []
+		var least := 0
 		var face := Vector2i.ZERO
 		for d in [Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0)]:
 			var stand: Vector2i = tile + d
 			var p := InputFeel.grid_path(from, stand, is_walkable)
-			if not p.is_empty() and (best.is_empty() or p.size() < best.size()):
+			var far := p.size() + (2 if Edition.on() and d == Vector2i(0, 1) else 0)      # from in front you would hide them
+			if not p.is_empty() and (best.is_empty() or far < least):
 				best = p
+				least = far
 				face = -d
+		if Edition.on():
+			wanted = tile
+			if best.is_empty():          # every side is blocked: over the desk or past a corner will do
+				for d in [Vector2i(0, 2), Vector2i(0, -2), Vector2i(-1, 1), Vector2i(1, 1), Vector2i(-1, -1), Vector2i(1, -1)]:
+					var p := InputFeel.grid_path(from, tile + d, is_walkable)
+					if not p.is_empty() and (best.is_empty() or p.size() < best.size()):
+						best = p
+						face = Vector2i(0, -signi(d.y))
 		if not best.is_empty():
 			_player.walk_path(best, face, true)
 			get_viewport().set_input_as_handled()
@@ -1894,10 +2167,26 @@ func _unhandled_input(event: InputEvent) -> void:
 		_player.walk_path(path)
 		get_viewport().set_input_as_handled()
 
+## The student you pointed at. A figure is taller than its tile and the desk stands in front of it, so the
+## picture decides, not the floor under it. The walk ends with this one, whoever sits nearer.
+var wanted := Vector2i(-1, -1)
+func _figure_at(at: Vector2) -> Vector2i:
+	var best := Vector2i(-1, -1)
+	var least := 9999.0
+	for t in _npcs:
+		var feet := Vector2(t) * TILE
+		if Rect2(feet + Vector2(-6, -26), Vector2(44, 64)).has_point(at) and at.distance_to(feet + Vector2(16, 6)) < least:
+			least = at.distance_to(feet + Vector2(16, 6))
+			best = t
+	return best
+
 ## Esc / Backspace asks before leaving: one stray key press should not end a lesson.
 ## While the leave prompt is open, Esc again means "stay".
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	if _overlay != null and is_instance_valid(_overlay) and _overlay.has_meta("choices") and InputFeel.press_hotkey(_overlay.get_meta("choices"), event):
+		get_viewport().set_input_as_handled()
 		return
 	if event.keycode == KEY_O and not input_locked and not _lesson_over:
 		_toggle_objectives_by_player()
@@ -1915,11 +2204,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 func _confirm_leave() -> void:
+	var ways := [{"label": "Stay in the lesson", "_action": "close"}, {"label": "Back to the mission hub", "_action": "hub"}]
+	if _done_btn != null and _done_btn.visible:
+		ways.insert(1, {"label": "End the lesson and see how it went", "_action": "end"})
 	_show_overlay("Leave this lesson?
-The period ends now and this try won't count.", [
-		{"label": "Stay in the lesson", "_action": "close"},
-		{"label": "Back to the mission hub", "_action": "hub"},
-	])
+The period ends now and this try won't count.", ways)
 	if _overlay != null:
 		_overlay.set_meta("leave_prompt", true)
 
@@ -1937,6 +2226,54 @@ func is_walkable(tile: Vector2i) -> bool:
 func npc_at(tile: Vector2i) -> Dictionary:
 	return _npcs.get(tile, {})
 
+## Who Z would talk to from here: the one you face, or else the nearest one beside you, also over the
+## front of their desk. Vector2i(-1, -1) when nobody is near, or when you face the board or a shelf.
+func in_reach(from: Vector2i, facing: Vector2i) -> Vector2i:
+	if _npcs.has(from + facing):
+		return from + facing
+	if not Edition.on():                 # the present edition keeps its rule: only the one you face
+		return Vector2i(-1, -1)
+	if _walls.has(from + facing) and Examine.line_for(from + facing, _seats, _walls, _room_style()) != "":
+		return Vector2i(-1, -1)
+	var best := Vector2i(-1, -1)
+	var least := 99.0
+	for d in [Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -2), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 1)]:
+		var cost := Vector2(d).length() - 0.6 * Vector2(d).dot(Vector2(facing))
+		if _npcs.has(from + d) and cost < least:
+			least = cost
+			best = from + d
+	return best
+
+## A small "Z" beside the student you would talk to, so nobody has to guess the distance.
+var _reach_tag: Label = null
+func _show_reach() -> void:
+	if InputFeel.is_touch() or _player == null:
+		return
+	if _reach_tag == null:
+		_reach_tag = Label.new()
+		_reach_tag.text = "Z"
+		_reach_tag.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		_reach_tag.size = Vector2(18, 18)
+		_reach_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_reach_tag.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_reach_tag.z_index = 10
+		_reach_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_reach_tag.add_theme_font_size_override("font_size", 12)
+		_reach_tag.add_theme_color_override("font_color", Color("221a2c"))
+		var key := StyleBoxFlat.new()
+		key.bg_color = Color("ffd34e")
+		key.border_color = Color("221a2c")
+		key.set_border_width_all(2)
+		key.content_margin_top = 0
+		key.content_margin_bottom = 0
+		_reach_tag.add_theme_stylebox_override("normal", key)
+		add_child(_reach_tag)
+	var at := in_reach(_player.current_tile(), _player.facing)
+	_reach_tag.visible = at.x >= 0 and not _lesson_over and not input_locked
+	if at.x >= 0:
+		_reach_tag.position = Vector2(at) * TILE + Vector2(-28, 0)
+		_reach_tag.size = Vector2(18, 18)
+
 ## Z on something that is not a student: a short look at the room. Flavour only.
 func examine(tile: Vector2i) -> void:
 	var line := Examine.line_for(tile, _seats, _walls, _room_style())
@@ -1947,6 +2284,10 @@ func examine(tile: Vector2i) -> void:
 
 func start_encounter(npc: Dictionary) -> void:
 	if npc.is_empty() or _lesson_over:       # a walk cut short by the bell must not open a talk after it
+		return
+	if _format == "group_work" and Edition.on() and str(npc.get("persona_id", "")) in Game.lesson.get("tables_done", []):
+		var rest: bool = _npcs.values().any(func(o): return not str(o["persona_id"]) in Game.lesson["tables_done"])
+		Examine.show(self, _npcs.find_key(npc), tr("This table has got it. Go and see the other one." if rest else "Every table has got it. Keep them settled until the end."))
 		return
 	_save_lesson_state()   # so the period/composure/off-task continue after the encounter
 	# Group work is monitored at the POD level (a distinct mechanic), not 1:1.
@@ -1977,7 +2318,7 @@ func _build_pod(npc: Dictionary) -> Array:
 			tapped_tile = t
 	entries.sort_custom(func(a, b): return tapped_tile.distance_squared_to(a["tile"]) < tapped_tile.distance_squared_to(b["tile"]))
 	var pod: Array = []
-	for e in entries.slice(0, 3):
+	for e in entries.slice(0, 4 if Edition.on() else 3):      # a table has four seats
 		pod.append({"persona_id": e["pid"], "name": e["name"], "talkativeness": _persona_talk(str(e["pid"])),
 			"role_id": Cast.role_id(_scenario_cfg, str(e["pid"]))})
 	return pod
@@ -2036,6 +2377,9 @@ func _save_lesson_state() -> void:
 	Game.lesson["period_left"] = _period_left
 	Game.lesson["composure"] = _composure
 	Game.lesson["disruptions"] = _disruptions
+	if Edition.on():
+		Game.lesson["goals_shut"] = _objectives_shut
+		Game.lesson["teacher_at"] = _player.current_tile()    # after a talk you still stand beside them
 	var ot: Dictionary = {}
 	for st in _npcs.keys():
 		ot[_npcs[st]["persona_id"]] = _npcs[st].get("offtask", 0.0)

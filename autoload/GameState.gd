@@ -1,5 +1,6 @@
 extends Node
 const Tuning = preload("res://scripts/Tuning.gd")
+const Edition = preload("res://scripts/Edition.gd")
 ## Single source of truth for save data: earned badges and per-student progress.
 ## See GAME_CONCEPT.md section 9.2.
 
@@ -161,7 +162,7 @@ func ensure_item_defaults() -> void:
 	for id in Items.DEFAULT_INVENTORY.keys():
 		if not inventory.has(id):
 			inventory[id] = int(Items.DEFAULT_INVENTORY[id])
-	if equipped_items.is_empty():
+	if equipped_items.is_empty() and not (Edition.on() and settings.get("bag_empty", false)):      # emptied on purpose stays empty
 		for id in _default_loadout_for_profile():
 			if item_count(id) > 0 and Items.has_item(id):
 				equipped_items.append(id)
@@ -201,6 +202,7 @@ func set_teacher_profile(id: String, apply_default_loadout: bool = true) -> void
 		id = "base"
 	teacher_profile_id = id
 	if apply_default_loadout:
+		settings.erase("bag_empty")
 		equipped_items = []
 		for item_id in _default_loadout_for_profile():
 			if Items.has_item(str(item_id)) and item_count(str(item_id)) > 0:
@@ -234,6 +236,7 @@ func equip_item(id: String) -> bool:
 		return false
 	if id not in equipped_items:
 		equipped_items.append(id)
+		settings.erase("bag_empty")
 		item_history.append({"event": "item_equipped", "item_id": id, "unix": Time.get_unix_time_from_system()})
 		save_game()
 	return true
@@ -243,6 +246,8 @@ func unequip_item(id: String) -> bool:
 	if id not in equipped_items:
 		return false
 	equipped_items.erase(id)
+	if Edition.on() and equipped_items.is_empty():
+		settings["bag_empty"] = true
 	item_history.append({"event": "item_unequipped", "item_id": id, "unix": Time.get_unix_time_from_system()})
 	save_game()
 	return true
@@ -353,6 +358,14 @@ func record_leaderboard(entry: Dictionary) -> Dictionary:
 		"evidence_trace_steps": entry.get("trace_steps", []),
 		"unix": Time.get_unix_time_from_system(),
 	}
+	if Edition.on():
+		rec["edition"] = Edition.ID
+		if str(entry.get("rank", "")) != "":
+			rec["rank"] = str(entry["rank"])     # the grade that was on the review
+		if str(entry.get("cap", "")) == "B" and str(rec["rank"]) in ["S", "A"]:
+			rec["rank"] = "B"                # a goal of the lesson was missed: no top grade
+		if str(entry.get("cap", "")) == "A" and str(rec["rank"]) == "S":
+			rec["rank"] = "A"
 	leaderboard_records.append(rec)
 	leaderboard_records.sort_custom(func(a, b): return int(a.get("score", 0)) > int(b.get("score", 0)))
 	while leaderboard_records.size() > 30:
@@ -386,6 +399,9 @@ func _coach_report_fields() -> Dictionary:
 func leaderboard_top(limit: int = 8) -> Array:
 	var rows := leaderboard_records.duplicate()
 	rows.sort_custom(func(a, b): return int(a.get("score", 0)) > int(b.get("score", 0)))
+	if Edition.on():
+		var worth := func(r) -> int: return RANK_ORDER.find(str(r.get("rank", "D"))) * 100000 + int(r.get("score", 0))
+		rows.sort_custom(func(a, b): return worth.call(a) > worth.call(b))
 	return rows.slice(0, maxi(0, limit))
 
 const RANK_ORDER := ["D", "C", "B", "A", "S"]
@@ -450,9 +466,20 @@ func relationship_start_bonus() -> float:
 func has_badge(id: String) -> bool:
 	return id in badges
 
+## Has this mission itself been cleared? Two missions can share a badge, so in the new edition the badge
+## alone does not say it: a mission nobody played must not read "CLEARED".
+func mission_cleared(id: String, badge: String) -> bool:
+	return badge != "" and has_badge(badge) and (not Edition.on() or id in missions_cleared)
+
+func note_cleared(id: String) -> void:
+	if Edition.on() and id != "" and not id in missions_cleared:
+		missions_cleared.append(id)
+		save_game()
+
 ## Increment and return how many times this scenario has been started.
 func note_attempt(id: String) -> int:
 	attempts[id] = int(attempts.get(id, 0)) + 1
+	last_lesson = id
 	save_game()
 	return attempts[id]
 
@@ -515,17 +542,48 @@ func save_game() -> void:
 		"reflections": reflections,
 		"course_baseline_classes": course_baseline_classes,
 	}
-	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if Edition.on():        # its own file, with the skill record in it
+		data["edition"] = Edition.ID
+		data["competency"] = Competency.snapshot()
+		data["talk_tries"] = talk_tries
+		data["replays"] = replays
+		data["missions_cleared"] = missions_cleared
+		data["last_lesson"] = last_lesson
+	var f := FileAccess.open(Edition.save_path(SAVE_PATH), FileAccess.WRITE)
 	if f == null:
 		push_error("GameState: could not open save file for writing")
 		return
 	f.store_string(JSON.stringify(data, "\t"))
 	f.close()
 
+## New edition only. "scenario:child" -> how many talks, and every moment played again beside its first try.
+var talk_tries: Dictionary = {}
+var replays: Array = []
+var missions_cleared: Array = []
+var last_lesson := ""             # the one played last, cleared or not
+
+## Back to a fresh start in memory; the save files are left alone.
+func start_over() -> void:
+	var fresh: Node = load("res://autoload/GameState.gd").new()
+	for p in fresh.get_property_list():
+		if int(p["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE and str(p["name"]) != "_catalogues":
+			set(p["name"], fresh.get(p["name"]))
+	fresh.free()
+	ensure_item_defaults()
+
+## First start of the new edition: language and comfort settings come over from the usual save.
+func _borrow_settings() -> void:
+	var usual = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH)) if FileAccess.file_exists(SAVE_PATH) else null
+	if typeof(usual) == TYPE_DICTIONARY and typeof(usual.get("settings", null)) == TYPE_DICTIONARY:
+		settings.merge(usual["settings"], true)
+
 func load_game() -> void:
-	if not FileAccess.file_exists(SAVE_PATH):
+	var path := Edition.save_path(SAVE_PATH)
+	if not FileAccess.file_exists(path):
+		if Edition.on():
+			_borrow_settings()
 		return
-	var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	var f := FileAccess.open(path, FileAccess.READ)
 	if f == null:
 		return
 	var txt := f.get_as_text()
@@ -590,3 +648,22 @@ func load_game() -> void:
 	reflections = _ref if typeof(_ref) == TYPE_ARRAY else []
 	var _cbc = parsed.get("course_baseline_classes", [])
 	course_baseline_classes = _cbc if typeof(_cbc) == TYPE_ARRAY else []
+	if Edition.on():
+		Competency.restore(parsed.get("competency", {}))
+		var _tt = parsed.get("talk_tries", {})
+		talk_tries = {}
+		if typeof(_tt) == TYPE_DICTIONARY:
+			for k in _tt:
+				if typeof(_tt[k]) in [TYPE_FLOAT, TYPE_INT]:
+					talk_tries[str(k)] = int(_tt[k])
+		var _rp = parsed.get("replays", [])
+		replays = _rp if typeof(_rp) == TYPE_ARRAY else []
+		last_lesson = str(parsed.get("last_lesson", ""))
+		var _mc = parsed.get("missions_cleared", null)
+		if typeof(_mc) == TYPE_ARRAY:
+			missions_cleared = _mc
+		else:                                # a save from before this list: the Board remembers the cleared runs
+			missions_cleared = []
+			for r in leaderboard_records:
+				if str(r.get("mode", "")) in ["Lecture", "Gym", "Classroom"] and Edition.clears(str(r.get("rank", "D"))) and not str(r.get("scenario_id", "")) in missions_cleared:
+					missions_cleared.append(str(r.get("scenario_id", "")))

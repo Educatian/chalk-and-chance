@@ -10,6 +10,7 @@ $scenes = @(
   @{ Name = "Project load"; Args = @("--headless", "--path", ".", "--quit"); Expect = "" },
   @{ Name = "Login to playable completion"; Args = @("--headless", "--path", ".", "--scene", "res://scenes/dev/Playtest.tscn"); Expect = "PLAYTEST | ALL PASS" },
   @{ Name = "UI layout audit"; Args = @("--headless", "--path", ".", "--scene", "res://scenes/dev/UILayoutAudit.tscn"); Expect = "UIAUDIT PASS" },
+  @{ Name = "First page"; Args = @("--headless", "--path", ".", "--scene", "res://scenes/dev/TitleTest.tscn"); Expect = "TITLE TEST: PASS" },
   @{ Name = "Visual asset audit"; Args = @("--headless", "--path", ".", "--scene", "res://scenes/dev/VisualAssetAudit.tscn"); Expect = "VISUALASSET PASS" },
   @{ Name = "Learning surface content"; Args = @("--headless", "--path", ".", "--scene", "res://scenes/dev/ProductContentAudit.tscn"); Expect = "PRODUCTCONTENT PASS" },
   @{ Name = "Scenario/data integrity"; Args = @("--headless", "--path", ".", "--scene", "res://scenes/dev/ScenarioIntegrityAudit.tscn"); Expect = "SCENARIOINTEGRITY PASS" },
@@ -20,7 +21,8 @@ $scenes = @(
   @{ Name = "Telemetry/xAPI"; Args = @("--headless", "--path", ".", "--scene", "res://scenes/dev/TelemetryTest.tscn"); Expect = "TELEMETRY TEST: PASS" },
   @{ Name = "Overworld ecology"; Args = @("--headless", "--path", ".", "--scene", "res://scenes/dev/OverworldTest.tscn"); Expect = "OVERWORLD OK" },
   @{ Name = "Multi-path judge + coaching"; Args = @("--headless", "--path", ".", "--scene", "res://scenes/dev/PathJudgeTest.tscn"); Expect = "PATHJUDGE PASS" },
-  @{ Name = "Main game fixes"; Args = @("--headless", "--path", ".", "--scene", "res://scenes/dev/MainGameFixTest.tscn"); Expect = "MAIN GAME FIX TEST: PASS" }
+  @{ Name = "Main game fixes"; Args = @("--headless", "--path", ".", "--scene", "res://scenes/dev/MainGameFixTest.tscn"); Expect = "MAIN GAME FIX TEST: PASS" },
+  @{ Name = "New edition"; Args = @("--headless", "--path", ".", "--scene", "res://scenes/dev/NewEditionTest.tscn"); Expect = "NEW EDITION TEST: PASS" }
 )
 
 if (-not (Test-Path $GodotPath)) {

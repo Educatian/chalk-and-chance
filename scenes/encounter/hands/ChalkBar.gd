@@ -11,11 +11,12 @@ signal cell_done
 const Hands = preload("res://scripts/Hands.gd")
 const UiKit = preload("res://scripts/UiKit.gd")
 const UiText = preload("res://scripts/UiText.gd")
+const InputFeel = preload("res://scripts/InputFeel.gd")
 const SIZE := Vector2(928, 204)
 const BAR := Rect2(120, 34, 704, 136)
 const TW := 352                       # the drawing surface, 2 px a texel
 const TH := 68
-const FULL := 0.42                    # this much chalk and the cell counts as shaded
+const FULL := 0.28                    # this much chalk and the cell counts as shaded
 const INK := Color("221a2c")
 
 const ERASER := preload("res://assets/v3/ui/eraser.png")
@@ -41,6 +42,7 @@ var _left := 1.0                      # how much of the old figure is still ther
 var _whole := 1.0
 var _sweep := -1.0                    # a tap or a key wipes it for you
 var _up: Button
+var _how: Label                       # what still has to be done before it can go up
 var _pop := {}
 var _dust: Array = []
 var _heard := 0.0
@@ -97,8 +99,15 @@ func _ready() -> void:
 		t.size = Vector2(78, 62)
 		if _up == null:
 			_up = t
-			UiKit.style_primary(t, UiText.fs(13))
+			UiKit.style_primary(t, 12)      # "Put it up" does not fit larger
 			t.size = Vector2(78, 62)
+	_how = Label.new()
+	_how.position = Vector2(BAR.position.x, BAR.end.y + 4)
+	_how.size = Vector2(BAR.size.x, 24)
+	_how.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_how.add_theme_font_size_override("font_size", UiText.fs(13))
+	_how.add_theme_color_override("font_color", _chalk)
+	add_child(_how)
 	_ready_up()
 
 ## It can go up once what you drew is the fraction in front of you.
@@ -108,6 +117,8 @@ func _is_it() -> bool:
 func _ready_up() -> void:
 	if _up == null:
 		return
+	_how.visible = stage in ["bar", "line"]
+	_how.text = tr("That's it. Put it up.") if _is_it() else (tr("Shade %d of the %d parts all the way, then put it up.") if stage == "bar" else tr("Set the point at %d/%d, then put it up.")) % [a, b]
 	var was := _up.disabled
 	_up.disabled = not _is_it()
 	if was and not _up.disabled:
@@ -369,14 +380,12 @@ func _draw() -> void:
 	_text(f, str(a), Vector2(66, 72), 46, line)
 	draw_rect(Rect2(42, 99, 48, 5), line)
 	_text(f, str(b), Vector2(66, 136), 46, line)
-	if _is_it():
-		draw_rect(Rect2(34, 170, 64, 5), _chalk)
 	draw_texture_rect(_tex, BAR, false)
 	if stage != "bar":
 		if stage == "line":
 			_draw_line_stage(f, line)
 		elif _left == _whole and _sweep < 0.0:
-			_text(f, tr("Drag"), Vector2(BAR.position.x + 90, BAR.get_center().y), 14, Color(line, 0.7))
+			_text(f, tr("Drag to wipe it off" if InputFeel.is_touch() else "Drag to wipe it off, or press Enter"), Vector2(BAR.position.x + (90 if InputFeel.is_touch() else 150), BAR.get_center().y), 14, Color(line, 0.7))
 		_draw_loose(line)
 		return
 	draw_rect(BAR, line, false, 4.0)
@@ -400,7 +409,7 @@ func _draw_line_stage(f: Font, line: Color) -> void:
 	_text(f, "0", Vector2(_tick_x(0), y + 40), 22, line)
 	_text(f, "1", Vector2(_tick_x(b), y + 40), 22, line)
 	if _mark < 0:
-		_text(f, tr("Drag"), Vector2(_tick_x(0) + 60, y - 34), 14, Color(line, 0.7))
+		_text(f, tr("Drag the point along the line"), Vector2(_tick_x(0) + 150, y - 34), 14, Color(line, 0.7))
 		return
 	var x := _tick_x(_mark)
 	draw_rect(Rect2(_tick_x(0), y - 6, x - _tick_x(0), 12), _chalk)     # how far from 0

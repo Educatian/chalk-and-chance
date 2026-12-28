@@ -41,7 +41,7 @@ static func practice_recommendation(scenarios: Array) -> String:
 	var weakest := _weakest_with_evidence()
 	if weakest.is_empty():
 		return "Start with %s. Wait longer than feels normal, and get everyone talking." % next
-	return "Try %s next. Work on %s. You're at %d%% after %d moves." % [
+	return ("Next up: %s. Your weakest skill so far: %s, %d%% (moves tried: %d)." if load("res://scripts/Edition.gd").on() else "Try %s next. Work on %s: you're at %d%% (moves tried: %d).") % [
 		next,
 		str(weakest.get("label", weakest.get("skill", "your weak spot"))),
 		int(round(float(weakest.get("prob", 0.5)) * 100.0)),
@@ -136,10 +136,10 @@ static func evidence_practice_target(verbose := true) -> String:
 	var move := _practice_move_for(skill, verbose)
 	var n := int(target.get("n", 0))
 	if n <= 0:
-		return "Practice target: you haven't tried %s yet. Try: %s." % [label, move]
+		return "Practice target: you haven't tried %s yet. Try: %s" % [label, move]
 	var pct := int(round(float(target.get("prob", 0.5)) * 100.0))
 	if verbose:
-		return "Practice target: %s is your weakest spot (%d%% after %d moves). Try: %s." % [label, pct, n, move]
+		return "Practice target: %s is your weakest spot (%d%%, moves tried: %d). Try: %s" % [label, pct, n, move]
 	return "Practice: %s %d%% -> %s" % [_compact_skill_label(skill, label), pct, move]
 
 static func _weakest_with_evidence() -> Dictionary:
@@ -222,10 +222,10 @@ static func _next_open_scenario_title(scenarios: Array) -> String:
 			continue
 		var badge := str(cfg.get("badge", ""))
 		var req := str(cfg.get("requires", ""))
-		if badge != "" and GameState.has_badge(badge):
+		if GameState.mission_cleared(str(id), badge):
 			continue
 		if req == "" or GameState.has_badge(req):
-			return str(cfg.get("title", id))
+			return load("res://scripts/UiText.gd").mission_name(str(cfg.get("title", id)))
 	return "the capstone again"
 
 static func _load_scenario_cfg(id: String) -> Dictionary:

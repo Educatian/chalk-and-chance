@@ -128,6 +128,9 @@ def room(look):
     return img, (bx, by, bw, bh), (fg, fg2, acc)
 
 
+DEAD = (338, 46, 36, 22)          # what goes dark when the projector dies; the v3 room sets its own
+
+
 def board_work(img, box, ink, sid):
     """The lesson on the board: language-neutral (numbers and drawings), readable."""
     bx, by, bw, bh = box
@@ -164,41 +167,41 @@ def board_work(img, box, ink, sid):
         t('1/2 = 2/4', cx, by + 8, 20)
         bar(bx + 30, by + 40, 64, 2, 1); bar(bx + bw - 94, by + 40, 64, 4, 2)
     elif sid == 'independent_fractions':
-        t('1/3 + 1/3 = ?', cx, by + 8, 18)
+        t('1/8  ?  1/4', cx, by + 5, 16)
         for i in range(3):
-            rect(img, bx + 24, by + 38 + i * 10, bw - 48, 1, fg2)
-            t('%d.' % (i + 1), bx + 18, by + 32 + i * 10, 12, fg2)
+            rect(img, bx + 30, by + 31 + i * 11, bw - 54, 1, fg2)
+            t('%d.' % (i + 1), bx + 20, by + 23 + i * 11, 10, fg2)
     elif sid == 'discussion_fractions':
-        t('1/8  ?  1/4', cx, by + 6, 18)
-        circle(bx + 60, by + 50, 17, 8, 1); circle(bx + bw - 60, by + 50, 17, 4, 1)
+        t('1/8  ?  1/4', cx, by + 4, 16)
+        circle(bx + 60, by + 38, 14, 8, 1); circle(bx + bw - 60, by + 38, 14, 4, 1)
     elif sid == 'reading_main_idea':
         rect(img, bx + 30, by + 22, 16, 10, 'yellow'); rect(img, bx + 34, by + 22, 3, 10, fg); rect(img, bx + 40, by + 22, 3, 10, fg)
         rect(img, bx + 32, by + 16, 8, 6, fg2); rect(img, bx + 42, by + 16, 8, 6, fg2)              # a honeybee
-        t('?', bx + 38, by + 40, 18, acc)
+        t('?', bx + 38, by + 34, 18, acc)
         for i in range(5):
             rect(img, bx + 70, by + 14 + i * 10, bw - 100 - (i % 2) * 30, 1, fg2)
     elif sid == 'culturally_responsive_intro':
-        circle(bx + 56, by + 38, 24, 8, 3)
-        t('1/8', bx + 56, by + 6, 12, fg2)
-        t('3/8 ?', bx + bw - 64, by + 24, 20)
+        circle(bx + 50, by + 27, 22, 8, 3)
+        t('1/8', bx + 90, by + 4, 12, fg2)
+        t('3/8 ?', bx + bw - 50, by + 18, 20)
     elif sid == 'custom_comparing_decimals':
-        t('0.25  ?  0.5', cx, by + 8, 20)
-        for i, lab in enumerate(['0.', '1', '2', '5']):
-            rect(img, bx + 40 + i * 30, by + 42, 28, 18, fg)
-            rect(img, bx + 41 + i * 30, by + 43, 26, 16, 'whiteboard' if fg == 'ink' else 'board')
-            t(lab, bx + 54 + i * 30, by + 45, 12)
+        t('0.45  ?  0.5', cx, by + 8, 20)
+        for i, lab in enumerate(['0.', '4', '5']):
+            rect(img, bx + 40 + i * 30, by + 34, 28, 18, fg)
+            rect(img, bx + 41 + i * 30, by + 35, 26, 16, 'whiteboard' if fg == 'ink' else 'board')
+            t(lab, bx + 54 + i * 30, by + 37, 12)
     elif sid == 'group_work_fractions':
         for i, n in enumerate((1, 2, 3, 4, 6)):
-            bar(bx + 20, by + 8 + i * 12, bw - 40, n, n // 2 if n > 1 else 1)
+            bar(bx + 20, by + 5 + i * 10, bw - 40, n, n // 2 if n > 1 else 1)
     elif sid == 'science_force_motion':
         for i in range(70):                                   # ramp
-            rect(img, bx + 24 + i, by + 60 - i * 40 // 70, 1, 1 + i * 40 // 70, fg2)
-        rect(img, bx + 70, by + 22, 12, 8, acc); rect(img, bx + 71, by + 30, 3, 3, fg); rect(img, bx + 78, by + 30, 3, 3, fg)
-        t('1 kg  vs  5 kg', bx + bw - 64, by + 14, 14)
-        t('?', bx + bw - 64, by + 36, 22, acc)
+            rect(img, bx + 10 + i, by + 52 - i * 40 // 70, 1, 1 + i * 40 // 70, fg2)
+        rect(img, bx + 58, by + 12, 12, 8, acc); rect(img, bx + 59, by + 20, 3, 3, fg); rect(img, bx + 66, by + 20, 3, 3, fg)
+        t('1 kg  vs  5 kg', bx + bw - 56, by + 6, 12)
+        t('?', bx + bw - 56, by + 26, 22, acc)
     elif sid == 'gym_capstone':
         t('2/3 ?', cx, by + 10, 20)
-        t('11:00', bx + bw - 30, by + bh - 18, 12, fg2)
+        t('11:00', bx + bw - 30, by + 26, 12, fg2)
     else:
         t('?', cx, by + 18, 24)
 
@@ -356,7 +359,7 @@ def frame_for(sid, cfg, beat, look, idx, kind_override=None):
     for pid in names:                                 # a named student shows what the line says
         frames.setdefault(pid, NAMED_FRAME.get(pid, 0))
     if 'projector dies' in text:
-        rect(img, 338, 46, 36, 22, 'ink')
+        rect(img, *DEAD, 'ink')
     frac = d.get('frac', 0.7)
     right = d.get('side', 'right') != 'left'
     if kind == 'wide':

@@ -30,5 +30,7 @@ func _ready() -> void:
 	var ow3: Node = load("res://scenes/overworld/Overworld.tscn").instantiate()
 	add_child(ow3)
 	await get_tree().process_frame
+	if ow3._disrupt_label.text != str(ow3._disruptions) or ow3._disruptions != 1:
+		print("OVERWORLD FAIL the disruption count starts again at 0 after a talk")
 	print("RESUME period=%.0f composure=%.0f (expect 88/71)" % [ow3._period_left, ow3._composure])
 	get_tree().quit()

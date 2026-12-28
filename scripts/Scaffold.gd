@@ -65,7 +65,7 @@ static func skills_for_moves(moves: Array) -> Array:
 
 static func badge_text(level: int, stepped_in: bool) -> String:
 	if stepped_in:
-		return "Support: Coach Vee stepped in"
+		return "Coach Vee stepped in"
 	return "Support: %s" % NAMES[clampi(level, 0, 3)]
 
 static func badge_color(level: int, stepped_in: bool) -> Color:

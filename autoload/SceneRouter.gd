@@ -26,6 +26,10 @@ func change_scene(path: String, data: Dictionary = {}) -> void:
 	_stack.add_child(inst)
 	_current = inst
 	_current_path = path
+	if from_path.contains("/cinematic/"):
+		_no_accept_until = Time.get_ticks_msec() + 700
+		_hush_ends = _no_accept_until + 3000
+		_gap = 900 if path.contains("/ui/") else 450      # the hall has a mission waiting under the same key
 	var track := Music.track_for_scene(path)
 	if track != "":
 		Music.play(track)
@@ -38,6 +42,16 @@ func change_scene(path: String, data: Dictionary = {}) -> void:
 	# Defer setup so the instance has finished _ready before receiving data.
 	if inst.has_method("setup"):
 		inst.call_deferred("setup", data)
+
+## Space, Enter and a tap turn the pages of a story scene. One press too many must not choose something on the
+## page that comes after it.
+var _no_accept_until := 0
+var _gap := 450
+var _hush_ends := 0                 # never deaf for longer than this
+func _input(event: InputEvent) -> void:
+	if Time.get_ticks_msec() < _no_accept_until and event.is_pressed() and (event is InputEventMouseButton or event is InputEventScreenTouch or event is InputEventKey and event.is_action("ui_accept")):
+		_no_accept_until = maxi(_no_accept_until, mini(Time.get_ticks_msec() + _gap, _hush_ends))      # still pressing: wait for a gap
+		get_viewport().set_input_as_handled()
 
 func active_scene_name() -> String:
 	if _current != null and is_instance_valid(_current):

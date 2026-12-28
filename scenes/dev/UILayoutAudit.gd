@@ -87,6 +87,9 @@ func _run_suite(prefix: String, large_text: bool) -> void:
 	GameState.teacher_xp = 260
 	GameState.teacher_level = 2
 	GameState.upgrade_points = 1
+	for it in ["breathing_reset", "quiet_signal", "noticing_lens", "wait_meter_pin"]:   # a full bag: the item row once lay on "Leave"
+		GameState.inventory[it] = 2
+		GameState.equip_item(it)
 	GameState.leaderboard_records = [
 		{"rank": "A", "score": 236, "title": "Intro to Fractions", "detail": "Comp 85%  Attention 91%  Progress 100%", "level_up": true,
 			"coach_focus": "Formative check 46%", "coach_next": "Practice: Formative 46% -> Check before presenting again",
@@ -488,11 +491,15 @@ func _visible_controls(root: Node) -> Array:
 func _walk(n: Node, out: Array) -> void:
 	if n is Control:
 		var c: Control = n
-		if not c.visible:
+		if not c.visible or c.modulate.a == 0.0 and _is_overlay(c):      # an ending still playing: its card is not up yet
 			return
-		out.append(c)
+		if c.name != "DebriefDim":          # the dark behind a card reaches past the page on purpose
+			out.append(c)
 	for ch in n.get_children():
 		_walk(ch, out)
+
+func _is_overlay(c: Control) -> bool:
+	return c.name == "GymComplete"
 
 func _rect(c: Control) -> Rect2:
 	return c.get_global_rect()
@@ -593,7 +600,7 @@ func _scan_pixel_sentence(label: String, c: Control) -> void:
 	if tt.split(" ", false).size() < 4 or not sentence:   # titles and names may stay pixel
 		return
 	var f := c.get_theme_font("font")
-	if f != null and str(f.resource_path).contains("Galmuri"):
+	if f != null and str(f.resource_path).contains("Galmuri") and c.name != &"Tagline":      # the first page: one short line, in its art's own lettering
 		_issues.append("%s pixel-face sentence: %s \"%s\"" % [label, _node_name(c), t.left(60)])
 
 ## A student's name as the game shows it in the current language (fixtures use it too).

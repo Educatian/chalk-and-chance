@@ -286,16 +286,19 @@ EMBLEMS = {
     'mirror': ["....######....", "..##......#...", ".#........###.", "#..........#..", "#.............", "#.............",
                ".............#", ".............#", "..#..........#", ".###........#.", "...#......##..", "....######....",
                "..............", ".............."],
+    'bridge': ["..............", "..............", "....######....", "..##########..", "##############", "####......####",
+               "###........###", "##..........##", "##..........##", "..............", ".##..##..##...", "...##..##..##.",
+               "..............", ".............."],
     'insight': ["....#####.....", "...#.....#....", "..#..###..#...", "..#.#...#.#...", "..#.......#...", "..#.......#...",
                 "...#.....#....", "....#...#.....", "....#####.....", "....#####.....", ".....###......", "#...........#.",
                 ".#.........#..", ".............."],
 }
-RIMS = {'routine': 'teal', 'echo': 'blue', 'balance': 'green', 'mirror': 'purple', 'insight': 'yellow'}
+RIMS = {'routine': 'teal', 'echo': 'blue', 'balance': 'green', 'mirror': 'purple', 'bridge': 'red', 'insight': 'yellow'}
 
 
 def badge(bid):
     """One medal frame for the whole set: ink outline, a coloured rim, a navy face and a
-    chalk emblem, so the five read as a family and differ by colour and emblem."""
+    chalk emblem, so they read as a family and differ by colour and emblem."""
     m = new(32, 32)
     disc(m, 16, 16, 14, RIMS[bid], ring='ink')
     disc(m, 16, 16, 11, 'navy', ring='ink')
@@ -313,7 +316,7 @@ def badge(bid):
 def badges():
     for bid in RIMS:
         upscale(badge(bid), 2).save(os.path.join(ROOT, 'assets', 'ui', 'badge_%s.png' % bid))
-    sheet = Image.new('RGBA', (5 * 140 + 20, 340), P['wall_mod'])
+    sheet = Image.new('RGBA', (len(RIMS) * 140 + 20, 340), P['wall_mod'])
     for i, bid in enumerate(RIMS):
         b = badge(bid)
         sheet.alpha_composite(upscale(b, 4), (20 + i * 140, 20))

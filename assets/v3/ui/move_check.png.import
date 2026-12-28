@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://congh71n0qx6y"
-path="res://.godot/imported/yard.png-149ac66fe42b43606f882ed01adc76cd.ctex"
+uid="uid://bvl2ybkm05vrt"
+path="res://.godot/imported/move_check.png-89923bd21e1699ccc1c748a8b3720c73.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/v3/title/yard.png"
-dest_files=["res://.godot/imported/yard.png-149ac66fe42b43606f882ed01adc76cd.ctex"]
+source_file="res://assets/v3/ui/move_check.png"
+dest_files=["res://.godot/imported/move_check.png-89923bd21e1699ccc1c748a8b3720c73.ctex"]
 
 [params]
 

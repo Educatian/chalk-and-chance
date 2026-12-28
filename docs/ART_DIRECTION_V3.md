@@ -14,7 +14,7 @@ density per distance, and one set of materials.
 | Paper (`paper`, `speech`) | Cream with ink text. Holds anything to read or decide: briefing, reflection, debrief, menus. |
 | Coral | The one primary action on a screen. |
 | Gold | Focus ring, chosen item, badge light. Never used to mark a "right" teaching move. |
-| Type | Galmuri pixel face for titles and names. Pretendard for everything that has to be read, in both languages. |
+| Type | Galmuri pixel face for titles and names. Pretendard for everything that has to be read, in both languages. The first page is all Galmuri (11 Bold at 24, 9 at 20), so that its few words sit on the same grid as its art. `Galmuri9-subset.woff2` is a reduced copy (Latin and 2,350 common Hangul) of Galmuri9 2.40.3, under the same licence file. |
 | Emotion | Student faces keep their original twelve expressions; the stage never covers a face. |
 
 ## Feedback rule
@@ -55,7 +55,7 @@ log events. With the switch off none of their nodes exist.
 | Hands-on activities | `scenes/encounter/hands/`, `scripts/Hands.gd` | `hands.py` |
 | Hub menus as school objects | `scenes/ui/Hub.gd`, `HubUi.gd` | `school.py` |
 | Hallway hub, badge ceremony | `scenes/ui/Hallway.gd`, `BadgeMoment.gd` | `hall.py` |
-| Title | `scenes/ui/Login.gd` | `yard.py` |
+| Title | `scenes/ui/Login.gd`, `scenes/ui/TitleKit.gd`, `scenes/ui/TitleLogo.gd`, `scenes/ui/SchoolFront.gd` | `title_front.py` (school), `title_menu.py` (logo, die, buttons, sign-in card) |
 | Story frames, briefing thumbnails | `scenes/cinematic/` | `cinema.py` |
 | Panels, buttons, paper pages | `scripts/UiKit.gd`, `scenes/ui/HubUi.gd` | `ui.py` |
 

@@ -62,7 +62,7 @@ static func plan_to_scenario(text: String) -> Dictionary:
 
 	return {
 		"id": "custom_" + _slug(subject),
-		"title": "%s  -  %s (%s)" % [subject, _fmt_name(fmt), SEATING_NAMES.get(arr, arr)],
+		"title": "%s  -  %s (%s)" % [subject, _say(_fmt_name(fmt)), _say(SEATING_NAMES.get(arr, arr))],
 		"format": fmt, "mode": "lecture" if fmt == "lecture" else "overworld", "arrangement": arr,
 		"period_seconds": period, "offtask_rise": rise,
 		"roster": ros, "objectives": objs, "badge": badge,
@@ -134,6 +134,9 @@ static func _clean_subject(s: String) -> String:
 	if op != -1 and s.find(")", op) == -1:
 		s = s.substr(0, op).strip_edges()
 	return s if s != "" else "Imported Lesson"
+
+static func _say(s: String) -> String:
+	return str(TranslationServer.translate(s))
 
 static func _fmt_name(fmt: String) -> String:
 	match fmt:

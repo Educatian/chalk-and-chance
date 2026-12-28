@@ -72,6 +72,7 @@ func _ready() -> void:
 
 	await get_tree().process_frame
 	_verify_file()
+	await _verify_flush()
 	_finish()
 
 func _verify_file() -> void:
@@ -168,6 +169,52 @@ func _verify_llm_ids() -> void:
 	Auth.token = saved_token
 	if Telemetry.session_id == "" or Telemetry.anon_id == "":
 		_fail("telemetry ids are empty")
+
+## The window loses focus (or a sign-in ends the page) while an upload is still on its way: that empties
+## the waiting list at once. When the first upload is answered, only what it carried may come off the list.
+var _srv := TCPServer.new()
+var _peers: Array = []
+var _sent: Array = []
+func _process(_d: float) -> void:
+	while _srv.is_listening() and _srv.is_connection_available():
+		_peers.append([_srv.take_connection(), Time.get_ticks_msec(), PackedByteArray()])
+	for p in _peers.duplicate():
+		p[0].poll()
+		if p[0].get_available_bytes() > 0:
+			p[2].append_array(p[0].get_data(p[0].get_available_bytes())[1])
+		if Time.get_ticks_msec() - p[1] > 500:
+			_sent.append(p[2].get_string_from_utf8())
+			p[0].put_data("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}".to_utf8_buffer())
+			_peers.erase(p)
+
+func _verify_flush() -> void:
+	var base: String = Auth.api_base
+	_srv.listen(0, "127.0.0.1")
+	Auth.api_base = "http://127.0.0.1:%d" % _srv.get_local_port()
+	for full in [false, true]:
+		Telemetry._net = false
+		Telemetry._buffer.clear()
+		_sent.clear()
+		for i in 5:
+			Telemetry.log_event({"event": "probe_flush", "i": i})
+		Telemetry._net = true
+		Telemetry.flush()
+		if full:                     # a long talk: the list hits its limit and lets the oldest go
+			for i in 253:
+				Telemetry._buffer.append({"event": "probe_flush", "i": 5 + i})
+			Telemetry._buffer = Telemetry._buffer.slice(Telemetry._buffer.size() - 256)
+		else:
+			Telemetry.flush_sync()   # focus lost
+			for i in 3:
+				Telemetry._buffer.append({"event": "probe_flush", "i": 5 + i})
+		Telemetry._net = false       # nothing more goes out on its own
+		await get_tree().create_timer(1.4).timeout
+		var waiting: Array = Telemetry._buffer.map(func(e): return int(e.get("i", -1)))
+		_expect_eq(waiting, range(5, 258) if full else [5, 6, 7], "events still to be sent after %s" % ("the list was full" if full else "focus was lost during an upload"))
+		_expect_eq(_sent.size(), 1 if full else 2, "uploads made")
+	_srv.stop()
+	Telemetry._buffer.clear()
+	Auth.api_base = base
 
 func _expect_eq(actual, expected, label: String) -> void:
 	if actual != expected:
