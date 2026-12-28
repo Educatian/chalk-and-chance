@@ -19,7 +19,7 @@ const LANE := 304.0                     # the wall to the right of the clock is 
 const TRAY := ["paper", "seat", "job", "say", "name"]
 
 var model: RefCounted
-var log_path := RealClassLog.PATH
+var log_path := RealClassLog.here()
 var from := "res://scenes/ui/Hub.tscn"
 var playing := false
 var busy := ""                          # the thing you are in the middle of

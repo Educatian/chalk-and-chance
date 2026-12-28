@@ -43,6 +43,12 @@
     "real_about": {"en": "A four-minute lesson\nwhere you walk the room", "ko": "교실을 돌아다니는\n4분 수업", "ko_status": "draft"},
     "real_line": {"en": "A four-minute lesson where you walk the room", "ko": "교실을 돌아다니는 4분 수업", "ko_status": "draft"}
   },
+  "which": {
+    "title": {"en": "Welcome back", "ko": "다시 오셨네요", "ko_status": "draft"},
+    "new": {"en": "Play the new edition", "ko": "새 판으로 하기", "ko_status": "draft"},
+    "new_about": {"en": "Starts fresh. Your earlier game is kept.", "ko": "처음부터 시작해요. 예전 기록은 남아 있어요.", "ko_status": "draft"},
+    "old": {"en": "Continue my earlier game", "ko": "예전 게임 이어 하기", "ko_status": "draft"}
+  },
   "left_off": {
     "last": {"en": "Last lesson: {title}", "ko": "지난 수업: {title}", "ko_status": "draft"},
     "started": {"en": "You started: {title}", "ko": "시작한 수업: {title}", "ko_status": "draft"},

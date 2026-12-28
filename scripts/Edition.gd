@@ -18,10 +18,12 @@ const PERIOD_SCALE := 3.0
 const INTERRUPT_SCALE := 1.8
 
 static var _state := -1                  # -1 not asked yet, 0 off, 1 on
+static var _offered := false             # this page was opened as the new edition
 
 static func on() -> bool:
 	if _state < 0:
-		_state = 1 if _asked_for() else 0
+		_offered = _asked_for()
+		_state = 1 if _offered else 0
 	return _state == 1 and not Auth.signed_in()
 
 static func _asked_for() -> bool:
@@ -45,6 +47,7 @@ static func link_asks(search: String, hash_part: String, plain := false) -> bool
 ## Tests and picture runs only.
 static func force(state: bool) -> void:
 	_state = 1 if state else 0
+	_offered = state
 
 ## A class sign-in always plays the usual edition, from the moment it is sent: "Play" still works while
 ## the answer is on its way, so waiting for the answer would let a new-edition talk run into the class. What was played before it goes out under its own
@@ -53,9 +56,22 @@ static func leave() -> void:
 	if not on():
 		_state = 0
 		return
-	GameState.save_game()
+	_switch(false)
+
+## Back into it, on the first page only: after a refused sign-in, or when the player picks it there.
+static func enter() -> void:
+	if _offered and not on() and not Auth.signed_in():
+		_switch(true)
+
+static func offered() -> bool:
+	on()
+	return _offered and not Auth.signed_in()
+
+static func _switch(to_new: bool) -> void:
+	if on():                          # the usual save is not written just because the player looks in
+		GameState.save_game()
 	Telemetry.flush_sync()
-	_state = 0
+	_state = 1 if to_new else 0
 	Telemetry.start_new_session()
 	Game.clear_lesson()
 	Game.retry_focus = {}
@@ -71,6 +87,15 @@ static func leave() -> void:
 static func session_id(plain: String) -> String:
 	return ("%s-%s" % [ID, plain]) if on() else plain
 
+## What the usual save holds, read and never written; {} when nothing has been played there.
+static func earlier_game() -> Dictionary:
+	var d = JSON.parse_string(FileAccess.get_file_as_string(GameState.SAVE_PATH)) if FileAccess.file_exists(GameState.SAVE_PATH) else null
+	if d is Dictionary:
+		for k in ["attempts", "badges", "leaderboard_records"]:
+			if d.get(k) is Dictionary and not d[k].is_empty() or d.get(k) is Array and not d[k].is_empty():
+				return d
+	return {}
+
 static func save_path(usual: String) -> String:
 	return SAVE_PATH if on() else usual
 
@@ -81,9 +106,10 @@ static func clears(rank: String) -> bool:
 static func period(seconds: float) -> float:
 	return seconds * PERIOD_SCALE if on() else seconds
 
-## A small sign on the login and hub screens, so nobody has to wonder which game this is.
+## A small sign in the hallway for players who have both games on this device, so they need not wonder
+## which one this is.
 static func add_sign(parent: Control, at: Vector2, text: String) -> void:
-	if not on():
+	if not on() or earlier_game().is_empty():
 		return
 	var l := Label.new()
 	l.name = "EditionSign"

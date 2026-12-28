@@ -5,6 +5,8 @@ extends Node
 ##   godot --headless --path . --scene res://scenes/dev/TitleTest.tscn
 const SchoolFront = preload("res://scenes/ui/SchoolFront.gd")
 const TitleLines = preload("res://scripts/TitleLines.gd")
+const Edition = preload("res://scripts/Edition.gd")
+const RealClassLog = preload("res://scripts/realclass/RealClassLog.gd")
 const LOGIN := "res://scenes/ui/Login.tscn"
 const PHONE := 375.0 / 540.0        # a 667x375 phone shows the 540-high page at this scale
 
@@ -55,6 +57,7 @@ func _ready() -> void:
 	await _logo()
 	await _walk_in()
 	await _sizes()
+	await _two_games()
 	print("TITLE TEST: %s" % ("PASS" if _bad == 0 else "FAIL %d" % _bad))
 	get_tree().quit(0 if _bad == 0 else 1)
 
@@ -258,6 +261,65 @@ func _sizes() -> void:
 			_ok("%s: only the two sign-in buttons are in the log %s" % [name, logged], logged == ["Sign in with your class", "Sign in / Join", "Sign in with your class"])
 			_ok("%s: the card closes and Play has the keys" % name, not page._class_box.visible and play.has_focus())
 	GameState.settings["large_text"] = false
+
+## Someone who played before the new edition: their progress is shown, and both games can be had.
+func _two_games() -> void:
+	GameState.settings["language"] = "en"
+	GameState.apply_language()
+	GameState.save_game()
+	var old := FileAccess.get_file_as_string(GameState.SAVE_PATH)
+	DirAccess.remove_absolute(Edition.SAVE_PATH)
+	_ok("the usual edition keeps its diary", RealClassLog.here() == RealClassLog.PATH)
+	Edition.force(true)
+	_ok("the new edition has a diary of its own", RealClassLog.here() == RealClassLog.NEW_PATH and RealClassLog.NEW_PATH != RealClassLog.PATH)
+	GameState.start_over()
+	GameState.load_game()
+	Telemetry.start_new_session()
+	for big in [false, true]:
+		GameState.settings["large_text"] = big
+		for lang in ["en", "ko"]:
+			GameState.settings["language"] = lang
+			GameState.apply_language()
+			var p := await _open()
+			p._front.home.pressed.emit()
+			await _wait(0.1)
+			_ok("%s%s: both games are offered, words in place %s" % [lang, " large" if big else "", _spill(p._which_box)], p._which_box.visible and not p._front.entering() and _spill(p._which_box).is_empty() and Rect2(Vector2.ZERO, p.size).encloses(p._which_box.get_global_rect()))
+	GameState.settings["large_text"] = false
+	GameState.settings["language"] = "en"
+	GameState.apply_language()
+	var page := await _open()
+	var note: Label = page.find_child("LeftOff", true, false)
+	_ok("the earlier game's progress is on Play", note != null and note.text == "Last lesson: Fraction Talk  ·  1 badge")
+	page._front.home.pressed.emit()
+	_key(KEY_ESCAPE)
+	await _wait(0.1)
+	_key(KEY_ESCAPE, false)
+	_ok("Esc goes back to the page", not page._which_box.visible and page._front.home.has_focus())
+	page._front.home.pressed.emit()
+	(page._which_box.get_node("New") as Button).pressed.emit()
+	await _wait(1.6)
+	_ok("new edition: fresh, labelled", SceneRouter._current_path.ends_with("Hub.tscn") and Edition.on() and GameState.badges.is_empty() and Telemetry.session_id.begins_with("new-1"))
+	page = await _open()
+	page._front.home.pressed.emit()
+	Telemetry._buffer.clear()
+	(page._which_box.get_node("Old") as Button).pressed.emit()
+	await _wait(1.6)
+	_ok("earlier game: its progress, no label", SceneRouter._current_path.ends_with("Hub.tscn") and not Edition.on() and GameState.badges == ["echo"] and not Telemetry.session_id.begins_with("new-1") and _events().count("ui_button_pressed") == 1 and not Telemetry._buffer[-1].has("edition"))
+	page = await _open()
+	page._front.home.pressed.emit()
+	(page._which_box.get_node("New") as Button).pressed.emit()
+	await _wait(1.6)
+	_ok("and back to the new edition", Edition.on() and Telemetry.session_id.begins_with("new-1"))
+	_ok("the earlier save is byte for byte the same", FileAccess.get_file_as_string(GameState.SAVE_PATH) == old)
+	Auth.login_failed.emit("no")
+	Edition.leave()
+	page = await _open()
+	Auth.login_failed.emit("Sign-in didn't work.")
+	_ok("a refused sign-in does not end the new edition", Edition.on())
+	Edition.force(false)
+	page = await _open()
+	page._front.home.pressed.emit()
+	_ok("the usual edition never asks", page._which_box == null and page._front.entering())
 
 ## Labels that run past the button or card they belong to.
 func _spill(root: Node) -> Array:

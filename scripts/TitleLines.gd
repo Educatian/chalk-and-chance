@@ -27,23 +27,30 @@ static func _title(id: String, fallback := "") -> String:
 
 ## Only what this device already saved: the lesson finished last, or the one lesson that was
 ## started, and the badges. Empty for someone new, and when the save cannot say which was last.
-static func left_off() -> String:
+## `save`: another save to read instead of the one in play.
+static func left_off(save := {}) -> String:
+	var records = save.get("leaderboard_records", []) if not save.is_empty() else GameState.leaderboard_records
+	var attempts = save.get("attempts", {}) if not save.is_empty() else GameState.attempts
+	var badges = save.get("badges", []) if not save.is_empty() else GameState.badges
 	var bits: Array = []
 	var last := {}
-	for r in GameState.leaderboard_records:
+	for r in records if records is Array else []:
 		if r is Dictionary and float(r.get("unix", 0.0)) > float(last.get("unix", 0.0)):
 			last = r
 	var title := _title(str(last.get("scenario_id", "")), str(last.get("title", "")))
 	if title != "":
 		bits.append(_say("last").format({"title": title}))
-	elif GameState.attempts.size() == 1:
-		title = _title(str(GameState.attempts.keys()[0]).trim_prefix("lecture:"))
+	elif attempts is Dictionary and attempts.size() == 1:
+		title = _title(str(attempts.keys()[0]).trim_prefix("lecture:"))
 		if title != "":
 			bits.append(_say("started").format({"title": title}))
-	var n := GameState.badges.size()
+	var n: int = badges.size() if badges is Array else 0
 	if n > 0:
 		bits.append(_say("badge" if n == 1 else "badges").format({"n": n}))
 	return "  ·  ".join(bits)
 
 static func menu(key: String) -> String:
 	return _in_language(all()["menu"][key])
+
+static func which(key: String) -> String:
+	return _in_language(all()["which"][key])

@@ -458,6 +458,7 @@ if __name__ == "__main__":
     slate = ("#26443c", "#2f5a4d", ("#4b7a68", "#1c352f"), "#14261f")
     plain("key", 24, 24, *slate)
     plain("go", 226, 29, *red)
+    plain("go_slate", 226, 29, *slate)
     quiet("side", 180, 28)
     quiet("side_about", 180, 41)
     quiet("side_large", 206, 28)

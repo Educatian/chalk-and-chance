@@ -2,6 +2,7 @@ extends Control
 ## The first page: the big logo, Play, and two quieter ways in. Class sign-in is a card that opens
 ## over the school; course links (?class_code=) open with it and have no Play.
 ## Parts and art: TitleKit.gd, TitleLogo.gd. The scenery behind: SchoolFront.gd.
+const Edition = preload("res://scripts/Edition.gd")
 const Crisp = preload("res://scripts/Crisp.gd")
 const Kit = preload("res://scenes/ui/TitleKit.gd")
 const SchoolFront = preload("res://scenes/ui/SchoolFront.gd")
@@ -16,6 +17,7 @@ var _pw_in: LineEdit
 var _status: Label
 var _btn: Button
 var _class_box: Control                   # the sign-in card
+var _which_box: Control                   # new edition or earlier game: only for players who have one
 var _logo: Control
 var _front: Control
 
@@ -54,7 +56,11 @@ func _ready() -> void:
 	_card(course_code, course_label, large)
 
 	Auth.login_ok.connect(_go_hub)
-	Auth.login_failed.connect(func(m): _set_status(m, true); if _btn != null: _btn.disabled = false)
+	Auth.login_failed.connect(func(m):
+		Edition.enter()                   # sending the form left the new edition; it was refused, so Play is as before
+		_set_status(m, true)
+		if _btn != null:
+			_btn.disabled = false)
 	if course_label != "":
 		_set_status("Enter your name and the course passcode.", false)
 		_name_in.grab_focus()
@@ -77,13 +83,17 @@ func _leaves(x: float, foot: float) -> void:
 
 func _menu(x: float, y: float, large: bool) -> void:
 	var note := TitleLines.left_off()     # someone coming back sees where they were
+	var earlier := Edition.earlier_game() if Edition.offered() else {}
+	if note == "" and not earlier.is_empty():
+		note = TitleLines.left_off(earlier)
 	var ko := TranslationServer.get_locale().begins_with("ko")
 	var play := Kit.key(self, ("play_note" if note != "" else "play") + ("_ko" if ko else "_en"), x - 3.0, y, "Play", 0.0, 4.0, false)      # logged on arrival, below: the record reads as it always has
 	play.pressed.connect(func():
-		_class_box.hide()
-		_front.enter(func():
-			_go_hub()
-			Telemetry.log_ui_button(play)))
+		_close(_class_box)
+		if earlier.is_empty():
+			_walk_in(play)
+		else:
+			_which(play, earlier, large))
 	_front.home = play
 	if note != "":
 		var big := large and Kit.width(note, true) <= 198.0
@@ -101,6 +111,7 @@ func _menu(x: float, y: float, large: bool) -> void:
 	Kit.icon(open_form, Kit.Icon.CLASS, 9, 10)
 	Kit.words(open_form, tr("Sign in with your class"), 25, 8.5, 176, true)
 	open_form.pressed.connect(func():
+		_close(_which_box)
 		_class_box.visible = not _class_box.visible
 		_front.quiet(_class_box.visible)
 		if _class_box.visible:
@@ -115,7 +126,53 @@ func _menu(x: float, y: float, large: bool) -> void:
 	Kit.words(real, TitleLines.menu("real_about"), 25, 17.0 if large else 18.5, 178, large, Color("dfe3cd"))
 	real.pressed.connect(func(): SceneRouter.change_scene("res://scenes/realclass/RealClass.tscn", {"from": "res://scenes/ui/Login.tscn"}))
 	for b in [play, open_form, real]:     # one thing is chosen at a time, by mouse or by keys
-		b.mouse_entered.connect(func(): if not _class_box.visible: b.grab_focus())
+		b.mouse_entered.connect(func(): if not _class_box.visible and (_which_box == null or not _which_box.visible): b.grab_focus())
+
+func _walk_in(play: Button) -> void:
+	_front.enter(func():
+		_go_hub()
+		Telemetry.log_ui_button(play))
+
+## Two games on this device: the player says which. Neither save is changed by looking or choosing.
+func _which(play: Button, earlier: Dictionary, large: bool) -> void:
+	if _which_box != null:
+		_which_box.show()
+		_front.quiet(true)
+		(_which_box.get_node("New") as Button).grab_focus()
+		return
+	_which_box = _open_card(TitleLines.which("title"), 158.0, 56.0, play)
+	var now := ""
+	if Edition.on():
+		now = TitleLines.left_off()
+	var y := 35.0
+	for k in ["new", "old"]:
+		var line := now if k == "new" and now != "" else TitleLines.which("new_about") if k == "new" else TitleLines.left_off(earlier)
+		var b := Kit.key(_which_box, "go" if k == "new" else "go_slate", 7, y, TitleLines.which(k), 0.0, 3.0, false)
+		b.name = k.capitalize()
+		b.accessibility_name = TitleLines.which(k) + ". " + line
+		Kit.words(b, TitleLines.which(k), 3, 11.5, 226, true).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var l := Kit.words(_which_box, line, 11, y + 39.0, 224, large and Kit.width(line, true) <= 222.0, Kit.INK)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		l.clip_text = true
+		l.size.x = 224.0 * T
+		b.pressed.connect(func():
+			_close(_which_box)
+			var here := {}                # what was set on this page stays as it is on screen
+			for s in ["language", "language_chosen", "audio_enabled"]:
+				here[s] = GameState.get_setting(s, null)
+			if k == "new":
+				Edition.enter()
+			else:
+				Edition.leave()
+			for s in here:
+				if here[s] != null:
+					GameState.settings[s] = here[s]
+			GameState.apply_language()
+			_walk_in(play))
+		y += 58.0
+	_front.quiet(true)
+	(_which_box.get_node("New") as Button).grab_focus()
 
 ## Sound and language, two small keys of one kind.
 func _corner(vp: Vector2) -> void:
@@ -147,24 +204,10 @@ func _card(course_code: String, course_label: String, large: bool) -> void:
 	var is_course := course_label != ""
 	var row := 44.0 if large else 37.0     # large text: each name stands above its line
 	var h := (31.0 if large else 35.0) + (2 if is_course else 3) * row + (65.0 if large else 68.0)
-	_class_box = Control.new()
+	_class_box = _open_card((tr("%s sign in") % course_label) if is_course else tr("Sign in with your class"), h, 41.0 if large else 44.0, null if is_course else _front.home)
 	_class_box.name = "ClassCard"
-	_class_box.mouse_filter = Control.MOUSE_FILTER_STOP
-	_class_box.position = Vector2(_front.middle() / T - CARD_W * 0.5, 41.0 if large else 44.0).floor() * T
-	_class_box.size = Vector2(CARD_W, h) * T
 	_class_box.visible = is_course
-	add_child(_class_box)
 	_front.quiet(is_course)
-	_sheet(_class_box, "card", Rect2(0, 0, CARD_W, h), Rect2(0, 0, 48, 64), [8, 28, 8, 12])
-	Kit.words(_class_box, (tr("%s sign in") % course_label) if is_course else tr("Sign in with your class"), 11, 7, 190, true)
-	if not is_course:
-		var close: Button = Kit.key(_class_box, "key", CARD_W - 34.0, -3.0, "Close", 0.0, 3.0, false)
-		close.name = "CloseCard"
-		Kit.icon(close, Kit.Icon.CLOSE, 9, 9)
-		close.pressed.connect(func():
-			_class_box.hide()
-			_front.quiet(false)
-			_front.home.grab_focus())
 	var top := 30.0 if large else 33.0
 	_class_in = _field("Class code", "e.g. UA-CAT531-SUMMER26", false, top, large)
 	if is_course:
@@ -187,6 +230,29 @@ func _card(course_code: String, course_label: String, large: bool) -> void:
 	var l := Kit.words(_btn, tr("Sign in to %s") % course_label if is_course else tr("Sign in / Join"), 3, 11.5, 226, true)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_btn.pressed.connect(_on_sign_in)
+
+## An empty card with its heading; `back`: where the keys go when it is closed (null: it cannot be).
+func _open_card(title: String, h: float, y: float, back: Control) -> Control:
+	var box := Control.new()
+	box.mouse_filter = Control.MOUSE_FILTER_STOP
+	box.position = Vector2(_front.middle() / T - CARD_W * 0.5, y).floor() * T
+	box.size = Vector2(CARD_W, h) * T
+	add_child(box)
+	_sheet(box, "card", Rect2(0, 0, CARD_W, h), Rect2(0, 0, 48, 64), [8, 28, 8, 12])
+	Kit.words(box, title, 11, 7, 190, true)
+	if back != null:
+		var close: Button = Kit.key(box, "key", CARD_W - 34.0, -3.0, "Close", 0.0, 3.0, false)
+		close.name = "CloseCard"
+		Kit.icon(close, Kit.Icon.CLOSE, 9, 9)
+		close.pressed.connect(func():
+			_close(box)
+			back.grab_focus())
+	return box
+
+func _close(box: Control) -> void:
+	if box != null:
+		box.hide()
+	_front.quiet(false)
 
 func _sheet(parent: Node, file: String, r: Rect2, region: Rect2, edge: Array) -> NinePatchRect:
 	var n := NinePatchRect.new()
@@ -249,9 +315,11 @@ func _input(event: InputEvent) -> void:
 	if _front != null and _front.entering():      # any press skips the walk in
 		get_viewport().set_input_as_handled()
 		_front.skip()
-	elif event.is_action_pressed("ui_cancel") and _class_box != null and _class_box.has_node("CloseCard") and _class_box.visible:
-		get_viewport().set_input_as_handled()
-		(_class_box.get_node("CloseCard") as Button).pressed.emit()
+	elif event.is_action_pressed("ui_cancel"):
+		for box in [_class_box, _which_box]:
+			if box != null and box.visible and box.has_node("CloseCard"):
+				get_viewport().set_input_as_handled()
+				(box.get_node("CloseCard") as Button).pressed.emit()
 
 func _web_course_code() -> String:
 	if not OS.has_feature("web") or not ClassDB.class_exists("JavaScriptBridge"):
