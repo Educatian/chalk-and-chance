@@ -541,9 +541,29 @@ func _room_feedback(info: Dictionary, ot: float, near: bool, unseen: bool) -> vo
 func _show_flare(info: Dictionary) -> void:
 	var node: Node2D = info.get("node", null)
 	var fill: ColorRect = info.get("fill", null)
-	if not Edition.on() or node == null or fill == null:
+	if not Edition.on() or node == null or fill == null or node.has_node("Flare"):
 		return
-	Juice.float_text(node, tr("acting up!"), Vector2(fill.position.x - 26.0, DRIFT_FOOT - 48.0), Color("ff8a70"), UiText.fs(14))
+	var l := Label.new()
+	l.name = "Flare"
+	l.text = tr("acting up!")
+	l.z_index = 30
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_font_size_override("font_size", UiText.fs(13))
+	l.add_theme_color_override("font_color", Color("fff6dc"))
+	var plate := StyleBoxFlat.new()
+	plate.bg_color = Color("a83a34")
+	plate.border_color = Color("2a2030")
+	plate.set_border_width_all(2)
+	plate.content_margin_left = 6
+	plate.content_margin_right = 6
+	l.add_theme_stylebox_override("normal", plate)
+	node.add_child(l)
+	l.reset_size()
+	l.position = Vector2(roundf(-l.size.x * 0.5), DRIFT_FOOT - 60.0)
+	Juice.pop_in(l)
+	var off := l.create_tween()
+	off.tween_interval(1.6)
+	off.tween_callback(l.queue_free)
 	if _disrupt_label != null:
 		Juice.float_text(_hud_node(), "+1", _disrupt_label.position + Vector2(34, 4), Color("ff8a70"), UiText.fs(14))
 	Sfx.play("turn_wrong")
