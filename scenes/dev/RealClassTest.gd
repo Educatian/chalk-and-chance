@@ -69,6 +69,8 @@ func _ready() -> void:
 	for pair in [["door", "signal"], ["signal", "token"], ["door", "token"]]:
 		if part in ["", "+".join(pair)]:
 			await _check_opening(pair)
+	if part in ["", "leave"]:
+		await _check_leave()
 	for way in ["wait", "talk", "ahead", "anyone", "nothing"]:
 		if part in ["", way]:
 			await _check_question(way)
@@ -1033,6 +1035,41 @@ func _check_opening(pair: Array) -> void:
 	Engine.time_scale = 1.0
 	s.queue_free()
 	await get_tree().process_frame
+
+## Leave answers a real click or finger while the start card is open, and the card still gets its own.
+func _check_leave() -> void:
+	var was: Variant = GameState.settings.get("language", "en")
+	var win := get_window()
+	var full := win.size
+	for lang in ["en", "ko"]:
+		GameState.settings["language"] = lang
+		for px in [Vector2i(1280, 720), Vector2i(844, 390)]:
+			win.size = px
+			for touch in [false, true]:
+				var got := []
+				for id in ["Leave", "Work"]:
+					var shell := Control.new()              # as in the real game: a parent with no size
+					add_child(shell)
+					var s = load("res://scenes/realclass/RealClass.tscn").instantiate()
+					shell.add_child(s)
+					s.setup({"cause": "friend", "seed": 5, "log_path": DIARY})
+					for k in ["Leave", "Work"]:             # only note which one was pressed
+						var b: Button = s._page.find_child(k, true, false)
+						b.pressed.disconnect(s._leave if k == "Leave" else s._to_work)
+						b.pressed.connect(func(): got.append(k))
+					await get_tree().process_frame
+					var at: Vector2 = win.get_final_transform() * (s._page.find_child(id, true, false) as Button).get_global_rect().get_center()
+					for down in [true, false]:
+						var e: InputEvent = InputEventScreenTouch.new() if touch else _click(at)
+						e.position = at
+						e.pressed = down
+						Input.parse_input_event(e)
+						await get_tree().process_frame
+					shell.queue_free()
+					await get_tree().process_frame
+				_ok("start card open, %s, %s, %s: Leave and the lesson button both answer %s" % [lang, px, "touch" if touch else "mouse", got], win.size == px and got == ["Leave", "Work"])
+	win.size = full
+	GameState.settings["language"] = was
 
 func _check_wording() -> void:
 	var lines: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/real_class/lines.json"))["lines"]

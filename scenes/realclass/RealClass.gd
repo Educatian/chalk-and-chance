@@ -262,6 +262,7 @@ func _build_start() -> void:
 		_label(Lines.say(k), Rect2(0, 0, 530, 0), 14, Color("3a2a3a"), box)
 	_button(Lines.say("start"), Rect2(486, 366 - short, 260, 62), _open, true, _start).name = "Start"
 	_button(Lines.say("start_work"), Rect2(214, 366 - short, 260, 62), _to_work, false, _start).name = "Work"
+	_page.move_child(_page.get_node("Leave"), -1)          # above the card's dimming, which would take its taps
 	(_start.get_node("Start") as Button).grab_focus()
 
 ## The other lesson: the class works on its own and you walk round.
