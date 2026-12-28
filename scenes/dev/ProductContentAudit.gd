@@ -105,8 +105,7 @@ func _ready() -> void:
 			"Level",
 			"Coach Report",
 			"Intro to Fractions",
-			"Focus",
-			"TRACE",
+			"Next to practice",
 			"Trace",
 			"Quality",
 			"TeacherSim",
@@ -126,13 +125,11 @@ func _ready() -> void:
 		_issue("Trace Detail overlay did not open")
 	else:
 		_assert_text("Trace Detail", trace_detail, [
-			"TRACE DETAIL",
-			"Turn 1",
-			"Skill",
-			"Why:",
-			"Reaction:",
-			"Meter:",
-			"Next:",
+			"MOVE BY MOVE",
+			"Move 1",
+			"it helped",
+			"Next to practice",
+			"Class stayed with the chunk.",
 		])
 		trace_detail.queue_free()
 

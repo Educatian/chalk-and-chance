@@ -52,8 +52,8 @@ func _build() -> void:
 	add_child(sub)
 
 	_text = TextEdit.new()
-	_text.position = Vector2(42, 112)
-	_text.size = Vector2(vp.x - 84, vp.y - 250)
+	_text.position = Vector2(42, 124)
+	_text.size = Vector2(vp.x - 84, vp.y - 262)
 	_text.placeholder_text = "e.g.\nGrade: 5\nSubject: Comparing Decimals\nDuration: 45 minutes\nFormat: whole-class discussion / number talk\nObjectives: compare decimals by place value..."
 	_text.add_theme_font_size_override("font_size", UiText.fs(15))
 	var page := StyleBoxFlat.new()

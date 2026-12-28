@@ -1263,8 +1263,8 @@ func _open_evidence_journal() -> void:
 	var recent_count := GameState.leaderboard_top(30).size()
 	recent.text = (tr("RECENT RUNS: %d saved run. Open Board for more.") if recent_count == 1 else tr("RECENT RUNS: %d saved runs. Open Board for more.")) % recent_count
 	recent.position = Vector2(112, 334)
-	recent.custom_minimum_size = Vector2(300, 0)
-	recent.size = Vector2(300, 48)
+	recent.custom_minimum_size = Vector2(284, 0)
+	recent.size = Vector2(284, 48)
 	recent.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	recent.add_theme_font_size_override("font_size", UiText.fs(11))
 	recent.add_theme_color_override("font_color", Color(0.72, 0.92, 0.78))
@@ -1518,13 +1518,13 @@ func _add_leaderboard_row(overlay: Control, rec: Dictionary, pos: int, y: float)
 	_pin_paper(overlay, Rect2(x, y, 402, 80), Color("fdf8ea") if pos != 1 else Color("fff1bd"))
 
 	var label := Label.new()
-	label.text = tr("#%d  %s   %03d   %s") % [
+	label.text = tr("#%d  %s   %d points   %s") % [
 		pos,
 		str(rec.get("rank", "-")),
 		int(rec.get("score", 0)),
 		_truncate(str(rec.get("title", "Lesson")), 28),
 	]
-	label.position = Vector2(x + 14, y + 10)
+	label.position = Vector2(x + 14, y + 7)
 	label.size = Vector2(300, 24)
 	label.clip_text = true
 	label.add_theme_font_size_override("font_size", UiText.fs(12))
@@ -1532,31 +1532,18 @@ func _add_leaderboard_row(overlay: Control, rec: Dictionary, pos: int, y: float)
 	overlay.add_child(label)
 
 	var detail := Label.new()
-	var mark := "LEVEL UP  " if bool(rec.get("level_up", false)) else ""
-	var profile := str(rec.get("profile", ""))
-	var prefix := ("%s  " % profile) if profile != "" else ""
-	var focus := str(rec.get("coach_focus", ""))
-	var next := str(rec.get("coach_next", ""))
 	var trace := str(rec.get("evidence_trace", ""))
-	var report := ""
-	if focus != "":
-		report = "Focus " + focus
-	if trace != "":
-		report = report + " | TRACE " + trace if report != "" else "TRACE " + trace
-	elif next != "":
-		report = report + " | " + next if report != "" else next
-	if report == "":
-		report = str(rec.get("detail", ""))
-	detail.text = mark + prefix + _truncate(report, 34)
-	detail.position = Vector2(x + 14, y + 36)
+	var focus := HubTraceText.practice(rec)
+	detail.text = (tr("Leveled up.  ") if bool(rec.get("level_up", false)) else "") + (focus if focus != "" else str(rec.get("detail", "")))
+	detail.position = Vector2(x + 14, y + 31)
 	detail.custom_minimum_size = Vector2(300, 0)
 	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	detail.size = Vector2(300, 40)
+	detail.size = Vector2(300, 48)
 	detail.clip_text = true
 	detail.add_theme_font_size_override("font_size", UiText.fs(11))
 	detail.add_theme_color_override("font_color", Color(0.72, 0.92, 0.78))
 	overlay.add_child(detail)
-	detail.size = Vector2(300, 40)
+	detail.size = Vector2(300, 48)
 	var trace_steps = rec.get("evidence_trace_steps", [])
 	if trace != "" or (typeof(trace_steps) == TYPE_ARRAY and not trace_steps.is_empty()):
 		var trace_btn := Button.new()
@@ -1605,7 +1592,7 @@ func _open_trace_detail(rec: Dictionary) -> void:
 	overlay.add_child(panel)
 
 	var title := Label.new()
-	title.text = "TRACE DETAIL"
+	title.text = "MOVE BY MOVE"
 	title.position = Vector2(138, 82)
 	title.add_theme_font_override("font", load("res://ui/fonts/Galmuri11-Bold.ttf"))
 	title.add_theme_font_size_override("font_size", UiText.fs(17))
