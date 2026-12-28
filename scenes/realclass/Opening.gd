@@ -34,6 +34,7 @@ func build(host: Control, room: Node2D) -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	_menu = Control.new()
 	_menu.size = size
+	_menu.set_meta("card", true)          # the keys stay on it (FocusKeys)
 	add_child(_menu)
 	var dim := ColorRect.new()
 	dim.color = Color(0.06, 0.05, 0.12, 0.6)

@@ -301,7 +301,7 @@ func _apply_scaffold() -> void:
 		_scaffold_badge.clip_text = true
 		_scaffold_badge.add_theme_color_override("font_outline_color", Color("221a2c"))
 		_scaffold_badge.add_theme_constant_override("outline_size", 6)
-		_scaffold_badge.size = Vector2(76, 10)
+		_scaffold_badge.size = Vector2(120, 10)
 		_scaffold_badge.mouse_filter = Control.MOUSE_FILTER_PASS
 		PixelUi.scale_tree(_scaffold_badge, UI_SCALE)
 	_scaffold_badge.text = Scaffold.badge_text(int(_scaffold["level"]), _stepped_in)
@@ -869,7 +869,7 @@ func _process(_delta: float) -> void:
 			_long_fired = true
 			engagement = clampf(engagement + Tuning.WT_LONG_ENGAGEMENT, 0.0, 100.0)
 			_refresh_meters()
-			Juice.float_text(_layer, tr("drifting"), _ring.position + Vector2(_ring.size.x * 0.5 - 30, _ring.size.y - 40), Color("aab6c8"), UiText.fs(14))
+			Juice.float_text(_layer, tr("drifting"), _ring.position + Vector2(_ring.size.x * 0.5 - 30, -26), Color("fdf8ea"), UiText.fs(14))
 			Telemetry.log_event({"event": "wait_too_long", "scenario_id": str(Game.current_scenario_id),
 				"persona_id": persona_id, "turn": _turns, "idle_ms": idle, "engagement_delta": Tuning.WT_LONG_ENGAGEMENT})
 
@@ -947,8 +947,9 @@ func _on_type_submit(text: String = "") -> void:
 	var line := (text if text != "" else (_text_input.text if _text_input != null else "")).strip_edges()
 	if line == "":
 		return
-	if not load("res://scripts/TeacherTalk.gd").makes_sense(line, [display_name]):      # no turn is spent on it
-		_result.text = "They didn't catch that. Say it as you would in class."
+	var talk := load("res://scripts/TeacherTalk.gd")
+	if talk.hurts(line) or not talk.makes_sense(line, [display_name]):      # no turn is spent on it
+		_result.text = "That would hurt them. Say it another way." if talk.hurts(line) else "They didn't catch that. Say it as you would in class."
 		Sfx.play("bump", -6.0)
 		return
 	if _text_input != null:
@@ -1147,6 +1148,11 @@ func _on_reply(resp: Dictionary) -> void:
 		if str(fit["fit"]) == "early":
 			resp["coach_tip"] = tr("%s is the right idea for %s, just not yet. Try %s first.") % [tr(tag0.capitalize()), display_name,
 				PathJudge.first_moves(str(fit["note"]))]
+			_set_coach("Coach Vee: " + str(resp["coach_tip"]))
+		elif Edition.on() and LLMClient.last_offline and str(fit["fit"]) == "miss" and not bool(resp.get("cut", false)):
+			# the fixed offline tip praises the move whether or not it helped this student
+			resp["coach_tip"] = tr("Good pause. Now ask about what they were working out.") if tag0 == "wait" and bool(judge.get("wait_time_ok", false)) \
+				else tr("That didn't get %s any further. Look at the paper again and try another kind of move.") % display_name
 			_set_coach("Coach Vee: " + str(resp["coach_tip"]))
 	_last_fit = fit
 	_update_contingency(targets, tag0)

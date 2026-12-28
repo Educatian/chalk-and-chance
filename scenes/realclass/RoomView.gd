@@ -655,7 +655,7 @@ func _draw_ask(pid: String, n: Node2D) -> void:
 	var ink := Color("221a2c")
 	var move := Juice.motion_ok()
 	if pick == pid:
-		n.draw_rect(Rect2(-5, 13, 40, 11), Color("f0bd4a"), false, 2.0)
+		n.draw_rect(Rect2(-2, 1, 38.5, 25), Color("f0bd4a"), false, 2.0)
 	if quiz.phase == "talk" and pid in quiz.talkers():
 		var side := 1.0 if _side(pid, seat_pos(partners().get(pid, pid))) == 3 else -1.0
 		var c := Vector2(18 + side * 28.0, -26)
@@ -822,9 +822,9 @@ func _draw_top(pid: String, n: Node2D) -> void:
 		_draw_ask(pid, n)
 		return
 	if pid == chosen and stage == "":          # the things on the tray are for this one
-		n.draw_rect(Rect2(-5, 13, 40, 11), Color("f0bd4a"), false, 2.0)
+		n.draw_rect(Rect2(-2, 1, 38.5, 25), Color("f0bd4a"), false, 2.0)
 	if pid == pick and stage == "":
-		n.draw_rect(Rect2(-7, 11, 44, 15), Color("cf5550"), false, 2.0)
+		n.draw_rect(Rect2(-4, -1, 42.5, 29), Color("cf5550"), false, 2.0)
 	if pid != talker or out == pid:
 		return
 	if drumming():                             # tap, tap, tap on the desk edge

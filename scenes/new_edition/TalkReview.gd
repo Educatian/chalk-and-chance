@@ -134,7 +134,9 @@ func _row(x: Dictionary) -> void:
 		_text(v, tr("The game is not sure of this name. It could also be %s.") % tr(str(x["also"]).capitalize()) if str(x["also"]) != ""
 			else tr("The game is not sure of this name. It is a guess from your words."), Vector2.ZERO, w, 12, Color("8a4b12"))
 	_text(v, tr("You: %s") % str(x["said"]), Vector2.ZERO, w, 14, INK)
-	if str(x["reply"]) != "":
+	if x.get("told", false):
+		_text(v, str(x["reply"]), Vector2.ZERO, w, 14, INK)
+	elif str(x["reply"]) != "":
 		_text(v, "%s: %s (%s)" % [talk.enc.display_name, str(x["reply"]).trim_prefix(talk.enc.display_name + ": "), tr("looked " + str(LOOKED.get(str(x["mood"]), "calm")))], Vector2.ZERO, w, 14, INK)
 	_text(v, verdict(x), Vector2.ZERO, w, 12, MUTED)
 	var b := Button.new()

@@ -705,7 +705,7 @@
    "from": "added",
    "where": "Said to the class",
    "en": "One fourth. Cut a pizza in four and you get a bigger slice.",
-   "ko": "4분의 1이요. 피자도 네 조각으로 자르면 한 조각이 더 커요."
+   "ko": "4분의 1이요. 피자도 네 조각으로 자르면 여덟 조각보다 한 조각이 더 커요."
   },
   "idea_number": {
    "from": "added",
@@ -1065,7 +1065,7 @@
    "from": "added",
    "where": "Ending",
    "en": "You noticed {name} was stuck before a hand went up.",
-   "ko": "손을 들기 전에 {name}가 막힌 걸 알아챘어요."
+   "ko": "{name}가 손을 들기 전에 막힌 걸 먼저 알아챘어요."
   },
   "v_back": {
    "from": "added",
@@ -1107,13 +1107,13 @@
    "from": "added",
    "where": "Ending",
    "en": "{name} still needed you when the bell rang.",
-   "ko": "종이 울릴 때 {name}가 아직 기다리고 있었어요."
+   "ko": "종이 울릴 때 {name}는 아직 도움이 필요했어요."
   },
   "v_bell_two": {
    "from": "added",
    "where": "Ending",
    "en": "{name} still needed you when the bell rang.",
-   "ko": "종이 울릴 때 {name}가 아직 기다리고 있었어요."
+   "ko": "종이 울릴 때 {name}는 아직 도움이 필요했어요."
   },
   "r_more": {
    "from": "added",
@@ -1377,7 +1377,7 @@
    "from": "added",
    "where": "Hint",
    "en": "Press Enter to turn to this student.",
-   "ko": "엔터를 누르면 이 학생에게 말을 걸 수 있어요."
+   "ko": "엔터를 누르면 이 학생 쪽으로 돌아서요."
   },
   "p_show": {
    "from": "added",

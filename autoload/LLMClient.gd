@@ -116,6 +116,7 @@ func _on_request_completed(result: int, response_code: int, _headers: PackedStri
 	# only, ignored by the game. tools/qa/web_run.py records the whole response anyway.
 	if OS.is_debug_build() and parsed.has("diag"):
 		print("LLM diag: ", JSON.stringify(parsed["diag"]))
+	last_offline = false
 	reply_ready.emit(parsed)
 
 # --- M1 stub -----------------------------------------------------------------
@@ -133,6 +134,7 @@ const OTHER_WORDS := {
 	"wait": ["...hang on. Let me look at it again.", "...so if I look here... oh.", "...I think I see something."],
 }
 var _said := {}
+var last_offline := false            # the last reply was one of the fixed lines above, not the AI's
 
 func _emit_stub(payload: Dictionary) -> void:
 	var move: Dictionary = payload.get("teacher_move", {})
@@ -181,7 +183,7 @@ func _emit_stub(payload: Dictionary) -> void:
 		"redirect":
 			deltas = {"understanding": 0.0, "trust": -0.02, "engagement": 0.0, "order": 0.06, "composure": 0.0}
 			text = "Okay, sorry."
-			coach = "Quietest fix first. Walk over, or give a look, before you say anything."
+			coach = "Short and quiet. That's all it needs. Now back to the math." if Edition.on() else "Quietest fix first. Walk over, or give a look, before you say anything."
 		"wait":
 			if wait_ok:
 				deltas = {"understanding": 0.0, "trust": 0.04, "engagement": 0.06, "order": 0.0, "composure": 0.03}
@@ -196,7 +198,8 @@ func _emit_stub(payload: Dictionary) -> void:
 
 	# Offline, two students must not answer with the same words.
 	if Edition.on() and OTHER_WORDS.has(tag) and (tag != "wait" or wait_ok):
-		var ways: Array = [text] + OTHER_WORDS[tag]
+		# Only a student with the mistake can have had it backwards.
+		var ways: Array = ([] if tag == "wait" and str(payload.get("role_id", "")) != "misconception" else [text]) + OTHER_WORDS[tag]
 		var who := str(payload.get("active_persona_id", ""))
 		_said[tag] = int(_said.get(tag, -1)) + 1
 		text = ways[posmod(hash(who) + int(_said[tag]), ways.size())]
@@ -218,10 +221,17 @@ func _emit_stub(payload: Dictionary) -> void:
 		"student_utterance": {"speaker": str(payload.get("display_name", payload.get("active_persona_id", "Student"))), "text": text},
 		"coach_tip": coach,
 	}
+	last_offline = true
 	reply_ready.emit(resp)
 
 func _classify_stub_text(text: String) -> String:
 	var t := text.to_lower()
+	if Edition.on():
+		var cues: Array = preload("res://scripts/MoveLabel.gd").hits(text).filter(func(c): return c != "connect")
+		if not cues.is_empty():
+			return cues[0]
+		if not t.contains("?") and not t.contains("show me") and not t.contains("so you"):       # a hint or an explanation, not a question
+			return "tell" if t.length() > 24 else "elicit"
 	if t.find("walk me through") >= 0 or t.find("how did") >= 0 or t.find("how you got") >= 0 or t.find("explain your thinking") >= 0:
 		return "elicit"
 	if t.find("what if") >= 0 or t.find("why") >= 0 or t.find("push") >= 0 or t.find("another way") >= 0:

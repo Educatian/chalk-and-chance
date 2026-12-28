@@ -54,11 +54,10 @@ func _ready() -> void:
 			"SUCCESS",
 			"SCORED ON",
 			"DIFFICULTY",
-			"Scored:",
 			"FIRST MOVE",
 			"Start rehearsal",
 		])
-		_assert_label_groups_do_not_overlap("Mission briefing", briefing, ["SCORED ON", "Scored:"], ["DIFFICULTY", "Starting"])
+		_assert_label_groups_do_not_overlap("Mission briefing", briefing, ["SCORED ON"], ["DIFFICULTY", "Starting"])
 		_assert_label_groups_do_not_overlap("Mission briefing", briefing, ["Reward:"], ["DIFFICULTY", "Starting"])
 		briefing.queue_free()
 	await _frames(1)
@@ -100,7 +99,7 @@ func _ready() -> void:
 		_issue("Leaderboard overlay did not open")
 	else:
 		_assert_text("Leaderboard", leaderboard, [
-			"YOUR RUNS",
+			"LESSONS YOU CLEARED",
 			"Level",
 			"Coach Report",
 			"Intro to Fractions",

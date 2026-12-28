@@ -116,12 +116,11 @@ func _build(moves: Array, scenario_id: String, on_rehearse: Callable, on_continu
 			GameState.coach_focus.erase(scenario_id)
 
 	if fb.is_empty():
-		var none := _label("You worked with the tables this period. You didn't sit down with one student, so there is no one-on-one talk to look back on."
-			if _group_moves > 0 else "You didn't make any moves this round. Next time, try one that asks a student how they're thinking.", Vector2(230, y), Vector2(660, 40), 14, Color(0.9, 0.9, 0.9))
-		none.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var none := _para("You worked with the tables this period. You didn't sit down with one student, so there is no one-on-one talk to look back on."
+			if _group_moves > 0 else "You didn't make any moves this round. Next time, try one that asks a student how they're thinking.", Vector2(230, y), 660.0, 14, Color(0.9, 0.9, 0.9))
 		_root.add_child(none)
 		_sections.append(none)
-		y += 48.0
+		y += maxf(48.0, none.get_content_height() + 10.0)
 		# Something to do with that: one good first move and how to say it.
 		_sections.append(_section(Vector2(230, y), "A GOOD FIRST MOVE", "Elicit  ·  ask how they got it",
 			tr("Ask one student how they got their answer, then wait. You learn what they think before you decide what to teach."),

@@ -628,8 +628,11 @@ func _on_type_submit() -> void:
 	if line == "":
 		return
 	var odd := not TeacherTalk.makes_sense(line, students.map(func(s): return s["name"]))
-	if odd or Edition.on() and TeacherTalk.settles(line) and not line.contains("?"):      # no turn is spent on it
-		_result.text = "They didn't catch that. Say it as you would in class." if odd else "This lesson has no move for that. Teach, ask, wait or check."
+	var hurt := TeacherTalk.hurts(line)
+	var nice: bool = Edition.on() and TeacherTalk.praises(line)
+	if odd or hurt or nice or Edition.on() and TeacherTalk.settles(line) and not line.contains("?"):      # no turn is spent on it
+		_result.text = "They didn't catch that. Say it as you would in class." if odd else "That would hurt them. Say it another way." if hurt \
+			else "Kind words. They cost no turn here. Now teach, ask, wait or check." if nice else "This lesson has no move for that. Teach, ask, wait or check."
 		_outcome_chip.visible = false
 		Sfx.play("bump", -6.0)
 		_text_input.select_all()
@@ -663,6 +666,8 @@ func _named_in(line: String) -> int:
 
 func _classify_lecture_text(text: String) -> String:
 	var t := text.to_lower()
+	if Edition.on() and (t.contains("thumb") or t.contains("everyone show") or t.contains("show me with") or t.contains("엄지") or t.contains("손가락으로")):
+		return "poll"                            # also when it ends in a question mark
 	if t.find("?") >= 0 or t.find("who can") >= 0 or t.find("what do you") >= 0 or t.find("why") >= 0 or t.find("show me") >= 0:
 		return "ask"
 	if t.find("wait") >= 0 or t.find("take a moment") >= 0 or t.find("think time") >= 0 or t.find("pause") >= 0:
@@ -691,6 +696,7 @@ func _on_move(tag: String) -> void:
 		wait_ok = true
 		_wait_item_ready = false
 	var gap := progress - comprehension
+	var heard: bool = tag == "ask" and sel >= 0 and sel < students.size() and bool(students[sel].get("called", false))
 	var state_before := _lecture_state()
 	var opportunity := _lecture_opportunity(gap)
 	_row.call({"present": "present", "wait": "hush", "reexplain": "repair"}.get(tag, "_begin"))
@@ -829,7 +835,7 @@ func _on_move(tag: String) -> void:
 	_check_end()
 	if not _over:
 		_request_lecture_turn(tag, wait_ms, wait_ok, input_mode, free_text)
-		_play_turn_beat(TurnBeat.RIGHT if productive else TurnBeat.WRONG, _bar_deltas(before))
+		_play_turn_beat(TurnBeat.NEUTRAL if productive and heard and Edition.on() else TurnBeat.RIGHT if productive else TurnBeat.WRONG, _bar_deltas(before))
 	_arm_turn()
 
 func _observe_lecture_competency(tag: String, wait_ok: bool, gap_before: float) -> void:

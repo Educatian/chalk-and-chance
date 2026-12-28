@@ -558,7 +558,7 @@ func _open_mission_briefing(id: String) -> void:
 
 	_add_brief_label(overlay, "CASE", str(cfg.get("story_hook", "")), Vector2(ox + 488, 90), Vector2(392, 96), Color(0.92, 0.92, 0.92))
 	_add_brief_label(overlay, "SUCCESS", _brief_objectives_text(cfg), Vector2(ox + 488, 188), Vector2(392, 98), Color(0.92, 0.92, 0.92))
-	_add_brief_label(overlay, "SCORED ON", Game.scenario_edge_label(cfg), Vector2(ox + 488, 288), Vector2(392, 84), Color(0.92, 0.92, 0.92))
+	_add_brief_label(overlay, "SCORED ON", tr(Game.scenario_edge_label(cfg)).trim_prefix("Scored: ").trim_prefix("채점: "), Vector2(ox + 488, 288), Vector2(392, 84), Color(0.92, 0.92, 0.92))
 	_add_brief_label(overlay, "DIFFICULTY", _scenario_adaptive_text(cfg), Vector2(ox + 80, 309), Vector2(384, 68), Color(0.92, 0.92, 0.92))
 
 	# Coach Vee's first word before you go in.
@@ -664,7 +664,7 @@ func _mission_first_move(cfg: Dictionary) -> String:
 			return "Sit with one table and hear what they think. Then get a quiet kid talking."
 		"independent":
 			return "Get up and walk. Stand near whoever's drifting, then talk to them quietly."
-	return "Ask how they got it. Wait. Then push, or say it back, but don't take over."
+	return "Look at their paper and their face first. Then ask, wait, or say their idea back."
 
 func _scenario_skill_focus(cfg: Dictionary) -> Array:
 	var mode := str(cfg.get("mode", ""))
@@ -1432,7 +1432,7 @@ func _open_leaderboard() -> void:
 	overlay.add_child(panel)
 
 	var title := Label.new()
-	title.text = "YOUR RUNS"
+	title.text = "LESSONS YOU CLEARED"
 	title.position = Vector2(100, 40)
 	title.add_theme_font_override("font", load("res://ui/fonts/Galmuri11-Bold.ttf"))
 	title.add_theme_font_size_override("font_size", UiText.fs(17))

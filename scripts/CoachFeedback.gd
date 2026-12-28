@@ -45,7 +45,7 @@ const MOVES := {
 		"starter": "\"Let me show it a different way, with the fraction strips.\""},
 	"poll": {"label": "Check", "glow": "You checked the whole room. Now you know instead of guessing.",
 		"miss": "The check didn't lead to anything. Use what it shows you.", "better": "reexplain",
-		"starter": "\"Thumbs up, sideways, or down: which fraction is bigger, 1/3 or 1/4?\""},
+		"starter": "\"Everyone, fingers up: 3 if one third is bigger, 4 if one fourth is.\""},
 	# group check-in
 	"observe": {"label": "Observe", "glow": "You watched before stepping in, so your next move fit the group.",
 		"miss": "You watched for too long. The mistake was already out there.", "better": "press",

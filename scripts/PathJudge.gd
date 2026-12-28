@@ -121,9 +121,11 @@ func fits_now(tag: String) -> bool:
 	return false
 
 ## The moves an "early" note asks for first, for the page: "Elicit, Wait or Revoice". The note itself is
-## recorded, so it stays as it is.
-static func first_moves(note: String) -> String:
-	var n: Array = Array(note.get_slice("first ", 1).split(" or ")).map(func(s): return str(TranslationServer.translate(str(s).strip_edges())))
+## recorded, so it stays as it is. `can`: the moves this lesson has a button for (tags); empty means all.
+static func first_moves(note: String, can: Array = []) -> String:
+	var all: Array = Array(note.get_slice("first ", 1).split(" or "))
+	var here := all.filter(func(s): return can.is_empty() or str(s).strip_edges().to_lower() in can)
+	var n: Array = (all if here.is_empty() else here).map(func(s): return str(TranslationServer.translate(str(s).strip_edges())))
 	var last := str(n.pop_back())
 	return last if n.is_empty() else ", ".join(n) + str(TranslationServer.translate(" or ")) + last
 

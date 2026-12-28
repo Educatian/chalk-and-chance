@@ -4,6 +4,7 @@ extends RefCounted
 ## either can be wrong, so the label is only called sure when the words themselves point the same way.
 const CUES := {
 	"elicit": ["how did you", "how'd you", "how you got", "walk me through", "tell me more", "what were you thinking", "what made you",
+		"what did you", "which did you", "which one did you", "why did you",
 		"explain your", "can you show me", "what do you think", "어떻게", "설명해", "말해 줄", "말해줄", "보여 줄", "보여줄", "어떤 생각"],
 	"extend": ["what if", "what would happen", "another way", "how could you check", "does that always", "what about", "why would", "why does", "why is",
 		"만약", "다른 방법", "그러면 만약", "항상 그럴", "왜 그럴", "확인해 볼"],

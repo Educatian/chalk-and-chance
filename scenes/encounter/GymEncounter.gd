@@ -504,8 +504,17 @@ func _arm_turn() -> void:
 	_refresh_item_buttons()
 
 func _select(i: int) -> void:
+	var other := sel != i
 	sel = i
 	_refresh()
+	if other and Edition.on() and _dialogue != null and i >= 0 and i < students.size():      # the last student's words are not this one's
+		var said := str(students[i].get("said", ""))
+		if said == "" and str(students[i].get("opening_line", "")) != "":
+			said = "%s: \"%s\"" % [students[i]["name"], tr(str(students[i]["opening_line"]))]
+		_dialogue.text = said
+		_coach.text = "Coach Vee: %s now. Read their face, then choose." % students[i]["name"]
+		if _outcome_chip != null:
+			_outcome_chip.visible = false
 	if _result != null and sel >= 0 and sel < students.size():
 		var s: Dictionary = students[sel]
 		_result.text = ("With %s. Need: %s." % [s["name"], s.get("target_label", "")]) if _need_shown() else "With %s. Watch them first." % s["name"]
@@ -542,8 +551,9 @@ func _on_type_submit() -> void:
 	var line := _text_input.text.strip_edges()
 	if line == "":
 		return
-	if not load("res://scripts/TeacherTalk.gd").makes_sense(line, students.map(func(s): return str(s.get("name", "?")))):      # no turn is spent on it
-		_result.text = "They didn't catch that. Say it as you would in class."
+	var talk := load("res://scripts/TeacherTalk.gd")
+	if talk.hurts(line) or not talk.makes_sense(line, students.map(func(s): return str(s.get("name", "?")))):      # no turn is spent on it
+		_result.text = "That would hurt them. Say it another way." if talk.hurts(line) else "They didn't catch that. Say it as you would in class."
 		Sfx.play("bump", -6.0)
 		return
 	_text_input.clear()
@@ -606,7 +616,7 @@ func _on_move(tag: String) -> void:
 		s["u"] = clampf(float(s["u"]) + float(fit["credit"]) * 1.5, 0.0, 1.0)
 		s["restless"] = maxf(0.0, float(s["restless"]) - 0.35)
 		composure = clampf(composure + 1.0, 0.0, GameState.max_composure())
-		_dialogue.text = "%s: \"...okay, that helps.\"" % s["name"]
+		_dialogue.text = ("%s: " + ["\"...okay, that helps.\"", "\"Oh. So that's how it goes.\"", "\"Wait, I can do that part.\"", "\"Okay. Let me try it that way.\""][_turns % 4 if Edition.on() else 0]) % s["name"]
 		_result.text = "%s +%d understanding  |  %s" % [s["name"], int(round((float(s["u"]) - old_u) * 100.0)), str(fit["path_label"])]
 		if str(fit["note"]) != "":
 			_result.text += "  |  " + str(fit["note"])
@@ -615,7 +625,7 @@ func _on_move(tag: String) -> void:
 		s["u"] = clampf(float(s["u"]) + 0.04, 0.0, 1.0)
 		_dialogue.text = "%s: \"Hm... wait, I don't get it yet.\"" % s["name"]
 		_result.text = "%s  |  right idea, too early" % s["name"]
-		_coach.text = tr("Coach Vee: %s is the right idea for %s, just not yet. Try %s first.") % [tr(tag.capitalize()), s["name"], PathJudge.first_moves(str(fit["note"]))]
+		_coach.text = tr("Coach Vee: %s is the right idea for %s, just not yet. Try %s first.") % [tr(tag.capitalize()), s["name"], PathJudge.first_moves(str(fit["note"]), MOVES.map(func(m): return str(m[1])))]
 	elif tag == "tell":
 		s["restless"] = minf(1.0, float(s["restless"]) + 0.1)
 		composure = clampf(composure - 4.0, 0.0, GameState.max_composure())
@@ -647,6 +657,7 @@ func _on_move(tag: String) -> void:
 			students[j]["restless"] = 0.55
 			_row.boil(j)
 
+	s["said"] = _dialogue.text
 	_row.attend(sel, _turns)
 	_refresh()
 	# The face changes only when the rules say this student got there; before that the capstone
@@ -719,6 +730,7 @@ func _on_llm_reply(result: int, code: int, _headers: PackedStringArray, body: Pa
 	var speaker := str(utter.get("speaker", _last_student.get("name", "Student")))
 	if text != "":
 		_dialogue.text = "%s: \"%s\"" % [speaker, tr(text)]
+		_last_student["said"] = _dialogue.text
 		_dialogue_tail.append({"speaker": speaker, "text": text})
 	var tip := str(resp.get("coach_tip", ""))
 	if tip != "":

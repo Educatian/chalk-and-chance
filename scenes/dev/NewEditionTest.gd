@@ -512,10 +512,14 @@ func _fair_play() -> void:
 	_ok("a good pause is not the thing to work on", (coach.analyze([held, {"tag": "tell", "targets": false}])["grow"] as Dictionary)["tag"] == "tell")
 	_ok("a pause cut short still is", (coach.analyze([{"tag": "wait", "wait_ok": false, "targets": false}])["grow"] as Dictionary)["tag"] == "wait")
 	_ok("nor in the turn review", load("res://scenes/new_edition/TalkReview.gd").kind_of({"tag": "wait", "wait_ok": true, "fit": "miss", "spent": false, "note": ""}) == "neutral")
+	var kr: Translation = load("res://scripts/PatternTranslation.gd").new()
+	kr.load_catalogue("res://i18n/ui_ko.json", "ko")
+	for pair in [["하은", "하은이가"], ["준서", "준서가"]]:
+		_ok("a Korean name takes its ending: " + pair[1], String(kr._get_message(StringName("%s answers again. The others just listen." % pair[0]), &"")).begins_with(pair[1] + " "))
 	var talk := load("res://scripts/TeacherTalk.gd")
 	for good in ["Why?", "How did you get that?", "Diego", "3/4", "Say more.", "왜 그렇게 생각했어?", "Nice work"]:
 		_ok("a teacher could say: " + good, talk.makes_sense(good, ["Diego"]))
-	for odd in ["asdf qwerty zzz", "banana helicopter xyz", "ㅋㅋㅋ", "!!!"]:
+	for odd in ["asdf qwerty zzz", ", 41 ?", "banana helicopter xyz", "ㅋㅋㅋ", "!!!"]:
 		_ok("nobody would say: " + odd, not talk.makes_sense(odd, ["Diego"]))
 	Game.current_scenario_id = "lecture_fractions"
 	var l: Control = load("res://scenes/encounter/LectureScene.tscn").instantiate()
@@ -572,6 +576,8 @@ func _room_modes() -> void:
 	add_child(g)
 	g._local_fallback("observe")
 	g._local_fallback("redistribute")
+	_ok("group: the table answers in words", g._dialogue.text.contains(": \"") and not g._dialogue.text.contains("keeps working"), g._dialogue.text)
+	_ok("group: the status line is in plain words", not g._status_lbl.text.contains("_"), g._status_lbl.text)
 	var p: float = g.participation
 	g._local_fallback("redistribute")
 	_ok("group: the same move again adds nothing", is_equal_approx(p, g.participation))
@@ -587,11 +593,23 @@ func _room_modes() -> void:
 		await get_tree().process_frame
 	_ok("group: nor behind the debrief", float(Game.lesson["period_left"]) == left)
 	g.queue_free()
+	for bad in ["You are all so stupid, stop wasting my time.", "shut up", "너 바보야?"]:
+		_ok("not said to a child: " + bad, load("res://scripts/TeacherTalk.gd").hurts(bad))
+	for fine in ["Is this a dumbbell?", "Why did you choose that?", "I don't hate fractions"]:
+		_ok("still fine to say: " + fine, not load("res://scripts/TeacherTalk.gd").hurts(fine))
+	for pair in [["Try writing 0.5 as 0.50, so both have two places.", "tell"], ["Which did you change first?", "elicit"], ["What if we cut it in eight?", "extend"], ["So you think 45 is more than 5.", "revoice"], ["Nice drawing.", "praise"]]:
+		_ok("read offline as %s: %s" % [pair[1], pair[0]], LLMClient._classify_stub_text(pair[0]) == pair[1], LLMClient._classify_stub_text(pair[0]))
 	Game.current_scenario_id = "lecture_fractions"
 	var l: Control = load("res://scenes/encounter/LectureScene.tscn").instantiate()
 	add_child(l)
 	l.setup({"scenario": Cast.scenario("lecture_fractions")})
 	await get_tree().process_frame
+	_ok("lecture: a thumbs check is a check", l._classify_lecture_text("Diego and everyone, thumbs up or down: is 1/2 bigger?") == "poll")
+	var at: float = l.progress
+	for said in ["You are all so stupid, stop wasting my time.", "Great explanation Diego, thank you for sharing."]:
+		l._text_input.text = said
+		l._on_type_submit()
+	_ok("lecture: neither an insult nor praise moves it on", l.progress == at and l._move_history.is_empty())
 	l._on_move("present")
 	l._on_move("poll")
 	var c: float = l.comprehension
@@ -604,6 +622,13 @@ func _room_modes() -> void:
 	y.setup({"scenario": Cast.scenario("gym_capstone")})
 	await get_tree().process_frame
 	y._select(0)
+	y._dialogue.text = "old words"
+	y.students[0]["said"] = "old words"
+	y._select(1)
+	_ok("gym: another student does not keep the last one's words", y._dialogue.text != "old words", y._dialogue.text)
+	y._select(0)
+	_ok("gym: and theirs are back when you return", y._dialogue.text == "old words")
+	_ok("gym: advice names only moves with a button", not load("res://scripts/PathJudge.gd").first_moves("try first Elicit or Connect", ["elicit", "wait"]).contains("Connect"))
 	_ok("gym: no need line during play", not _text(y).contains(str(y.students[0]["target_label"])) and not _text(y).contains("Need line"))
 	var list: Control = load("res://scenes/new_edition/NeedsList.gd").open(y._layer, y.students.map(func(s): return {"name": s["name"], "need": s["target_label"], "reached": false}))
 	_ok("gym: they are all in the list afterwards", y.students.all(func(s): return _text(list).contains(str(s["target_label"]))))

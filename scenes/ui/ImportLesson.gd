@@ -43,7 +43,7 @@ func _build() -> void:
 	add_child(title)
 
 	var sub := Label.new()
-	sub.text = "Paste a plan or load a .txt/.md. The format picks the seating, the duration sets the period.\nObjectives become goals. With AI, the students talk about your content."
+	sub.text = "Paste a plan or load a .txt/.md. The format picks the seating, the duration sets the period.\nWith AI, the students talk about your content."
 	sub.position = Vector2(42, 66)
 	sub.size = Vector2(vp.x - 84, 44)
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

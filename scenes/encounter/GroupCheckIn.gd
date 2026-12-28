@@ -2,6 +2,7 @@ extends Control
 const NetGuard = preload("res://scripts/NetGuard.gd")
 const Tuning = preload("res://scripts/Tuning.gd")
 const Edition = preload("res://scripts/Edition.gd")
+const TableTalk = preload("res://scripts/TableTalk.gd")
 const RoomClock = preload("res://scenes/new_edition/RoomClock.gd")
 const UiText = preload("res://scripts/UiText.gd")
 const ModeReview = preload("res://scripts/ModeReview.gd")
@@ -206,6 +207,7 @@ func _local_fallback(tag: String) -> void:
 	# offline: apply deterministic group effects so the mode still plays
 	var productive := tag == "observe" or tag == "probe" or tag == "redistribute" or (tag == "press" and revealed)
 	var spent := _spent(tag)
+	var was_out := revealed
 	if spent:
 		productive = false
 	elif productive:
@@ -215,14 +217,20 @@ func _local_fallback(tag: String) -> void:
 		"probe": revealed = true; understanding = clampf(understanding + 0.03, 0, 1)
 		"press": if revealed: understanding = clampf(understanding + 0.12, 0, 1)
 		"redistribute": participation = clampf(participation + 0.2, 0, 1); understanding = clampf(understanding + 0.02, 0, 1)
-	_set_dialogue("(group keeps working)")
+	var said: Dictionary = TableTalk.reply(_scenario_id(), members, "again" if spent else tag, was_out, understanding) if Edition.on() else {}
+	var line := str(said.get("text", "(group keeps working)"))
+	if said.is_empty():
+		_set_dialogue(line)
+	else:
+		_set_dialogue("%s (group): \"%s\"" % [said["speaker"], line])
+		_speak_group_line(said["speaker"], line)
 	_set_coach("Coach Vee: %s" % ("The same move again did nothing new. Try another one." if spent else _group_button_hint(tag, productive)))
 	_move_history.append({"turn": _move_history.size() + 1, "tag": tag, "targets": productive, "construct": Competency.GROUP_TAG_SKILL.get(tag, ""),
-		"reaction": "(group keeps working)", "meter": "Understanding %d%% | Participation %d%%" % [int(round(understanding * 100.0)), int(round(participation * 100.0))]})
+		"reaction": line, "meter": "Understanding %d%% | Participation %d%%" % [int(round(understanding * 100.0)), int(round(participation * 100.0))]})
 	Telemetry.log_event({"event": "group_turn", "scenario_id": _scenario_id(), "persona_ids": _pod("persona_id"), "role_ids": _pod("role_id"),
 		"move": tag, "construct_id": Competency.GROUP_TAG_SKILL.get(tag, ""),
 		"targets": productive, "understanding": understanding, "participation": participation, "offline": true,
-		"student_text": "(group keeps working)"})
+		"student_text": line})
 	Competency.observe_group(tag, productive)
 	if productive and tag in Tuning.GROUP_VOICE_TAGS:
 		_note_pod_voiced()
@@ -310,7 +318,7 @@ func _refresh() -> void:
 	if _p_bar != null:
 		_p_bar.size.x = 220.0 * participation
 	if _status_lbl != null:
-		_status_lbl.text = ("Status: %s  (%s)  |  Next: Press or Redistribute" % [collective_status, shared_concept]) if revealed else "Status: can't tell yet  |  Next: Observe or Probe"
+		_status_lbl.text = "They share a mistake, or one voice does all the talking.  |  Next: Press or Redistribute" if revealed else "Status: can't tell yet  |  Next: Observe or Probe"
 	if _layer != null:
 		_reaction_cue = ReactionCue.show_group_cue(_layer, _reaction_cue, GroupCheckInUi.CUE_POS, understanding, participation, revealed)
 

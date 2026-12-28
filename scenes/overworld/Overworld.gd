@@ -537,6 +537,10 @@ func _room_feedback(info: Dictionary, ot: float, near: bool, unseen: bool) -> vo
 	if q != null:
 		q.visible = unseen
 
+## The plate has room for two digits.
+func _count_shown() -> String:
+	return str(_disruptions) if _disruptions < 100 else "99+"
+
 ## New edition: the counter never goes up on its own. You see whose flare-up it was, where they sit.
 func _show_flare(info: Dictionary) -> void:
 	var node: Node2D = info.get("node", null)
@@ -977,7 +981,7 @@ func _build_hud() -> void:
 	_hud_text("PERIOD", Vector2(402, top + 3), UiText.HUD)
 	_clock_label = _hud_text("2:00", Vector2(402, top + 17), UiText.HUD_VALUE)
 	_hud_text("DISRUPTIONS", Vector2(472, top + 3), UiText.HUD)
-	_disrupt_label = _hud_text(str(_disruptions), Vector2(472, top + 17), UiText.HUD_VALUE, Color("e0a93a"))
+	_disrupt_label = _hud_text(_count_shown(), Vector2(472, top + 17), UiText.HUD_VALUE, Color("e0a93a"))
 	_hud_text(tr("HEARD"), Vector2(572, top + 3), UiText.HUD)
 	_equity_label = _hud_text("0/0", Vector2(572, top + 17), UiText.HUD_VALUE, Color("6fa8e8"))
 
@@ -1200,7 +1204,7 @@ func _process(delta: float) -> void:
 			if ot >= 100.0:
 				_disruptions += 1
 				if _disrupt_label != null:
-					_disrupt_label.text = str(_disruptions)
+					_disrupt_label.text = _count_shown()
 				ot = 65.0                                # brief cooldown after a flare-up
 				_show_flare(info)
 			info["offtask"] = ot
@@ -1304,6 +1308,10 @@ const LADDER_CHIP_COLOR := Color("4a5a72")
 func _show_ladder_card(ev: Dictionary) -> void:
 	input_locked = true
 	_set_objectives_open(false, false)
+	if _objective_toggle != null:
+		_objective_toggle.hide()
+	if _leave_btn != null:
+		_leave_btn.hide()
 	_overlay = Control.new()
 	_overlay.set_meta("card", true)          # FocusKeys keeps the keys on it
 	_overlay.position = -ROOM_ORIGIN - _cam
@@ -1452,7 +1460,7 @@ func _resolve_interrupt(opt: Dictionary) -> void:
 	_apply_noise(float(opt.get("dnoise", 0.0)))
 	_disruptions += int(opt.get("ddis", 0))
 	if _disrupt_label != null:
-		_disrupt_label.text = str(_disruptions)
+		_disrupt_label.text = _count_shown()
 	if _composure_fill != null:
 		_composure_fill.size = Vector2(HUD_COMP_W * _composure / GameState.max_composure(), 8)
 	if _coach_hint != null:
@@ -1692,6 +1700,8 @@ func _classroom_moments(back: int) -> Array:
 			"text": "Move %d  %s  ->  didn't land  ->  %s." % [off + 1, tr(str(moves[off].get("tag", "")).capitalize()), tr(why)]})
 	if back >= 10:
 		out.append({"kind": "early", "text": "%ds facing the board  ->  they drifted twice as fast  ->  look back as you write." % back})
+	elif _disruptions > 20:
+		out.append({"kind": "wrong", "text": "More than 20 flare-ups  ->  the room was left on its own for too long  ->  walk past the drifting ones first."})
 	elif _disruptions > 0:
 		out.append({"kind": "wrong", "text": (tr("%d flare-up  ->  someone who'd drifted blew up  ->  get there before the bar goes red.") if _disruptions == 1 else tr("%d flare-ups  ->  someone who'd drifted blew up  ->  get there before the bar goes red.")) % _disruptions})
 	return out
@@ -1720,8 +1730,9 @@ func _reflection_options(attention: float) -> Array:
 			{"label": "A kid's interest I used", "_reflect": "asset"},
 			{"label": "Something to push for next time", "_reflect": "stretch"},
 		]
-	while opts.size() < 3:
-		opts.append({"label": "A moment I'd replay", "_reflect": "replay_moment"})
+	for more in [{"label": "A moment I'd replay", "_reflect": "replay_moment"}, {"label": "Something to push for next time", "_reflect": "stretch"}]:
+		if opts.size() < 3:
+			opts.append(more)
 	return opts.slice(0, 3)
 
 ## B6: students whose thinking was heard (see Game.note_voiced), not merely visited.

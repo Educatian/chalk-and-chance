@@ -438,6 +438,10 @@ func _steer(dt: float) -> void:
 		_room.steer(v, dt)
 
 func _input(e: InputEvent) -> void:
+	if is_instance_valid(_opening) and _opening._menu != null and e.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()        # Tab stays on the first card, so Escape is the way out
+		_leave()
+		return
 	if not playing or over or _question != null:
 		return
 	if e is InputEventKey:

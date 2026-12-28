@@ -1,0 +1,91 @@
+{
+ "group_work_fractions": {
+  "observe": [
+   ["Eight's more than four. So one eighth is the big one, right?", "8이 4보다 크잖아. 그럼 8분의 1이 더 큰 거 아니야?"],
+   ["Just write one eighth. We did the eights first.", "그냥 8분의 1이라고 써. 8부터 했잖아."]
+  ],
+  "probe": [
+   ["We looked at the bottom number. Eight beats four.", "아래에 있는 숫자를 봤어요. 8이 4를 이기잖아요."],
+   ["We didn't really line them up. We just went with the bigger number.", "띠를 맞춰 보진 않았어요. 그냥 큰 숫자로 골랐어요."],
+   ["More pieces, so it's more. That's what we said.", "조각이 더 많으니까 더 큰 거라고 했어요."]
+  ],
+  "press_early": [
+   ["Push on what? We haven't said what we think yet.", "뭘요? 저희 아직 생각을 말 안 했는데요."]
+  ],
+  "press": [
+   ["But look, the eighth strip is shorter. That's weird.", "근데 봐, 8분의 1 띠가 더 짧아. 이상하네."],
+   ["If you cut it in eight, everybody gets a tiny piece.", "여덟으로 자르면 한 사람이 받는 건 아주 작은데."]
+  ],
+  "press_late": [
+   ["Oh. More cuts, so each piece gets smaller.", "아. 많이 자를수록 한 조각이 작아지는구나."],
+   ["So one fourth is bigger. We had it backwards.", "그럼 4분의 1이 더 크네. 우리가 거꾸로 했어."]
+  ],
+  "redistribute": [
+   ["Um... I put mine side by side. The eighth is the short one.", "음… 저는 나란히 놔 봤어요. 8분의 1이 짧은 쪽이에요."],
+   ["Can I show you? Same bar, cut in four, cut in eight.", "보여 줘도 돼요? 같은 띠를 넷으로, 여덟으로 잘랐어요."]
+  ],
+  "again": [
+   ["We just told you that.", "그건 방금 말했는데요."],
+   ["Um, it's still the same as before.", "음, 아까랑 똑같아요."]
+  ]
+ },
+ "science_force_motion": {
+  "observe": [
+   ["Put more weight on it. Heavy ones go faster.", "추를 더 올려. 무거운 게 더 빨라."],
+   ["That run doesn't count. The heavy one has to win.", "이번 건 빼자. 무거운 게 이겨야 맞아."]
+  ],
+  "probe": [
+   ["It feels stronger when it's heavy. So it should go faster.", "무거우면 더 세게 느껴지잖아요. 그러니까 더 빨라야죠."],
+   ["We didn't check the times yet. We just thought so.", "시간은 아직 안 봤어요. 그냥 그럴 것 같았어요."],
+   ["Heavy things push harder. That's what we said.", "무거운 게 더 세게 민다고 했어요."]
+  ],
+  "press_early": [
+   ["Push on what? We haven't said what we think yet.", "뭘요? 저희 아직 생각을 말 안 했는데요."]
+  ],
+  "press": [
+   ["Wait, the heavy cart was slower when we gave it the same push.", "잠깐, 똑같이 밀었는데 무거운 수레가 더 느렸어."],
+   ["The times don't match what we said.", "시간이 우리가 말한 거랑 안 맞아."]
+  ],
+  "press_late": [
+   ["So with the same push, the light one speeds up more.", "그러니까 똑같이 밀면 가벼운 게 더 빨라지는 거네."],
+   ["Heavy means it needs a bigger push. Not that it's faster.", "무거우면 더 세게 밀어야 하는 거지, 더 빠른 게 아니네."]
+  ],
+  "redistribute": [
+   ["Um... I wrote all the times down. The heavy one was slower.", "음… 제가 시간을 다 적었어요. 무거운 게 더 느렸어요."],
+   ["Can I say something? We never pushed them the same.", "저 말해도 돼요? 우리 똑같이 민 적이 없어요."]
+  ],
+  "again": [
+   ["We just told you that.", "그건 방금 말했는데요."],
+   ["Um, it's still the same as before.", "음, 아까랑 똑같아요."]
+  ]
+ },
+ "any": {
+  "observe": [
+   ["Just put that one. It looks right.", "그냥 그걸로 써. 맞는 것 같아."],
+   ["I already know this. Write what I said.", "나 이거 알아. 내가 말한 대로 써."]
+  ],
+  "probe": [
+   ["We kind of guessed. It sounded right.", "좀 찍었어요. 맞는 것 같아서요."],
+   ["We all said the same thing, so we stopped there.", "다 똑같이 말해서 거기서 멈췄어요."]
+  ],
+  "press_early": [
+   ["Push on what? We haven't said what we think yet.", "뭘요? 저희 아직 생각을 말 안 했는데요."]
+  ],
+  "press": [
+   ["Hm. That doesn't fit what we wrote.", "음. 그럼 우리가 쓴 거랑 안 맞는데."],
+   ["Wait, go back. Why did we say that?", "잠깐, 다시 봐. 우리 왜 그렇게 말했지?"]
+  ],
+  "press_late": [
+   ["Oh. We mixed two things up.", "아. 우리가 두 가지를 헷갈렸네."],
+   ["Okay, now I can say why.", "이제 왜 그런지 말할 수 있어요."]
+  ],
+  "redistribute": [
+   ["Um... I got something different. Can I show you?", "음… 저는 좀 다르게 나왔어요. 보여 줘도 돼요?"],
+   ["I was going to say that, too. But I had a reason.", "저도 그 말 하려고 했어요. 근데 이유가 있어요."]
+  ],
+  "again": [
+   ["We just told you that.", "그건 방금 말했는데요."],
+   ["Um, it's still the same as before.", "음, 아까랑 똑같아요."]
+  ]
+ }
+}

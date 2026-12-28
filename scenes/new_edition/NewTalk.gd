@@ -129,8 +129,14 @@ func _stand() -> Dictionary:
 	return {"understanding": enc.understanding, "engagement": enc.engagement, "rapport": enc.rapport,
 		"progress": enc._pj.progress.duplicate(), "last_tag": enc._pj._last_tag, "streak": enc._pj._streak, "landed": enc._pj._landed,
 		"specific": enc._praise_specific(), "tail": said.slice(maxi(0, said.size() - 5)),
-		"line": str(said[-1]["text"]) if not said.is_empty() else enc.opening_line,
+		"line": _last_said(said),
 		"moves": enc._move_history.slice(maxi(0, enc._move_history.size() - 6)), "turns": enc._turns}
+
+## Their last words so far. Connect answers are not in the transcript, and a look at them is no line at all.
+func _last_said(said: Array) -> String:
+	if not turns.is_empty() and str(turns[-1]["tag"]) == "connect" and str(turns[-1]["reply"]) != "" and not turns[-1].get("told", false):
+		return str(turns[-1]["reply"])
+	return str(said[-1]["text"]) if not said.is_empty() else enc.opening_line
 
 func after(resp: Dictionary, tag: String, fit: Dictionary) -> void:
 	var judge: Dictionary = resp.get("judge", {})
@@ -175,7 +181,9 @@ func connect_move() -> bool:
 func connected(noticed: bool) -> void:
 	var grew: float = enc.understanding - float(_before["understanding"])
 	if noticed:
-		_add(_connect_turn("", "you found out what they care about", false, 0.0))
+		var look := _connect_turn("", "you found out what they care about", false, 0.0)
+		look["told"] = true          # the game describes it; the student says nothing yet
+		_add(look)
 		return
 	_bridged = true
 	_add(_connect_turn("advance" if grew > 0.0 or enc.connect_resolves else "", "it built trust", false, grew))
