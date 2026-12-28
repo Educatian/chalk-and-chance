@@ -1406,8 +1406,8 @@
   "v_peer": {
    "from": "added",
    "where": "Summary",
-   "en": "{friend} had finished without you, and helped {name}.",
-   "ko": "{friend}는 혼자 끝내고 나서 {name}를 도와줬어요."
+   "en": "{friend} finished first, and then helped {name}.",
+   "ko": "{friend}는 먼저 끝내고 나서 {name}를 도와줬어요."
   }
  }
 }

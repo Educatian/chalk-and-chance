@@ -4,7 +4,7 @@ extends RefCounted
 ## worth is judged where it always was. New edition only.
 
 const WORDS := "a about again agree all alright am an and another answer any anyone are as ask at back be because before better big bigger both bring but by can check class close come compare could count did different do does done draw each easy eight equal everybody everyone example excellent explain eyes far feel fine focus for four from give go going good got great group had half hand hands has have hear heard hello help here hey hi hold how i idea if in interesting is it just keep kind know last let lets like listen little long look love make many math maybe me mean minute more most my need next nice no not now of ok okay on one or other our out over paper part parts pause people picture piece pieces please point put quiet ready really right same say see share should show sit slow small smaller so some someone sorry sounds start stay step still stop sure take talk tell than thank thanks that the their them then there these they thing think thinking this those thought time to today together told try turn two up us use voice wait walk want was way we well were what when where which while who whole whose why will with wonder word words work would write wrong yes yet you your"
-const QUIET := ["sit down", "stop talking", "be quiet", "stop it", "quiet down", "calm down", "앉아", "조용", "그만", "떠들지"]
+const QUIET := ["sit down", "stop talking", "be quiet", "stop it", "quiet down", "calm down", "look up here", "pencil down", "pencils down", "eyes up", "pay attention", "앉아", "조용", "그만", "떠들지"]
 
 static var _known := {}
 

@@ -167,7 +167,8 @@ func _build(moves: Array, scenario_id: String, on_rehearse: Callable, on_continu
 	focus_box.size = Vector2(848, 40)
 	focus_box.add_theme_stylebox_override("panel", UiKit.speech())
 	_root.add_child(focus_box)
-	var ftext := tr("NEXT ROUND FOCUS:  ") + tr(focus_line(fb))
+	var talks := moves.any(func(m): return m.has("student") and m.has("wait_ok"))      # after a room period: this is about the talks
+	var ftext := tr("IN YOUR NEXT TALKS:  " if talks else "NEXT ROUND FOCUS:  ") + tr(focus_line(fb))
 	var fl := _label(ftext, Vector2(70, y + 16), Vector2(820, 22), 14, Color(0.70, 1.0, 0.94))
 	_root.add_child(fl)
 	_sections.append(focus_box)

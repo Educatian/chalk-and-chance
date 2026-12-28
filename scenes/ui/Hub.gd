@@ -1196,6 +1196,7 @@ func _show_id_card() -> void:
 func _choose_upgrade(id: String, overlay: Control) -> void:
 	if GameState.spend_upgrade(id):
 		if is_instance_valid(overlay):
+			overlay.name = "Spent"            # the new page needs this one's name, or Escape can't find it
 			overlay.queue_free()
 		for child in get_children():
 			child.queue_free()

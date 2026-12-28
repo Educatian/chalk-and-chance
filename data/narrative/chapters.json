@@ -89,7 +89,7 @@
         {"speaker": "vee", "mood": "neutral", "text": "Visit every group. Make sure every kid gets a real turn to talk."}
       ],
       "outro_win": {"speaker": "vee", "mood": "proud", "text": "You got to every group and everybody talked. Hollis was watching from the door, by the way."},
-      "outro_retry": {"speaker": "vee", "mood": "thinking", "text": "That one got away from you. Get to every student before the bell, and watch who does all the talking."}
+      "outro_retry": {"speaker": "vee", "mood": "thinking", "text": "That one got away from you. It happens. Pick one thing from the review and do it sooner next time."}
     },
     "science_force_motion": {
       "chapter": 8, "month": "MARCH", "region": "Equity Caverns", "title": "Heavy Carts Go Faster",

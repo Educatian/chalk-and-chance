@@ -185,8 +185,8 @@ def board_work(img, box, ink, sid):
         t('1/8', bx + 90, by + 4, 12, fg2)
         t('3/8 ?', bx + bw - 50, by + 18, 20)
     elif sid == 'custom_comparing_decimals':
-        t('0.25  ?  0.5', cx, by + 8, 20)
-        for i, lab in enumerate(['0.', '1', '2', '5']):
+        t('0.45  ?  0.5', cx, by + 8, 20)
+        for i, lab in enumerate(['0.', '0', '4', '5']):
             rect(img, bx + 40 + i * 30, by + 34, 28, 18, fg)
             rect(img, bx + 41 + i * 30, by + 35, 26, 16, 'whiteboard' if fg == 'ink' else 'board')
             t(lab, bx + 54 + i * 30, by + 37, 12)

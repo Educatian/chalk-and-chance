@@ -116,7 +116,9 @@ static func build(host: Node, shared_concept: String, members: Array, understand
 		piece = TalkingPiece.new()
 		piece.row_of = func(): return member_box.get_meta("row", null)
 		piece.can_pass = func(): return not (host._busy or host._done)
-		piece.passed.connect(func(_who): on_move.call("redistribute"))
+		piece.passed.connect(func(who):
+			host.passed_to = who
+			on_move.call("redistribute"))
 		layer.add_child(piece)
 	return {
 		"title": title, "piece": piece, "layer": layer, "member_box": member_box, "status_lbl": status_lbl,

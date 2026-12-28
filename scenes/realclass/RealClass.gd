@@ -824,7 +824,7 @@ func _place_bubbles() -> void:
 		var b: PanelContainer = _bubbles[who]
 		if a.get_rect().intersects(b.get_rect()):
 			b.position.x = a.get_rect().end.x + 6.0
-			if b.get_rect().end.x > 952.0:                    # no room for both: the newer one stays
+			if b.get_rect().end.x > (794.0 if b.position.y < 72.0 and _signal_b != null and _question == null else 952.0):                    # no room for both: the newer one stays
 				_unsay("teacher" if int(_since["teacher"]) < int(_since[who]) else who)
 
 # --- the end ---------------------------------------------------------------------------------------------------

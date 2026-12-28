@@ -84,7 +84,12 @@ func scenario_edge_label(cfg: Dictionary) -> String:
 	return GameCoach.scenario_edge_label(cfg)
 
 func practice_recommendation() -> String:
-	return GameCoach.practice_recommendation(SCENARIOS)
+	# The new edition's hallway follows the story, so the tip names the same next lesson as the door does.
+	var by_story := SCENARIOS.duplicate()
+	if preload("res://scripts/Edition.gd").on():
+		var story := load("res://scripts/Narrative.gd")
+		by_story.sort_custom(func(a, b): return int(story.chapter(a).get("chapter", 99)) < int(story.chapter(b).get("chapter", 99)))
+	return GameCoach.practice_recommendation(by_story)
 
 func adaptive_difficulty(skills: Array) -> Dictionary:
 	return GameCoach.adaptive_difficulty(skills)

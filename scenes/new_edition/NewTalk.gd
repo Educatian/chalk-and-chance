@@ -23,6 +23,8 @@ const PAGE_X := 308.0
 const PAGE_W := 640.0
 const BRIDGE_AFTER := 2          # landed talk moves before a bridge to their world can finish the talk
 
+const AT_FIRST := {"withdrawn": "withdrawn", "refuses": "frustrated", "explodes": "frustrated", "anxious": "anxious", "needs_time": "thinking"}
+
 var enc: Control                 # the Encounter this belongs to
 var turns: Array = []            # {n, tag, said, via, edited, sure, also, reply, mood, fit, spent, cut, note, wait_ok, credit, before}
 var paper: Control
@@ -34,6 +36,7 @@ var _earlier := 0                # turns of earlier visits to this talk
 var _leave_btn: Button
 var _before := {}
 var _bridged := false
+var _wants_out := false
 var _resolves := false
 var _ended := ""
 
@@ -92,9 +95,15 @@ func begin() -> void:
 		_earlier = int(kept.get("count", 0))
 		enc._turns = int(kept["turns"])          # the pace counts the whole talk, not the last visit
 		paper.turn_over()
+		if str(kept.get("line", "")) != "" and str(kept["line"]) != enc.opening_line:      # not the first answer all over again
+			enc._set_dialogue("%s: \"%s\"" % [enc.display_name, str(kept["line"])])
 		enc._set_coach("Coach Vee: you're back. %s still has what you two worked out before." % enc.display_name)
 	else:
-		enc._set_coach("Coach Vee: read %s's paper first. Ask about something you can see on it." % enc.display_name)
+		enc._set_coach(("Coach Vee: %s's paper is face down. Start with them, not with the answer." if paper.face_down else "Coach Vee: read %s's paper first. Ask about something you can see on it.") % enc.display_name)
+	# The face goes with the first words; nobody is asked to read it yet.
+	if kept.is_empty() and AT_FIRST.has(enc.role_id):
+		enc._update_portrait(AT_FIRST[enc.role_id])
+		enc._shown_emotion = "neutral"
 	_log("talk_start", {"try": tries, "resumed": not kept.is_empty(), "understanding": enc.understanding})
 
 func _process(_d: float) -> void:
@@ -104,7 +113,9 @@ func _process(_d: float) -> void:
 		enc._long_fired = true          # the opening line is reading time, also when you come back to a talk
 	var waiting: bool = enc._busy and not enc._thinking     # an answer on its way over the network costs no class time
 	clock.running = not waiting and not enc._resolved and not voice.asking()
-	_leave_btn.disabled = waiting or enc._resolved
+	_leave_btn.disabled = enc._resolved
+	if _wants_out and not waiting:
+		leave()
 	_leave_btn.visible = not enc._resolved and not paper.closer
 
 func _fit_paper() -> void:
@@ -151,6 +162,7 @@ func after(resp: Dictionary, tag: String, fit: Dictionary) -> void:
 		"mood": enc._shown_emotion, "fit": str(fit.get("fit", "")), "spent": bool(fit.get("spent", false)), "cut": bool(resp.get("cut", false)),
 		"note": str(fit.get("note", "")), "wait_ok": bool(judge.get("wait_time_ok", false)), "credit": float(fit.get("credit", 0.0)), "before": _before})
 	numbers[enc._move_history.size() - 1] = turns[-1]["n"]
+	_for_the_room(tag, fit)
 	if turns[-1]["fit"] == "advance":
 		_bridged = false
 	if paper.face_down:
@@ -162,6 +174,15 @@ func _add(t: Dictionary) -> void:
 	_log("turn_detail", {"n": t["n"], "turn": enc._turns, "try": tries, "move": t["tag"], "input": t["via"], "edited": t["edited"], "label_sure": t["sure"],
 		"label_also": t["also"], "fit": t["fit"], "spent": t["spent"], "cut": t["cut"], "wait_ok": t["wait_ok"], "credit": t["credit"], "class_time_left": int(Game.lesson.get("period_left", 0.0))})
 	_keep()
+
+## The room's review names a move the way the turn list does: who it was with and which turn.
+func _for_the_room(_tag: String, fit: Dictionary) -> void:
+	var at: int = (Game.lesson.get("moves", []) as Array).size() - 1
+	if at < 0 or not Game.lesson.get("active", false):
+		return
+	var all: Dictionary = Game.lesson.get("talk_moves", {})
+	all[at] = {"student": enc.display_name, "turn": turns[-1]["n"], "fit": str(fit.get("fit", "")), "note": str(fit.get("note", ""))}
+	Game.lesson["talk_moves"] = all
 
 ## Every turn of this talk as the review counts them, Connect too.
 func count() -> int:
@@ -191,11 +212,13 @@ func connected(noticed: bool) -> void:
 	if noticed:
 		var look := _connect_turn("", "you found out what they care about", false, 0.0)
 		look["told"] = true          # the game describes it; the student says nothing yet
+		enc._set_result(tr("Now you know something %s cares about.") % enc.display_name)
 		_add(look)
 		return
 	_bridged = true
 	_add(_connect_turn("advance" if grew > 0.0 or enc.connect_resolves else "", "it built trust", false, grew))
 	numbers[enc._move_history.size() - 1] = turns[-1]["n"]
+	_for_the_room("connect", {"fit": "advance" if grew > 0.0 or enc.connect_resolves else ""})
 
 func _connect_turn(fit: String, note: String, spent: bool, credit: float) -> Dictionary:
 	return {"tag": "connect", "said": tr(enc._move_gloss("connect")), "via": "menu", "edited": false, "sure": true, "also": "",
@@ -239,12 +262,15 @@ func _keep() -> void:
 	if Game.lesson.get("active", false) and not enc._resolved:
 		var talks: Dictionary = Game.lesson.get("talks", {})
 		talks[enc.persona_id] = {"understanding": enc.understanding, "progress": enc._pj.progress.duplicate(), "landed": enc._pj._landed,
-			"asset": enc._asset_learned, "bridged": _bridged, "turns": enc._turns, "count": count()}
+			"asset": enc._asset_learned, "bridged": _bridged, "turns": enc._turns, "count": count(), "line": _last_said(enc._transcript)}
 		Game.lesson["talks"] = talks
 	GameState.save_game()
 
 func leave() -> void:
-	if _ended != "" or enc._resolved or (enc._busy and not enc._thinking):
+	if _ended != "" or enc._resolved:
+		return
+	if enc._busy and not enc._thinking:      # an answer is on its way: go as soon as it is in
+		_wants_out = true
 		return
 	_halt("left")
 	_go_on()

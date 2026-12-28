@@ -43,6 +43,7 @@ var _piece: Control = null         # the talking piece (hands on), or null
 var _knew := false
 var _felt := [0.0, 0.0]            # the two bars before this move, so the table can answer it
 var _move_history: Array = []
+var passed_to := -1                # who was handed the talking piece, or -1
 var _last_good := ""               # new edition: the move that just worked does nothing twice in a row
 
 func setup(data: Dictionary) -> void:
@@ -122,6 +123,8 @@ func _build_ui() -> void:
 	_title = refs["title"]
 	_status_lbl = refs["status_lbl"]
 	_reaction_cue = refs["reaction_cue"]
+	if Edition.on() and _reaction_cue != null:
+		_reaction_cue.visible = false       # the line under the bars says it
 	_u_bar = refs["u_bar"]
 	_p_bar = refs["p_bar"]
 	_dialogue = refs["dialogue"]
@@ -218,6 +221,10 @@ func _on_reply(result: int, code: int, _h: PackedStringArray, body: PackedByteAr
 func _land(tag: String) -> void:
 	if Game.lesson.get("active", false):      # so the debrief knows the tables were worked with
 		Game.lesson["group_moves"] = int(Game.lesson.get("group_moves", 0)) + 1
+	if Edition.on() and Game.lesson.get("active", false):      # for the talk with Coach Vee afterwards
+		var all: Array = Game.lesson.get("table_moves", [])
+		all.append({"turn": all.size() + 1, "tag": tag, "targets": bool(_move_history[-1]["targets"])})
+		Game.lesson["table_moves"] = all
 	var row = _member_box.get_meta("row", null)
 	if row == null or not is_instance_valid(row):
 		return
@@ -249,14 +256,14 @@ func _local_fallback(tag: String) -> void:
 		"probe": revealed = true; understanding = clampf(understanding + 0.03, 0, 1)
 		"press": if revealed: understanding = clampf(understanding + 0.12, 0, 1)
 		"redistribute": participation = clampf(participation + 0.2, 0, 1); understanding = clampf(understanding + 0.02, 0, 1)
-	var said: Dictionary = TableTalk.reply(_scenario_id(), members, "again" if spent else tag, was_out, understanding) if Edition.on() else {}
+	var said: Dictionary = TableTalk.reply(_scenario_id(), members, "again" if spent else tag, was_out, understanding, passed_to) if Edition.on() else {}
 	var line := str(said.get("text", "(group keeps working)"))
 	if said.is_empty():
 		_set_dialogue(line)
 	else:
 		_set_dialogue("%s (group): \"%s\"" % [said["speaker"], line])
 		_speak_group_line(said["speaker"], line)
-	_set_coach("Coach Vee: %s" % ("The same move again did nothing new. Try another one." if spent else _group_button_hint(tag, productive)))
+	_set_coach("Coach Vee: %s" % ("The same move again did nothing new. Try another one." if spent and not Edition.on() else (tr("The same move again did nothing new.") + " " if spent else "") + tr(_group_button_hint(tag, productive))))
 	_move_history.append({"turn": _move_history.size() + 1, "tag": tag, "targets": productive, "construct": Competency.GROUP_TAG_SKILL.get(tag, ""),
 		"reaction": line, "meter": "Understanding %d%% | Participation %d%%" % [int(round(understanding * 100.0)), int(round(participation * 100.0))]})
 	Telemetry.log_event({"event": "group_turn", "scenario_id": _scenario_id(), "persona_ids": _pod("persona_id"), "role_ids": _pod("role_id"),
@@ -266,6 +273,7 @@ func _local_fallback(tag: String) -> void:
 	Competency.observe_group(tag, productive)
 	if productive and tag in Tuning.GROUP_VOICE_TAGS:
 		_note_pod_voiced()
+	passed_to = -1
 	_land(tag)
 	_refresh()
 	_check_win()
@@ -275,12 +283,22 @@ func _note_pod_voiced() -> void:
 	for m in members:
 		Game.note_voiced(str((m as Dictionary).get("persona_id", "")))
 
+## New edition: one hint, and never the move that just worked, because twice in a row does nothing.
+func _next_move() -> String:
+	if not revealed:
+		return "Next: Observe or Probe before you Press."
+	if participation < 0.6 and _last_good != "redistribute":
+		return "Next: Redistribute so someone else talks."
+	if understanding < 0.7 and _last_good != "press":
+		return "Next: Press on the mistake they share."
+	return "Next: Probe once more, then Press." if understanding < 0.7 else "Next: Probe once more, then Redistribute."
+
 func _group_button_hint(tag: String, productive: bool) -> String:
+	if Edition.on():
+		return _next_move()
 	if not revealed:
 		return "Next: Observe or Probe before you Press."
 	if tag == "press" and productive:
-		if Edition.on():                      # the same move twice in a row does nothing here
-			return "Next: Probe or Redistribute, then Press again." if understanding < 0.7 else "Next: Redistribute so someone else talks." if participation < 0.6 else "Next: Move On."
 		return "Next: Redistribute if one kid is doing the talking. If not, Press again."
 	if participation < 0.6:
 		return "Next: Redistribute so someone else talks."
@@ -354,9 +372,10 @@ func _refresh() -> void:
 		_p_bar.size.x = 220.0 * participation
 	if _status_lbl != null:
 		_status_lbl.text = "They share a mistake, or one voice does all the talking.  |  Next: Press or Redistribute" if revealed else "Status: can't tell yet  |  Next: Observe or Probe"
-		if Edition.on() and revealed and understanding >= TableTalk.LATE:
-			_status_lbl.text = "They're working their way out of the mistake.  |  " + ("Next: Press" if participation >= 0.6 else "Next: Press or Redistribute")
-	if _layer != null:
+		if Edition.on():                      # one place says how the table is, one says what to do next
+			_status_lbl.text = "You can't tell what they think yet." if not revealed else "One voice does most of the talking." if participation < 0.6 \
+				else "They share a mistake." if understanding < TableTalk.LATE else "They're working their way out of the mistake."
+	if _layer != null and not Edition.on():
 		_reaction_cue = ReactionCue.show_group_cue(_layer, _reaction_cue, GroupCheckInUi.CUE_POS, understanding, participation, revealed)
 
 func _set_dialogue(t: String) -> void:

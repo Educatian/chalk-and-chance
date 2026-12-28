@@ -1,6 +1,7 @@
 extends Control
 const NetGuard = preload("res://scripts/NetGuard.gd")
 const Edition = preload("res://scripts/Edition.gd")
+const RoleTalk = preload("res://scripts/RoleTalk.gd")
 const Content = preload("res://scripts/Content.gd")
 const Cast = preload("res://scripts/Cast.gd")
 const UiKit = preload("res://scripts/UiKit.gd")
@@ -461,7 +462,7 @@ func _opening_line() -> String:
 	return "Pick the student who needs you most. Listen first, then choose your move." if Edition.on() else "Pick the student who needs you most, then use the move on their Need line. Tell only if stuck."
 
 func _opening_coach() -> String:
-	return "Coach Vee: ask before you explain. Not sure? Use a Profile or Noticing item." if Edition.on() else "Coach Vee: the Need line tells you which button. Not sure? Use a Profile or Noticing item."
+	return "Coach Vee: ask before you explain. Green shows what they understand, red shows how restless they are." if Edition.on() else "Coach Vee: the Need line tells you which button. Not sure? Use a Profile or Noticing item."
 
 func _apply_scaffold() -> void:
 	var lvl := _support_level()
@@ -618,7 +619,8 @@ func _on_move(tag: String) -> void:
 		s["u"] = clampf(float(s["u"]) + float(fit["credit"]) * 1.5, 0.0, 1.0)
 		s["restless"] = maxf(0.0, float(s["restless"]) - 0.35)
 		composure = clampf(composure + 1.0, 0.0, GameState.max_composure())
-		_dialogue.text = ("%s: " + ["\"...okay, that helps.\"", "\"Oh. So that's how it goes.\"", "\"Wait, I can do that part.\"", "\"Okay. Let me try it that way.\"",
+		var own: Array = RoleTalk.lines(str(s.get("role_id", "")), tag) if Edition.on() else []
+		_dialogue.text = "%s: \"%s\"" % [s["name"], own[_turns % own.size()]] if not own.is_empty() else ("%s: " + ["\"...okay, that helps.\"", "\"Oh. So that's how it goes.\"", "\"Wait, I can do that part.\"", "\"Okay. Let me try it that way.\"",
 			"\"Yeah... I see what you mean.\"", "\"Oh, I skipped that. Hang on.\"", "\"That makes more sense.\"", "\"Okay. I'm still with you.\""][_turns % 8 if Edition.on() else 0]) % s["name"]
 		_result.text = "%s +%d understanding  |  %s" % [s["name"], int(round((float(s["u"]) - old_u) * 100.0)), str(fit["path_label"])]
 		if str(fit["note"]) != "":

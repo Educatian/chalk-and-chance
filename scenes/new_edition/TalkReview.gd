@@ -164,7 +164,7 @@ func _side(p: Control) -> void:
 	_text(v, tr("One pattern"), Vector2.ZERO, w, 12, MUTED)
 	_text(v, str(found["text"]), Vector2.ZERO, w, 14, INK)
 	if not (found["turns"] as Array).is_empty():
-		_text(v, tr("Turns: %s") % _few(found["turns"]), Vector2.ZERO, w, 12, MUTED)
+		_text(v, tr("Look at turn %s" if (found["turns"] as Array).size() == 1 else "Look at turns %s") % _few(found["turns"]), Vector2.ZERO, w, 12, MUTED)
 	_gap(v)
 	_text(v, tr("What %s needed") % talk.enc.display_name, Vector2.ZERO, w, 12, MUTED)
 	_text(v, str(talk.enc.target_concept), Vector2.ZERO, w, 14, INK)

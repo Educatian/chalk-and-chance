@@ -86,7 +86,7 @@ func _ask() -> void:
 	_text(_pick, tr("Turn %d again") % int(first["n"]), Vector2(24, 18), 500, 18, INK)
 	var line := str((first["before"] as Dictionary)["line"])
 	_text(_pick, tr("%s had just said: %s") % [child, line.trim_prefix(child + ": ")], Vector2(24, 54), 772, 14, INK)
-	_text(_pick, tr("The first time you chose %s. What would you do now? Say you have already paused here.") % tr(str(first["tag"]).capitalize()), Vector2(24, 116), 772, 14, MUTED)
+	_text(_pick, tr("The first time you chose %s. What would you do now? They have already had their thinking time.") % tr(str(first["tag"]).capitalize()), Vector2(24, 116), 772, 14, MUTED)
 	var moves: Array = talk.enc.MOVES
 	for i in moves.size():
 		var b := _button(_pick, str(moves[i][0]), Rect2(24 + (i % 4) * 194, 170 + (i / 4) * 70, 186, 62))

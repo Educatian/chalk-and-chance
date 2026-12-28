@@ -520,7 +520,7 @@ func _room_feedback(info: Dictionary, ot: float, near: bool, unseen: bool) -> vo
 	if node == null or fill == null:
 		return
 	if near and band < int(info.get("band", band)):
-		Juice.float_text(node, "calm", fill.position + Vector2(-2, -16), Color("7fe08a"), UiText.fs(12))
+		Juice.float_text(node, tr("calm"), fill.position + Vector2(-2, -16), Color("7fe08a"), UiText.fs(12))
 	info["band"] = band
 	var q: Label = info.get("q", null)
 	if q == null and unseen:
@@ -1557,7 +1557,10 @@ func _end_lesson() -> void:
 		i += 1
 		var mm: Dictionary = (m as Dictionary).duplicate()
 		mm["turn"] = i
+		mm.merge((Game.lesson.get("talk_moves", {}) as Dictionary).get(i - 1, {}), true)   # who it was with, and which turn
 		_last_moves.append(mm)
+	if Edition.on() and _last_moves.is_empty():
+		_last_moves = Game.lesson.get("table_moves", [])
 	_last_group_moves = int(Game.lesson.get("group_moves", 0))
 	Game.clear_lesson()
 	# Reflection-on-action FIRST (Schon): the player names what they noticed before seeing a score.
@@ -1700,6 +1703,15 @@ func _classroom_moments(back: int) -> Array:
 		out.append({"kind": "right", "text": "You sat down with the tables  ->  their thinking came out  ->  keep going round before they drift."})
 	elif moves.is_empty():
 		out.append({"kind": "wrong", "text": "No conferences  ->  you never heard anyone's thinking  ->  get at least one to explain."})
+	var with: Dictionary = Game.lesson.get("talk_moves", {})
+	if hit >= 0 and with.has(hit):
+		out.append({"kind": "right", "text": tr("With %s, turn %d: %s  ->  it was what they needed  ->  they got further.") % [with[hit]["student"], with[hit]["turn"], tr(str(moves[hit]["tag"]).capitalize())]})
+		hit = -1
+	if off >= 0 and with.has(off):
+		var early: bool = str(with[off]["fit"]) == "early"
+		var because := "right idea, too early" if early else "the pause was cut short" if str(moves[off]["tag"]) == "wait" and not bool(moves[off].get("wait_ok", false)) else "it wasn't what they needed yet"
+		out.append({"kind": "early" if early else "wrong", "text": tr("With %s, turn %d: %s  ->  %s.") % [with[off]["student"], with[off]["turn"], tr(str(moves[off]["tag"]).capitalize()), tr(because)]})
+		off = -1
 	if hit >= 0:
 		out.append({"kind": "right", "text": "Move %d  %s  ->  it was what they needed  ->  they got further." % [hit + 1, tr(str(moves[hit].get("tag", "")).capitalize())]})
 	if off >= 0:
@@ -1741,6 +1753,10 @@ func _reflection_options(attention: float) -> Array:
 	for more in [{"label": "A moment I'd replay", "_reflect": "replay_moment"}, {"label": "Something to push for next time", "_reflect": "stretch"}]:
 		if opts.size() < 3:
 			opts.append(more)
+	if Edition.on():                          # "replay" is a button elsewhere; here it is only a thought
+		for o in opts:
+			if o["_reflect"] == "replay_moment":
+				o["label"] = "A moment I'd handle differently"
 	return opts.slice(0, 3)
 
 ## B6: students whose thinking was heard (see Game.note_voiced), not merely visited.

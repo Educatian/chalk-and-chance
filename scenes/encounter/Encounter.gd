@@ -334,6 +334,8 @@ func _refresh_intro() -> void:
 		_need_label.text = ("Need: %s" % target_concept) if show_need else "Need: read %s's cues" % display_name
 	if _student_name_label != null:
 		_student_name_label.text = display_name
+	if _ed != null and not _ed.turns.is_empty():
+		return                                # support changed mid-talk: their last words and face stay
 	if opening_line != "":
 		if opening_line.begins_with("("):                # what you see, not what they say
 			_set_dialogue("%s: %s" % [display_name, tr(opening_line)])
@@ -619,7 +621,9 @@ func _open_mat() -> void:
 		_mat.closed.connect(func():
 			_close_mat()
 			if _mat.has_method("total") and _mat.total(0) + _mat.total(1) > 0:
-				_set_result(tr("The pieces are on the desk. Ask what they notice.")))
+				_set_result(tr("The pieces are on the desk. Ask what they notice."))
+			elif _ed != null and _piece_kind == "decimals":
+				_set_result(tr("The number line is on the desk. Ask what they notice.")))
 		_mat.lined_up.connect(func(): _stage.lean_in())
 		_mat.handled.connect(func(x01): _stage.glance(x01))
 	_mat.visible = true
@@ -766,6 +770,8 @@ func _toggle_input_mode() -> void:
 func _start_voice_input() -> void:
 	if _text_input == null:
 		return
+	if _ed != null:
+		_outcome_chip.visible = false            # the last verdict is not about this
 	if VoiceInput.start_for_line_edit(_text_input):
 		_set_result("Listening... go ahead.")
 	else:
@@ -1020,7 +1026,7 @@ func _maybe_prompt_notice() -> void:
 	if _resolved or _thinking:
 		return
 	if _notice_panel != null and _notice_panel.visible:
-		(_notice_panel.get_node("Q") as Label).text = tr("Read %s first: what do you notice?") % display_name
+		(_notice_panel.get_node("Q") as Label).text = tr("Read %s first: what do you notice?" if _ed == null else "Look at %s before you go on: what do you notice?") % display_name
 		return
 	if _ed != null and _shown_emotion == "neutral":      # a calm face shows nothing yet: no fair question
 		return
@@ -1032,7 +1038,7 @@ func _maybe_prompt_notice() -> void:
 	_close_mat()
 	if _notice_panel == null:
 		_build_notice_panel()
-	(_notice_panel.get_node("Q") as Label).text = tr("Read %s first: what do you notice?") % display_name
+	(_notice_panel.get_node("Q") as Label).text = tr("Read %s first: what do you notice?" if _ed == null else "Look at %s before you go on: what do you notice?") % display_name
 	_notice_panel.visible = true
 	_notice_hidden = []
 	for b in _buttons + [_text_input, _send_btn, _mic_btn, _type_toggle, _pieces_btn]:   # the strip replaces the move row until you answer
@@ -1070,6 +1076,8 @@ func _build_notice_panel() -> void:
 
 func _on_notice(chip: String) -> void:
 	var truth: Array = Tuning.NOTICE_TRUTH.get(_shown_emotion, ["distracted"])
+	if _ed != null and _shown_emotion in ["engaged", "curious"]:     # drawn with open hands: busy with it, not there yet
+		truth = truth + ["confused"]
 	var right := chip in truth
 	_noticed_cat = str(truth[0])
 	_notice_panel.visible = false
@@ -1090,7 +1098,9 @@ func _on_notice(chip: String) -> void:
 	else:
 		Sfx.play("turn_neutral")
 		# One whole sentence per reading (a label dropped into a sentence reads badly in Korean).
-		_set_coach("Coach Vee: " + tr("Look again. Their face and posture say %s. Answer that." % str(Tuning.NOTICE_LABELS[str(truth[0])]).to_lower()))
+		if _ed != null and str(truth[0]) == "gets_it":
+			_set_coach("Coach Vee: " + tr("Look again. They're still with you and working on it. Answer that."))
+		else: _set_coach("Coach Vee: " + tr("Look again. Their face and posture say %s. Answer that." % str(Tuning.NOTICE_LABELS[str(truth[0])]).to_lower()))
 		_release_coach()
 	_ready_at_ms = Time.get_ticks_msec()   # the pause starts once you have read them
 
@@ -1314,6 +1324,9 @@ func _update_contingency(targets: bool, tag: String) -> void:
 		if _pj != null and not _pj.paths.is_empty():
 			var p: Dictionary = _pj.paths[0]
 			way = " One way in: %s (start with %s)." % [str(p.get("label", "")), str((p["steps"] as Array)[0][0]).capitalize()]
+		if _ed != null and way != "":        # inside another sentence: translated here or not at all
+			var p: Dictionary = _pj.paths[0]
+			way = tr(" One way in: %s (start with %s).") % [tr(str(p.get("label", ""))), tr(str((p["steps"] as Array)[0][0]).capitalize())]
 		_set_coach("Coach Vee steps in: %s needs %s.%s" % [display_name, target_concept.to_lower(), way] if _ed == null else _ed.step_in_line(way))
 		Telemetry.log_event({"event": "scaffold_step_in", "persona_id": persona_id, "scenario_id": str(Game.current_scenario_id), "level": int(_scaffold["level"])})
 
@@ -1723,6 +1736,8 @@ func _move_gloss(tag: String) -> String:
 func _affect_for(tags: Array) -> String:
 	if "tell" in tags:
 		return "withdrawn"
+	if _ed != null and ("revoice" in tags or "praise" in tags):
+		return "engaged"                      # "Yes, that's what I meant" is no puzzled face
 	if understanding >= 0.80:
 		return "excited"
 	if understanding >= 0.45:

@@ -682,10 +682,25 @@ func _skill_record() -> void:
 
 ## What the third round of playing found: counts that disagree, a table or a place forgotten, stock lines.
 func _third_round() -> void:
-	for t in [["Can you show me why that works?", "elicit"], ["Can you show where it goes?", "elicit"], ["That can wait. Try number two.", "redirect"]]:
+	for t in [["Diego, show me on your paper how you decided which piece is bigger", "elicit"], ["It sounds like you got a different answer each time and that is really frustrating", "revoice"], ["Can you show me why that works?", "elicit"], ["Can you show where it goes?", "elicit"], ["That can wait. Try number two.", "redirect"]]:
 		_ok("typed: %s" % t[0], LLMClient._classify_stub_text(t[0]) == t[1], LLMClient._classify_stub_text(t[0]))
 	var roles: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/new_edition/role_talk.json"))
 	_ok("every role has its own words for four moves", roles.size() == 10 and roles.values().all(func(r): return ["elicit", "extend", "revoice", "wait"].all(func(m): return r[m].size() >= 2 and r[m].all(func(l): return l.size() == 2))))
+	var room_talk = load("res://scenes/encounter/LectureScene.gd").new()
+	room_talk.students = [{"name": "Talia"}, {"name": "Diego"}, {"name": "Priya"}]
+	for t in [["Great thinking, Talia. Diego, why is the bottom number 2?", 1], ["Diego, do you agree with Talia?", 1], ["What do you think, Priya?", 2], ["Who can tell me?", -1]]:
+		_ok("asked by name: %s" % t[0], room_talk._named_in(t[0]) == t[1], room_talk._named_in(t[0]))
+	room_talk.free()
+	# One card never says "try Elicit" and "stop using Elicit"; the right move too soon is no habit.
+	var CoachFeedback = load("res://scripts/CoachFeedback.gd")
+	var mixed: Array = [{"tag": "tell", "targets": false, "fit": "miss", "turn": 1}]
+	for i in 4:
+		mixed.append({"tag": "elicit", "targets": false, "fit": "miss", "turn": i + 2})
+	_ok("coaching does not contradict itself", CoachFeedback.analyze(mixed)["pattern"] == "", CoachFeedback.analyze(mixed)["pattern"])
+	mixed = [{"tag": "elicit", "targets": true, "turn": 1}]
+	for i in 5:
+		mixed.append({"tag": "elicit", "targets": false, "fit": "early", "note": "right idea, too early: first Wait", "turn": i + 2})
+	_ok("too early is not falling back on it", CoachFeedback.analyze(mixed)["pattern"] == "")
 	# The hallway follows the story.
 	var hub = load("res://scenes/ui/Hub.gd").new()
 	var order: Array = hub._scenario_ids().map(func(id): return int(load("res://scripts/Narrative.gd").chapter(id).get("chapter", 99)))
@@ -711,6 +726,15 @@ func _third_round() -> void:
 	g.setup(trio)
 	_ok("coming back finds the table where it was", is_equal_approx(g.understanding, 0.5) and is_equal_approx(g.participation, 0.6) and g.revealed, [g.understanding, g.participation, g.revealed])
 	_ok("the plate says they are on their way out", "way out" in g._status_lbl.text, g._status_lbl.text)
+	for v in [[0.2, 0.3, ""], [0.2, 0.3, "redistribute"], [0.2, 0.8, "press"], [0.8, 0.3, "redistribute"], [0.2, 0.8, "probe"]]:
+		g.understanding = v[0]
+		g.participation = v[1]
+		g._last_good = v[2]
+		_ok("the table hint never names the move that just worked %s" % [v], v[2] == "" or not g._next_move().to_lower().begins_with("next: " + v[2]), g._next_move())
+	g.passed_to = 1
+	g._last_good = ""
+	g._local_fallback("redistribute")
+	_ok("whoever gets the talking piece speaks", g._dialogue.text.begins_with("B "), g._dialogue.text)
 	g.free()
 	# The room: flare-ups come one at a time, you come back to where you stood, closed goals stay closed.
 	Game.clear_lesson()

@@ -11,7 +11,7 @@ static var _all := {}
 static var _said := {}
 
 ## {speaker, text} for a move. `out`: their thinking was already on the table before this move.
-static func reply(scenario_id: String, members: Array, tag: String, out: bool, understanding: float) -> Dictionary:
+static func reply(scenario_id: String, members: Array, tag: String, out: bool, understanding: float, passed_to := -1) -> Dictionary:
 	if _all.is_empty():
 		_all = JSON.parse_string(FileAccess.get_file_as_string(PATH))
 	var key := tag
@@ -23,7 +23,7 @@ static func reply(scenario_id: String, members: Array, tag: String, out: bool, u
 	var n := int(_said.get(scenario_id + key, 0))
 	_said[scenario_id + key] = n + 1
 	var line: Array = lines[n % lines.size()]
-	return {"speaker": _speaker(members, QUIET if key == "redistribute" else LOUD, n), "text": str(line[1 if LLMClient.locale() == "ko" else 0])}
+	return {"speaker": str(members[passed_to].get("name", "Group")) if passed_to >= 0 and passed_to < members.size() else _speaker(members, QUIET if key == "redistribute" else LOUD, n), "text": str(line[1 if LLMClient.locale() == "ko" else 0])}
 
 ## A quiet one speaks when the turn is passed on, otherwise the ones who usually do.
 static func _speaker(members: Array, roles: Array, n: int) -> String:

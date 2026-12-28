@@ -85,7 +85,8 @@ static func analyze(moves: Array) -> Dictionary:
 		if ok and glow.is_empty():
 			glow = _line(m, true)
 		if not ok and not good_wait(m):
-			misses_by_tag[tag] = int(misses_by_tag.get(tag, 0)) + 1
+			if not Edition.on() or str(m.get("fit", "")) != "early":      # the right move too soon is no habit
+				misses_by_tag[tag] = int(misses_by_tag.get(tag, 0)) + 1
 			if grow.is_empty():
 				grow = _line(m, false)
 	# Prefer the LAST productive move as the glow (most recent success is most memorable).
@@ -107,6 +108,9 @@ static func analyze(moves: Array) -> Dictionary:
 		else:
 			pattern = "You fell back on %s %d times and it didn't land. Next time, try %s instead." % [
 				_label(worst_tag), worst_n, _label(alt)]
+	if Edition.on() and worst_tag != "" and worst_tag == str(grow.get("better", "")):
+		pattern = ""                        # never "try Elicit" and "stop using Elicit" on one card
+		worst_n = 0
 	var focus := _focus_for(grow, worst_tag, worst_n)
 	var hits := 0
 	for m in clean:

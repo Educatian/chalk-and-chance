@@ -391,6 +391,9 @@ func _help(pid: String, asked := true) -> void:
 		_sheet.think = float(work.T["think"])
 		_sheet.skin = WorkRoom.SKIN.get(pid, _sheet.skin)
 		_sheet.acted.connect(func(_w): _tell_hint(""))
+		_sheet.acted.connect(func(w):
+			if w in ["draw", "line"] and _sheet.note == Lines.say("h_can_blank"):
+				_sheet.note = "")                # it is not empty any more
 		_sheet.acted.connect(_on_page)
 		_sheet.finished.connect(_page_done)
 		_pages += 1

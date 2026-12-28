@@ -591,8 +591,12 @@ func _wait_label_text(ready: bool) -> String:
 	return ("Wait %ss: READY" if ready else "Wait %ss, then ask") % seconds
 
 func _select(i: int) -> void:
+	if _over and Edition.on():
+		return                               # a press beside the results card is not a new question
 	sel = i
 	_refresh()
+	if _type_mode and Edition.on() and _text_input != null:
+		_text_input.grab_focus.call_deferred()      # you were typing: keep typing, now to them
 
 func _toggle_input_mode() -> void:
 	_type_mode = not _type_mode
@@ -616,6 +620,8 @@ func _toggle_input_mode() -> void:
 func _start_voice_input() -> void:
 	if _text_input == null:
 		return
+	if Edition.on():
+		_outcome_chip.visible = false
 	if VoiceInput.start_for_line_edit(_text_input):
 		_result.text = "Listening... go ahead."
 	else:
@@ -645,24 +651,49 @@ func _on_type_submit() -> void:
 		_select(named)
 	_on_move(_classify_lecture_text(line))
 
+var _asked := ""                   # what you typed, so the answer fits it
+
 ## What a student who follows says about the figure that is on the board right now.
 func _answer(who: String) -> String:
 	if not _row.board.fractions or _row.board.parts == 0 or not Edition.on():
 		return "%s answers. They're with you." % who
 	var f: Array = _row.board.current()
 	var n := students.filter(func(s): return s.get("called", false)).size()
+	var asked := _asked.to_lower()
+	if asked.contains("bottom") or asked.contains("denominator") or asked.contains("분모") or asked.contains("아래"):
+		return tr("%s: \"The bottom number? That's how many equal parts there are: %d.\"") % [who, f[1]]
+	if asked.contains("top number") or asked.contains("numerator") or asked.contains("분자"):
+		n = 2
 	return [tr("%s: \"That's %d/%d. %d shaded, and %d parts in all.\"") % [who, f[0], f[1], f[0], f[1]],
 		tr("%s: \"%d/%d. The top number counts the shaded parts.\"") % [who, f[0], f[1]],
 		tr("%s: \"I think %d/%d. The parts are all the same size.\"") % [who, f[0], f[1]]][(n - 1) % 3]
 
 ## "Diego, how did you get that?" asks Diego, whoever was highlighted before.
 func _named_in(line: String) -> int:
+	if Edition.on():
+		var at := {}
+		for i in range(students.size()):
+			var p := _where_named(line, str(students[i]["name"]))
+			if p >= 0:
+				at[p] = i
+		var spots := at.keys()
+		spots.sort()
+		for k in range(spots.size() - 1, -1, -1):      # "Nice, Talia. Diego, why?" asks Diego: the last one called by name
+			if line.substr(spots[k] + str(students[at[spots[k]]]["name"]).length()).strip_edges().begins_with(","):
+				return at[spots[k]]
+		return at[spots[0]] if not spots.is_empty() else -1
 	for i in range(students.size()):
 		var who := str(students[i]["name"])
 		var re := RegEx.create_from_string("(?i)(^|[^\\p{L}])" + who + ("" if who.unicode_at(0) > 0x7f else "($|[^\\p{L}])"))
 		if re != null and re.search(line) != null:
 			return i
 	return -1
+
+## Where a name stands on its own in the line, or -1.
+func _where_named(line: String, who: String) -> int:
+	var re := RegEx.create_from_string("(?i)(?:^|[^\\p{L}])(" + who + ")" + ("" if who.unicode_at(0) > 0x7f else "(?:$|[^\\p{L}])"))
+	var m := re.search(line) if re != null else null
+	return m.get_start(1) if m != null else -1
 
 func _classify_lecture_text(text: String) -> String:
 	var t := text.to_lower()
@@ -686,6 +717,7 @@ func _on_move(tag: String) -> void:
 	var before := [progress, comprehension, attention, composure]
 	var input_mode := _next_input_mode
 	var free_text := _next_free_text
+	_asked = free_text
 	_next_input_mode = "menu"
 	_next_free_text = ""
 	var raw_wait_ms := Time.get_ticks_msec() - _ready_ms
