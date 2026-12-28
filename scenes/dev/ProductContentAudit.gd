@@ -101,7 +101,7 @@ func _ready() -> void:
 		_assert_text("Leaderboard", leaderboard, [
 			"YOUR BEST RUNS",
 			"Level",
-			"Coach Report",
+			"Score   Mission",
 			"Intro to Fractions",
 			"Next to practice",
 			"Trace",
