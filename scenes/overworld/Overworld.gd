@@ -1581,7 +1581,7 @@ func _card_data(attention: float, stars: int, reward: Dictionary) -> Dictionary:
 	for o in _objectives:
 		if not _objective_met(o, attention):
 			missed.append(o)
-	var miss_names: Array = missed.map(func(o): return tr(_objective_short_label(o)))
+	var miss_names: Array = missed.map(func(o): return tr(ON_CARD.get(_objective_short_label(o), _objective_short_label(o))))
 	var reached := _engaged_count()
 	var back := int(round(_back_secs))
 	var parts := [
@@ -1761,6 +1761,9 @@ func _objectives_met_count(attention: float) -> int:
 			n += 1
 	return n
 
+## The record keeps the short names; the card says two of them in plain words.
+const ON_CARD := {"asset connect": "using Connect", "wait-time": "waiting after you ask"}
+
 func _objective_short_label(o: Dictionary) -> String:
 	match str(o.get("metric", "")):
 		"attention_min":
@@ -1772,9 +1775,9 @@ func _objective_short_label(o: Dictionary) -> String:
 		"engaged_min":
 			return "voices heard"
 		"waittime_min":
-			return "waiting after you ask"
+			return "wait-time"
 		"connect_min":
-			return "using Connect"
+			return "asset connect"
 	return str(o.get("id", "objective"))
 
 func _show_overlay(text: String, options: Array) -> void:
