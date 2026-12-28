@@ -739,6 +739,8 @@ func _toggle_input_mode() -> void:
 		return   # B2: read the student first
 	_type_mode = not _type_mode
 	_type_toggle.text = "Menu" if _type_mode else "Type"
+	if _type_toggle.has_node("MoveHint"):
+		_type_toggle.get_node("MoveHint").text = "pick a move" if _type_mode else "say it your way"
 	for b in _buttons:
 		b.visible = not _type_mode
 	if _text_input != null:
@@ -1143,8 +1145,8 @@ func _on_reply(resp: Dictionary) -> void:
 		deltas["understanding"] = credit
 		_refresh_meters()
 		if str(fit["fit"]) == "early":
-			resp["coach_tip"] = tr("%s is the right idea for %s, just not yet: first %s.") % [tr(tag0.capitalize()), display_name,
-				tr(" or ").join(Array(str(fit["note"]).get_slice("first ", 1).split(" or ")).map(func(s): return tr(str(s))))]
+			resp["coach_tip"] = tr("%s is the right idea for %s, just not yet. Try %s first.") % [tr(tag0.capitalize()), display_name,
+				PathJudge.first_moves(str(fit["note"]))]
 			_set_coach("Coach Vee: " + str(resp["coach_tip"]))
 	_last_fit = fit
 	_update_contingency(targets, tag0)
@@ -1504,6 +1506,8 @@ func _moment_line(m: Dictionary) -> Dictionary:
 
 ## A reason built from a PathJudge note or path label, translated piece by piece.
 func _tr_reason(why: String) -> String:
+	if why.begins_with("right idea, too early: first "):
+		return tr("right idea, too early: try %s first") % PathJudge.first_moves(why)
 	var cut := why.find(": ")
 	if cut > 0:
 		var head := why.substr(0, cut)

@@ -285,6 +285,7 @@ func _build_ui() -> void:
 	_mic_btn.tooltip_text = "Speak teacher talk" if VoiceInput.is_supported() else "Voice input is not supported in this browser."
 	_mic_btn.pressed.connect(_start_voice_input)
 	_layer.add_child(_mic_btn)
+	_mic_btn.size = Vector2(48, 32)
 
 	_send_btn = Button.new()
 	_send_btn.text = "Say"
@@ -611,7 +612,7 @@ func _on_move(tag: String) -> void:
 		s["u"] = clampf(float(s["u"]) + 0.04, 0.0, 1.0)
 		_dialogue.text = "%s: \"Hm... wait, I don't get it yet.\"" % s["name"]
 		_result.text = "%s  |  right idea, too early" % s["name"]
-		_coach.text = "Coach Vee: %s is right for %s, but %s." % [tag.capitalize(), s["name"], str(fit["note"]).trim_prefix("right idea, too early: ")]
+		_coach.text = tr("Coach Vee: %s is the right idea for %s, just not yet. Try %s first.") % [tr(tag.capitalize()), s["name"], PathJudge.first_moves(str(fit["note"]))]
 	elif tag == "tell":
 		s["restless"] = minf(1.0, float(s["restless"]) + 0.1)
 		composure = clampf(composure - 4.0, 0.0, GameState.max_composure())

@@ -7,6 +7,7 @@ const UiKit = preload("res://scripts/UiKit.gd")
 const UiText = preload("res://scripts/UiText.gd")
 const ResultsCard = preload("res://scripts/ResultsCard.gd")
 const Art = preload("res://scripts/Art.gd")
+const PathJudge = preload("res://scripts/PathJudge.gd")
 const MomentReplay = preload("res://scenes/new_edition/MomentReplay.gd")
 const INK := Color("2b2136")
 const MUTED := Color("6e5a55")
@@ -86,15 +87,12 @@ func verdict(x: Dictionary) -> String:
 	var note := str(x["note"])
 	match kind_of(x):
 		"right": return tr("It landed.") + ((" " + _cap(tr(note)) + ".") if note != "" else "")
-		"early": return tr("Too early. First: %s.") % _names(note.get_slice("first ", 1))
+		"early": return tr("Too early. Try %s first.") % PathJudge.first_moves(note)
 		"wrong": return tr("It did not move their thinking.") + ((" " + _cap(tr(note)) + ".") if note != "" else "")
 	return _cap(tr(note)) + "." if note != "" else tr("It kept the talk open.")
 
 static func _cap(s: String) -> String:
 	return s.substr(0, 1).to_upper() + s.substr(1)
-
-func _names(list: String) -> String:
-	return tr(" or ").join(Array(list.split(" or ")).map(func(s): return tr(str(s).strip_edges())))
 
 func _row(x: Dictionary) -> void:
 	var box := PanelContainer.new()

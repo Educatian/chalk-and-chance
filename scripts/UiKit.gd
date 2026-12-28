@@ -126,6 +126,23 @@ static func apply_to_theme() -> void:
 	theme.set_color(&"font_pressed_color", &"Button", Color("b9b7a8"))
 	theme.set_color(&"font_focus_color", &"Button", Color("f2eedd"))
 	theme.set_color(&"font_disabled_color", &"Button", Color("8fa39c"))
+	# A line to type on is paper with ink on it, like everything else you write in this school.
+	for st in ["normal", "read_only", "focus"]:
+		var line := StyleBoxFlat.new()
+		line.bg_color = Color("fffdf4")
+		line.border_color = Color("2a2030")
+		line.set_border_width_all(2)
+		line.content_margin_left = 14
+		line.content_margin_right = 10
+		if st == "focus":                                    # drawn over the paper
+			line.draw_center = false
+			line.border_color = Color("2f8f98")
+			line.set_border_width_all(4)
+		theme.set_stylebox(StringName(st), &"LineEdit", line)
+	theme.set_color(&"font_color", &"LineEdit", Color("2a2030"))
+	theme.set_color(&"font_placeholder_color", &"LineEdit", Color("6f635c"))
+	theme.set_color(&"caret_color", &"LineEdit", Color("c23a31"))
+	theme.set_constant(&"caret_width", &"LineEdit", 2)
 
 ## Teaching-move button: paper face, icon left, full label, one-line hint underneath.
 ## Authored in 480x270 space (sizes are scaled x2 by PixelUi.scale_tree afterwards).

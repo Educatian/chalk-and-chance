@@ -120,6 +120,13 @@ func fits_now(tag: String) -> bool:
 				return true
 	return false
 
+## The moves an "early" note asks for first, for the page: "Elicit, Wait or Revoice". The note itself is
+## recorded, so it stays as it is.
+static func first_moves(note: String) -> String:
+	var n: Array = Array(note.get_slice("first ", 1).split(" or ")).map(func(s): return str(TranslationServer.translate(str(s).strip_edges())))
+	var last := str(n.pop_back())
+	return last if n.is_empty() else ", ".join(n) + str(TranslationServer.translate(" or ")) + last
+
 ## Moves that open at least one path (what to do before a "later" move).
 func _openers() -> Array:
 	var out: Array = []

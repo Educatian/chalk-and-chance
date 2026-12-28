@@ -264,11 +264,15 @@ func _section(pos: Vector2, kicker: String, head: String, body: String, starter:
 		box.add_child(ql)
 	return box
 
+## The page shows a drawn arrow; the text keeps the typed one, which is what the Korean is keyed by.
+func _arrows(t: String) -> String:
+	return tr(t).replace("->", "→") if t.contains("->") else t
+
 ## Wrapping paragraph (RichTextLabel wraps reliably without a container).
 func _para(text: String, pos: Vector2, width: float, fs: int, color: Color) -> RichTextLabel:
 	var rt := RichTextLabel.new()
 	rt.bbcode_enabled = false
-	rt.text = text
+	rt.text = _arrows(text)
 	rt.fit_content = true
 	rt.scroll_active = false
 	rt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -282,7 +286,7 @@ func _para(text: String, pos: Vector2, width: float, fs: int, color: Color) -> R
 
 func _label(text: String, pos: Vector2, size: Vector2, fs: int, color: Color) -> Label:
 	var l := Label.new()
-	l.text = text
+	l.text = _arrows(text)
 	l.position = pos
 	l.size = size
 	l.clip_text = true
