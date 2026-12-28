@@ -34,7 +34,8 @@ static func build(parent: Node, data: Dictionary) -> Control:
 	if not celebrate and shift == 0.0:
 		var dim := ColorRect.new()
 		dim.color = Color(0.02, 0.03, 0.07, 0.62)
-		dim.size = UiText.DESIGN
+		dim.position = Vector2(-600, -400)        # past the page: a wide phone shows more
+		dim.size = UiText.DESIGN + Vector2(1200, 800)
 		dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		root.add_child(dim)
 	var panel := UiKit.panel("paper")

@@ -1671,7 +1671,7 @@ func _card_data(attention: float, stars: int, reward: Dictionary) -> Dictionary:
 			"caption": "First clear" if bool(reward.get("badge_new", false)) else "Mission badge",
 			"level_up": bool(reward.get("level_up", false)),
 			"level_after": int(reward.get("level_after", 0)), "items": reward.get("items_awarded", {}),
-			"none": (tr("You already have the %s badge.") % tr(_badge.capitalize())) if not reward.is_empty()
+			"none": (tr("You already have the %s badge.") % tr(_badge.capitalize())) if not reward.is_empty() or GameState.has_badge(_badge)
 				else (tr("Clear every objective to earn the %s badge.") % tr(_badge.capitalize()) if _badge != "" else "This mission has no badge.")},
 		"moments": _classroom_moments(back),
 		"next": next,

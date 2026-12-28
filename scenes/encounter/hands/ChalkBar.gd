@@ -42,6 +42,7 @@ var _left := 1.0                      # how much of the old figure is still ther
 var _whole := 1.0
 var _sweep := -1.0                    # a tap or a key wipes it for you
 var _up: Button
+var _how: Label                       # what still has to be done before it can go up
 var _pop := {}
 var _dust: Array = []
 var _heard := 0.0
@@ -100,6 +101,13 @@ func _ready() -> void:
 			_up = t
 			UiKit.style_primary(t, 13)      # "Put it up" does not fit larger
 			t.size = Vector2(78, 62)
+	_how = Label.new()
+	_how.position = Vector2(BAR.position.x, BAR.end.y + 4)
+	_how.size = Vector2(BAR.size.x, 24)
+	_how.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_how.add_theme_font_size_override("font_size", UiText.fs(13))
+	_how.add_theme_color_override("font_color", _chalk)
+	add_child(_how)
 	_ready_up()
 
 ## It can go up once what you drew is the fraction in front of you.
@@ -109,6 +117,8 @@ func _is_it() -> bool:
 func _ready_up() -> void:
 	if _up == null:
 		return
+	_how.visible = stage in ["bar", "line"]
+	_how.text = tr("That's it. Put it up.") if _is_it() else (tr("Shade %d of the %d parts all the way, then put it up.") if stage == "bar" else tr("Set the point at %d/%d, then put it up.")) % [a, b]
 	var was := _up.disabled
 	_up.disabled = not _is_it()
 	if was and not _up.disabled:

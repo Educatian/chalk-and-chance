@@ -613,7 +613,10 @@ func _open_mat() -> void:
 		_mat.setup(_piece_kind)
 		_layer.add_child(_mat)
 		_mat.position = Vector2(16, 388)
-		_mat.closed.connect(_close_mat)
+		_mat.closed.connect(func():
+			_close_mat()
+			if _mat.has_method("total") and _mat.total(0) + _mat.total(1) > 0:
+				_set_result(tr("The pieces are on the desk. Ask what they notice.")))
 		_mat.lined_up.connect(func(): _stage.lean_in())
 		_mat.handled.connect(func(x01): _stage.glance(x01))
 	_mat.visible = true

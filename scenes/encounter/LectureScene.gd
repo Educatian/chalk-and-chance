@@ -588,7 +588,7 @@ func _process(_delta: float) -> void:
 
 func _wait_label_text(ready: bool) -> String:
 	var seconds := String.num(float(GameState.wait_threshold_ms()) / 1000.0, 2).trim_suffix(".0")
-	return ("Wait %ss: READY" if ready else "Wait %ss before Question") % seconds
+	return ("Wait %ss: READY" if ready else "Wait %ss, then ask") % seconds
 
 func _select(i: int) -> void:
 	sel = i
