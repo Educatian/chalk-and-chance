@@ -305,7 +305,7 @@ static func _verdict_en(rank: String, part: String) -> String:
 		"B":
 			return "Solid. %s held the score back a little." % weak.capitalize()
 		"C":
-			return "You got there the long way. %s is the thing to practice." % weak.capitalize()
+			return "You got there the long way. Next to practice: %s." % weak.capitalize()
 	return "%s pulled the score down. Start there." % weak.capitalize()
 
 ## Classroom grade from the share of the best possible period score. Honest caps: a

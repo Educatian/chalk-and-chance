@@ -1318,6 +1318,78 @@
    "where": "Student",
    "en": "I can do that bit.",
    "ko": "그건 제가 할 수 있어요."
+  },
+  "h_can_blank": {
+   "from": "added",
+   "where": "Hint",
+   "en": "The bar is still empty. Press where a line should go.",
+   "ko": "막대가 아직 비어 있어요. 선이 들어갈 자리를 눌러요."
+  },
+  "h_can_extra": {
+   "from": "added",
+   "where": "Hint",
+   "en": "Press a shaded part to rub it out.",
+   "ko": "색칠한 칸을 누르면 지워져요."
+  },
+  "h_uneven": {
+   "from": "added",
+   "where": "Student",
+   "en": "The parts won't come out the same size.",
+   "ko": "그러면 칸 크기가 안 맞아요."
+  },
+  "h_done_blank": {
+   "from": "added",
+   "where": "Student",
+   "en": "Oh, that's where they go.",
+   "ko": "아, 거기에 긋는 거네요."
+  },
+  "h_done_blank_2": {
+   "from": "added",
+   "where": "Student",
+   "en": "Now I've got {n} parts the same.",
+   "ko": "이제 똑같은 칸이 {n}개예요."
+  },
+  "h_done_extra": {
+   "from": "added",
+   "where": "Student",
+   "en": "I shaded too many.",
+   "ko": "너무 많이 색칠했네요."
+  },
+  "h_done_extra_2": {
+   "from": "added",
+   "where": "Student",
+   "en": "Right, that's enough parts.",
+   "ko": "맞다, 이만큼만 색칠하면 돼요."
+  },
+  "h_enter": {
+   "from": "added",
+   "where": "Hint",
+   "en": "Press Enter to turn to this student.",
+   "ko": "엔터를 누르면 이 학생에게 말을 걸 수 있어요."
+  },
+  "p_show": {
+   "from": "added",
+   "where": "Student",
+   "en": "Look, I'll show you how I did it.",
+   "ko": "봐, 나는 이렇게 했어."
+  },
+  "p_show_2": {
+   "from": "added",
+   "where": "Student",
+   "en": "I had one like that. Look.",
+   "ko": "나도 그런 거 있었어. 이것 봐."
+  },
+  "p_thanks": {
+   "from": "added",
+   "where": "Student",
+   "en": "Oh, okay. Thanks.",
+   "ko": "아, 알겠다. 고마워."
+  },
+  "v_peer": {
+   "from": "added",
+   "where": "Summary",
+   "en": "{friend} had finished without you, and helped {name}.",
+   "ko": "{friend}는 혼자 끝내고 나서 {name}를 도와줬어요."
   }
  }
 }

@@ -65,6 +65,7 @@ func _build(moves: Array, scenario_id: String, on_rehearse: Callable, on_continu
 			"focus_tag": str(prev_focus.get("tag", "")), "met": bool(prev["met"]), "got": int(prev["got"]), "need": int(prev["need"])})
 
 	_root = Control.new()
+	_root.set_meta("card", true)
 	_root.size = VP
 	_root.position.x = maxf(0.0, (get_viewport().get_visible_rect().size.x - VP.x) * 0.5)   # centred on a wide phone
 	add_child(_root)

@@ -32,6 +32,8 @@ var _from := 0.0
 var _hot := Vector2(-1, -1)
 var _t := 0.0
 var _shut := false
+var _ghost := -1.0                       # blank: where your line would go, in parts
+var _missed := [0.0, 0.0]                # and one that did not fit: where, and how long it still shows
 
 func setup(p: RefCounted) -> void:
 	page = p
@@ -65,7 +67,7 @@ func _part(p: Vector2) -> int:
 	return -1
 
 func _line(p: Vector2) -> int:
-	if bar().grow_individual(0, 12, 0, 12).has_point(p):
+	if page.kind != "blank" and bar().grow_individual(0, 12, 0, 12).has_point(p):
 		for i in b - 1:
 			if absf(p.x - _x(page.lines[i])) < (17.0 if page.by_hand else 8.0) and not (_move.size() > 1 and _move[0] == "line" and _move[1] == i):
 				return i
@@ -78,6 +80,7 @@ func is_done() -> bool:
 
 func _process(dt: float) -> void:
 	_t += dt
+	_missed[1] = maxf(0.0, _missed[1] - dt)
 	queue_redraw()
 	if _shut:
 		return
@@ -100,7 +103,7 @@ func _process(dt: float) -> void:
 		_begin(page.theirs())
 
 func _secs() -> float:
-	return {"line": 1.0, "count": 0.24, "write": 0.8, "shade": 1.0}[_move[0]] * pace
+	return {"line": 1.0, "count": 0.24, "write": 0.8, "shade": 1.0, "draw": 0.32, "rub": 0.9}[_move[0]] * pace
 
 func _begin(m: Array) -> void:
 	_move = m
@@ -115,7 +118,7 @@ func _land() -> void:
 	page.they_do(m)
 	Sfx.play("tock", -3.0, 1.0 + 0.04 * page.touched.size())
 	var n: Array = page.theirs()
-	if n != [] and n[0] in ["count", "write"]:            # carries straight on
+	if n != [] and n[0] in ["count", "write", "draw"]:            # carries straight on
 		_begin(n)
 	else:
 		_wait = think
@@ -150,8 +153,36 @@ func _let_go() -> void:
 	_lifted = false
 	_drop_at(i)
 
+## Your line on an empty bar.
+func _place(at: float) -> void:
+	if page.place(at):
+		Sfx.play("chalk_a", -4.0, 1.2)
+		acted.emit("draw")
+	else:
+		_missed = [at, 0.7]
+		Sfx.play("dull", -8.0, 1.3)
+		acted.emit("miss")
+	_busy_with_it()
+
+func _on_bar(p: Vector2) -> bool:
+	return bar().grow_individual(6, 12, 6, 12).has_point(p)
+
+func _part_at(p: Vector2) -> float:
+	return clampf((p.x - bar().position.x) / bar().size.x * b, 0.05, b - 0.05)
+
 func _tap_part(i: int) -> void:
 	if i < 0:
+		return
+	if page.kind == "extra":
+		if i in page.rubbed:                  # one press too many is not the start of counting
+			return
+	if page.kind == "extra" and page.cells.has(i):
+		if not _move.is_empty() and _move[1] == i:          # they are rubbing that one out
+			return
+		if page.rub(i):
+			Sfx.play("chalk_b", -4.0, 1.3)
+			acted.emit("rub")
+			_busy_with_it()
 		return
 	if page.touched.is_empty() and page.shade(i):        # once you are counting, a finger counts
 		Sfx.play("tock", 0.0, 0.95)
@@ -188,12 +219,18 @@ func _gui_input(e: InputEvent) -> void:
 			_press = e.position
 			_far = 0.0
 			_swipe = false
-			if open:
+			if open and page.kind == "blank" and _on_bar(e.position):
+				_ghost = _part_at(e.position)
+			elif open:
 				_grab = _line(e.position)
 				if _grab >= 0:
 					Sfx.play("lift", -14.0, 1.5)
 		elif _press != Vector2.INF:
-			if _grab >= 0 and _far >= 6.0:
+			if _ghost >= 0.0:
+				if open:
+					_place(_ghost)
+				_ghost = -1.0
+			elif _grab >= 0 and _far >= 6.0:
 				_let_go()
 			else:
 				_grab = -1
@@ -210,6 +247,9 @@ func _gui_input(e: InputEvent) -> void:
 		if _press == Vector2.INF or not open:
 			return
 		_far = maxf(_far, absf(e.position.x - _press.x))
+		if _ghost >= 0.0:
+			_ghost = _part_at(e.position)
+			return
 		if _grab >= 0:
 			if _far >= 6.0:
 				page.hold(_grab, (e.position.x - bar().position.x) / bar().size.x * b)
@@ -230,6 +270,8 @@ func _notification(what: int) -> void:
 ## What a key can choose, from left to right: the number, the lines or the parts, the box.
 func _stops() -> Array:
 	var out := [["number", 0]]
+	if page.kind == "blank":                       # every half part along the empty bar
+		return out + range(1, b * 2).map(func(i): return ["spot", i]) + [["box", 0]]
 	for i in (b - 1 if page.kind == "lines" else b):
 		out.append(["line" if page.kind == "lines" else "part", i])
 	return out + [["box", 0]]
@@ -265,6 +307,8 @@ func _enter() -> void:
 		"part":
 			_tap_part(s[1])
 			sel = mini(sel + 1, _stops().size() - 2)
+		"spot":
+			_place(s[1] * 0.5)
 		"box":
 			_tap_box()
 
@@ -292,8 +336,26 @@ func _draw() -> void:
 			_shade(r, 1.0, PENCIL if page.cells[i] else YOURS)
 		elif not _move.is_empty() and _move[0] == "shade" and _move[1] == i:
 			_shade(r, _at, PENCIL)
+		elif i in page.rubbed:
+			_shade(r, 1.0, Color(PENCIL, 0.13))
+	if not _move.is_empty() and _move[0] == "rub":
+		var r := _cell(_move[1])
+		draw_rect(Rect2(r.position, Vector2(r.size.x * minf(1.0, _at), r.size.y)).grow(-3), Color(Color("fdf8ea"), 0.85))
 	draw_rect(bar(), PRINT, false, 3.0)
+	if page.kind == "blank":
+		if _missed[1] > 0.0:
+			draw_rect(Rect2(_x(_missed[0]) - 2, bar().position.y, 4, bar().size.y), Color(YOURS, _missed[1]))
+		var at: float = _ghost
+		if at < 0.0 and open and _press == Vector2.INF and _hot.x >= 0.0 and _on_bar(_hot):
+			at = _part_at(_hot)
+		if at >= 0.0:
+			for k in 6:
+				draw_rect(Rect2(_x(at) - 2, bar().position.y + k * bar().size.y / 6.0, 4, bar().size.y / 9.0), YOURS)
 	for i in b - 1:
+		if not page.shown(i):
+			if not _move.is_empty() and _move[0] == "draw" and _move[1] == i:
+				draw_rect(Rect2(_x(i + 1.0) - 2, bar().position.y, 4, bar().size.y * minf(1.0, _at)), PENCIL)
+			continue
 		var x := _x(page.lines[i])
 		var mine := _grab == i
 		if mine:
@@ -320,6 +382,8 @@ func _draw() -> void:
 		var r: Rect2 = {"number": Rect2(24, 12, 56, size.y - 24), "box": q.grow(5)}.get(s[0], Rect2())
 		if s[0] == "part":
 			r = _cell(s[1]).grow(-3)
+		elif s[0] == "spot":
+			r = Rect2(_x(s[1] * 0.5) - 7, bar().position.y - 7, 14, bar().size.y + 14)
 		elif s[0] == "line":
 			r = Rect2(_x(page.lines[s[1]]) - 9, bar().position.y - 7, 18, bar().size.y + 14)
 		draw_rect(r, Color("e2902a"), false, 4.0)
@@ -358,7 +422,9 @@ func _hand() -> void:
 			p = Vector2(_x(page.lines[_move[1]]), bar().end.y - 18)
 		"count":
 			p = _cell(_move[1]).get_center() + Vector2(0, 12)
-		"shade":
+		"draw":
+			p = Vector2(_x(float(_move[1]) + 1.0), bar().position.y + bar().size.y * minf(1.0, _at) * 0.8)
+		"shade", "rub":
 			var r := _cell(_move[1])
 			p = Vector2(lerpf(r.position.x + 6, r.end.x - 6, minf(1.0, _at)), r.position.y + (0.5 + 0.3 * sin(_t * 26.0)) * r.size.y)
 	draw_line(p, p + Vector2(34, 30), INK, 12.0)

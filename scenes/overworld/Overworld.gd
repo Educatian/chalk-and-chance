@@ -942,7 +942,7 @@ func _build_hud() -> void:
 	_hud_text("PERIOD", Vector2(402, top + 3), UiText.HUD)
 	_clock_label = _hud_text("2:00", Vector2(402, top + 17), UiText.HUD_VALUE)
 	_hud_text("DISRUPTIONS", Vector2(472, top + 3), UiText.HUD)
-	_disrupt_label = _hud_text("0", Vector2(472, top + 17), UiText.HUD_VALUE, Color("e0a93a"))
+	_disrupt_label = _hud_text(str(_disruptions), Vector2(472, top + 17), UiText.HUD_VALUE, Color("e0a93a"))
 	_hud_text(tr("HEARD"), Vector2(572, top + 3), UiText.HUD)
 	_equity_label = _hud_text("0/0", Vector2(572, top + 17), UiText.HUD_VALUE, Color("6fa8e8"))
 
@@ -1256,6 +1256,7 @@ func _show_ladder_card(ev: Dictionary) -> void:
 	input_locked = true
 	_set_objectives_open(false, false)
 	_overlay = Control.new()
+	_overlay.set_meta("card", true)          # FocusKeys keeps the keys on it
 	_overlay.position = -ROOM_ORIGIN - _cam
 	_overlay.size = DESIGN
 	_overlay.z_index = 100
@@ -1551,6 +1552,7 @@ func _show_results_card() -> void:
 	cl.layer = 20
 	add_child(cl)
 	_overlay = Control.new()
+	_overlay.set_meta("card", true)          # FocusKeys keeps the keys on it
 	_overlay.size = DESIGN
 	cl.add_child(_overlay)
 	_overlay.tree_exited.connect(cl.queue_free)
@@ -1570,7 +1572,7 @@ const NEXT_FOR := {
 	"composure_min": "Correct quietly, one on one. Public blowups wear you down.",
 	"engaged_min": "Get everyone explaining, including the ones who never call out. Try Elicit or Revoice.",
 	"waittime_min": "After you ask, wait three seconds before your next move.",
-	"connect_min": "Find something a student cares about and tie it to the lesson. Use Connect twice.",
+	"connect_min": "Press Connect to find out what a student cares about, then Connect again to tie the lesson to it. Do that with three students.",
 }
 
 func _card_data(attention: float, stars: int, reward: Dictionary) -> Dictionary:
@@ -1770,9 +1772,9 @@ func _objective_short_label(o: Dictionary) -> String:
 		"engaged_min":
 			return "voices heard"
 		"waittime_min":
-			return "wait-time"
+			return "waiting after you ask"
 		"connect_min":
-			return "asset connect"
+			return "using Connect"
 	return str(o.get("id", "objective"))
 
 func _show_overlay(text: String, options: Array) -> void:
@@ -1783,6 +1785,7 @@ func _show_overlay(text: String, options: Array) -> void:
 	if _leave_btn != null:
 		_leave_btn.hide()
 	_overlay = Control.new()
+	_overlay.set_meta("card", true)          # FocusKeys keeps the keys on it
 	_overlay.position = -ROOM_ORIGIN - _cam
 	_overlay.size = DESIGN
 	_overlay.z_index = 100

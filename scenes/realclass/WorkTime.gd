@@ -28,7 +28,12 @@ var _signal_off := 0.0
 var _moved := false
 var _just_left := ""                     # do not put the same page back in front of you as you step away
 var _stayed := 0.0
+var _stood := 0.0
 var _bare := true                        # nothing to choose from on the ledge
+var _asked := ""                         # whom you turned to yourself: the ledge opens only for them, or for whoever you hear talking
+var _by_key := false                     # you walk with the keys
+var _told := 0
+var _new_kinds := {}
 var _hand_pic: Texture2D = preload("res://assets/v3/ui/rc_signal.png")
 
 func setup(data: Dictionary) -> void:
@@ -112,7 +117,7 @@ func _process(dt: float) -> void:
 	if not playing or over:
 		return
 	_room.margin = _page.position
-	_room.covers = [Rect2(0, 0, 104, 76)] + ([Rect2(856, 0, 104, _signal_b.size.y + 10.0)] if _signal_b != null else [])
+	_room.covers = [Rect2(0, 0, 104, 76)] + ([Rect2(796, 0, 164, _signal_b.size.y + 10.0)] if _signal_b != null else [])
 	_signal_off = maxf(0.0, _signal_off - dt)
 	_steer(dt)
 	_follow(dt)
@@ -133,6 +138,12 @@ func _process(dt: float) -> void:
 		var by: String = _room.standing_by() if not _room.walking() else ""
 		_set_target(by)
 		_stayed = _stayed + dt if by == _just_left else 0.0
+		_stood = _stood + dt if by != "" and by == target and _bare else 0.0
+		if _by_key and _told < 3 and _stood > 0.9 and _hint.text == "" and not work.state(by) in ["quiet", "hand"]:
+			_told += 1
+			_tell_hint(Lines.say("h_enter"))
+		elif by == "" and _hint.text == Lines.say("h_enter"):
+			_tell_hint("")
 		if by != _just_left and by != "" or _stayed > 1.5 or _just_left != "" and _room.teacher.position.distance_to(_room.beside(_just_left)) > 130.0:
 			_just_left = ""
 		if by != "" and by != _just_left and work.waits(by):
@@ -140,7 +151,11 @@ func _process(dt: float) -> void:
 	if helping != "":
 		_page_goes_on(dt)
 	_clock.size.x = 170.0 * clampf(model.t / float(work.T["length"]), 0.0, 1.0)
-	var show_: bool = helping == "" and target != "" and busy != "seat"
+	if target == cast["who"] and model.audible():
+		_asked = target
+	var show_: bool = helping == "" and target != "" and target == _asked and busy != "seat"
+	if show_ and _hint.text == Lines.say("h_enter"):
+		_tell_hint("")
 	if _bare == show_ or _room.ledge != (show_ or helping != ""):
 		_show_ledge(show_)
 	for id in KEYS:
@@ -162,7 +177,12 @@ func _process(dt: float) -> void:
 
 func _hear() -> void:
 	for n in work.news:
-		if n[0] == "hand":
+		if n[0] == "peer":
+			_say(work.desks[n[1]]["by"], Lines.say("p_show" + ("" if work.able.size() % 2 == 0 else "_2")), 3.0)
+			_room.sound(n[1], "chair", -8.0, 1.2)
+		elif n[0] == "peer_done":
+			_say(n[1], Lines.say("p_thanks"), 2.4)
+		elif n[0] == "hand":
 			_room.sound(n[1], "lift", 2.0, 1.15)
 			_room.sound(n[1], "chair", -6.0, 1.3)
 		else:
@@ -242,6 +262,7 @@ func _steer(dt: float) -> void:
 			v = Vector2.ZERO
 	if v != Vector2.ZERO:
 		_moved = true
+		_by_key = true
 		if helping != "":
 			_leave_page()
 		elif busy == "seat":
@@ -280,6 +301,9 @@ func _input(e: InputEvent) -> void:
 			elif e.keycode == KEY_6 and _signal_b != null:
 				get_viewport().set_input_as_handled()
 				_raise_hand()
+			elif e.is_action("ui_accept") and _bare and busy == "" and helping == "" and target != "" and not get_viewport().gui_get_focus_owner() is Button:
+				get_viewport().set_input_as_handled()        # turn to whoever you stand beside
+				_asked = target
 			elif e.is_action("ui_cancel") and (busy == "seat" or helping != ""):
 				get_viewport().set_input_as_handled()
 				if helping != "":
@@ -329,6 +353,8 @@ func _gui_input(e: InputEvent) -> void:
 		if _sheet is PageSheet and _sheet._t < 0.5:       # one press too many on the way here
 			return
 		_leave_page()
+	_by_key = false
+	_asked = who
 	if who != "":
 		_room.walk_to(_room.beside(who))
 	else:
@@ -343,6 +369,7 @@ func _gui_input(e: InputEvent) -> void:
 func _help(pid: String, asked := true) -> void:
 	busy = "sheet"
 	helping = pid
+	_asked = ""
 	_room.helping = pid
 	_shut = -1.0
 	_their = -1.0
@@ -367,6 +394,10 @@ func _help(pid: String, asked := true) -> void:
 		_sheet.finished.connect(_page_done)
 		_pages += 1
 		_sheet.note = Lines.say("h_hands") if _pages <= 2 or not _ticked and _pages <= 6 else (Lines.say("h_free") if _pages <= 4 else "")
+		var kind: String = d["page"].kind
+		if kind in ["blank", "extra"] and not _new_kinds.has(kind):         # what a finger can do here, the first time it can
+			_new_kinds[kind] = true
+			_sheet.note = Lines.say("h_can_" + kind)
 		_sheet.grab_focus()
 		Sfx.play("cards", -6.0)
 		return
@@ -396,8 +427,11 @@ func _help(pid: String, asked := true) -> void:
 
 ## You did something of theirs: they say so, once.
 func _on_page(what: String) -> void:
+	if what == "miss" and work.desks[helping]["page"].kind == "blank" and not work.desks[helping].has("missed"):
+		work.desks[helping]["missed"] = true
+		_say(helping, Lines.say("h_uneven"), 2.4)
 	_ticked = _ticked or what == "tick"
-	if work.desks[helping]["page"].over == 1 and what in ["line", "number", "shade"] and not work.desks[helping].has("told"):
+	if work.desks[helping]["page"].over == 1 and what in ["line", "number", "shade", "draw", "rub"] and not work.desks[helping].has("told"):
 		work.desks[helping]["told"] = true
 		_say(helping, Lines.say("h_mine" + ("" if _pages % 2 == 1 else "_2")), 2.4)
 
@@ -669,13 +703,16 @@ func probe() -> Dictionary:
 	for pid in _room.seats:
 		out["states"][pid] = work.state(pid)
 	out["marks"] = marks.map(func(m): return [m["pid"], m["what"]] + spot.call(m["at"]))
+	out["seat"] = {}
+	for pid in _room.seats:
+		out["seat"][pid] = spot.call(_room.to_page(_room.seat_pos(pid) + Vector2(0, -90)))
 	out["seen"] = _room.seats.keys().filter(func(p): return _room.on_page(p))
 	out["mine"] = _sheet != null and _sheet.open
 	out["cells"] = _sheet.done if _sheet is ShadeStrip else []
 	if _sheet is PageSheet:
 		var p: RefCounted = _sheet.page
 		var here := func(x: float, y: float) -> Array: return spot.call(_sheet.position + Vector2(x, y))
-		out["page"] = {"kind": p.kind, "parts": p.parts, "off": p.off, "want": p.want, "ready": p.ready(), "wrote": p.wrote, "touched": p.touched.size(), "open": _sheet.open, "over": p.over,
+		out["page"] = {"kind": p.kind, "parts": p.parts, "off": p.off, "want": p.want, "ready": p.ready(), "wrote": p.wrote, "touched": p.touched.size(), "open": _sheet.open, "over": p.over, "drawn": p.drawn.keys(), "on": p.cells.keys(),
 			"lines": range(p.lines.size()).map(func(i): return here.call(_sheet._x(p.lines[i]), 56.0)), "right": range(p.lines.size()).map(func(i): return here.call(_sheet._x(i + 1.0), 56.0)),
 			"cells": range(p.parts).map(func(i): return here.call(_sheet._cell(i).get_center().x, 56.0) + [p.cells.has(i)]), "box": here.call(_sheet.box().get_center().x, 56.0), "number": here.call(52.0, 80.0)}
 	out["noise"] = model.audible()
@@ -689,3 +726,5 @@ func _set_target(pid: String) -> void:
 	elif pid != target:
 		target = pid
 		_room.chosen = pid
+		if pid != "" and pid != _asked:
+			_asked = ""

@@ -15,6 +15,8 @@ signal request_failed(message: String)
 
 var _http: HTTPRequest
 var _last_payload: Dictionary = {}
+var _silent := 0                         # replies in a row that never came
+var _rest_until := 0                     # until then nobody asks: the lesson goes on with the built-in lines
 
 func _ready() -> void:
 	_http = HTTPRequest.new()
@@ -78,6 +80,10 @@ func send_move(payload: Dictionary) -> void:
 	if use_stub or not NetGuard.allowed(endpoint):
 		call_deferred("_emit_stub", payload)
 		return
+	if Time.get_ticks_msec() < _rest_until:
+		request_failed.emit("resting after two replies that never came")
+		call_deferred("_emit_stub", payload)
+		return
 	var headers := request_headers()
 	var body := JSON.stringify(payload)
 	var err := _http.request(endpoint, headers, HTTPClient.METHOD_POST, body)
@@ -85,7 +91,16 @@ func send_move(payload: Dictionary) -> void:
 		push_warning("LLMClient: HTTP request error %d, falling back to stub" % err)
 		_emit_stub(payload)
 
+## A server that does not answer would cost twelve seconds at every move. After two in a row it is left
+## alone for a minute; then one move tries again.
+func _note_silence(silent: bool) -> void:
+	_silent = _silent + 1 if silent else 0
+	if _silent >= 2:
+		_rest_until = Time.get_ticks_msec() + 60000
+		_silent = 1
+
 func _on_request_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+	_note_silence(result == HTTPRequest.RESULT_TIMEOUT)
 	if result != HTTPRequest.RESULT_SUCCESS or response_code != 200:
 		push_warning("LLMClient: backend error (result %d, code %d), falling back to stub" % [result, response_code])
 		request_failed.emit("backend error (result %d, code %d)" % [result, response_code])

@@ -29,12 +29,27 @@ func _ready() -> void:
 		for big in [false, true]:
 			await _talk(loc, big)
 	_path_names()
+	_silent_server()
 	GameState.set_language("en")
 	GameState.settings["large_text"] = false
 	UiText.apply_text_scale()
 	await _room()
 	print("MAIN GAME FIX TEST: %s" % ("PASS" if _bad == 0 else "FAIL %d" % _bad))
 	get_tree().quit(0 if _bad == 0 else 1)
+
+## Two replies that never come, and the next move does not wait for a third; a reply that does come clears the count.
+func _silent_server() -> void:
+	LLMClient._note_silence(true)
+	var one: bool = Time.get_ticks_msec() < LLMClient._rest_until
+	LLMClient._note_silence(false)
+	LLMClient._note_silence(true)
+	var apart: bool = Time.get_ticks_msec() < LLMClient._rest_until
+	LLMClient._note_silence(true)
+	if one or apart or LLMClient._rest_until - Time.get_ticks_msec() < 59000:
+		_bad += 1
+		print("FIX FAIL silent server: %s %s %d" % [one, apart, LLMClient._rest_until])
+	LLMClient._rest_until = 0
+	LLMClient._silent = 0
 
 func _mv(tag: String, ok: bool, n := 1) -> Array:
 	var a: Array = []

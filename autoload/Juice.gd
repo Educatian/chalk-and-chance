@@ -14,6 +14,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	preload("res://scripts/UiKit.gd").apply_to_theme()   # v2 frames for every themed Panel/Button
 	get_tree().node_added.connect(_on_node_added)
+	add_child(preload("res://scripts/FocusKeys.gd").new())
 
 ## A finger that starts on a card, a picture or a button inside a scrolling page must be able to pull
 ## the page: hand the touch on to the page instead of keeping it. Presses still work as before.

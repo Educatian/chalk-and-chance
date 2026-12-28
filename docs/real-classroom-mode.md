@@ -124,8 +124,16 @@ pupil is being helped the lesson clock and everyone else keep going.
 - What is the matter shows on the page and is never said. **Uneven lines**: two dividing lines are in the wrong place;
   slide one and the pupil slides the other. **A wrong count**: the bottom number was counted wrong; put a finger on at
   least two parts and the pupil counts on and writes it again. **Nothing**: the page is right, finished or not; a tick in the box is enough.
+  From the seventh page on there are two more. **An empty bar**: put one dividing line where one belongs and the pupil
+  draws the rest; a line anywhere else is rubbed out again. **Too much shaded**: rub out one part and the pupil rubs out the other.
   How a page is drawn does not give away its kind.
-  Each kind comes once in every three pages, in a drawn order, never twice running, and none belongs to a pupil.
+  The first six pages bring the first three kinds twice. After that every three pages hold one new kind, one of uneven lines or
+  a wrong count, and one page that is fine. Never twice running, and none belongs to a pupil.
+- A pupil who finished a page with their own hand can show the one at the next desk: when that neighbour's hand has been up for
+  9 seconds they lean over, and 6 seconds later the page is done. Each finished page can be passed on once. Whoever had the page
+  done for them cannot. So a first step and walking on pays off later in the lesson, and the ending says who helped whom.
+- The four things to do beside a student open when you tap that student, press Enter beside them, or reach the one you hear
+  talking. Stopping beside somebody who is working, or finishing a page, opens nothing.
 - Doing the pupil's bit as well (both lines, writing the number, shading for them) works, but the pencil goes down and the
   pupil sits looking at the teacher for 8 seconds. A tick on a page that is wrong brings the hand back up over the same mistake.
 - Walk off before helping and the page stays as it was; walk off after a first bit and the pupil finishes alone.

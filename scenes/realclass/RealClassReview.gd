@@ -180,7 +180,7 @@ func _draw_lanes(n: Control) -> void:
 			if still >= 0.0 and what in ["hand", "visit", "done", "end"]:
 				n.draw_rect(Rect2(x0 + still / span * w, y + 12, maxf(3.0, (t - still) / span * w), 18), Color("f3d998"))
 				still = -1.0
-			if up >= 0.0 and what in ["visit", "down", "end"]:
+			if up >= 0.0 and what in ["visit", "down", "peer", "end"]:
 				n.draw_rect(Rect2(x0 + up / span * w, y + 12, maxf(3.0, (t - up) / span * w), 18), Color("e2ad3a"))
 				up = -1.0
 			if by >= 0.0 and what in ["left", "tick", "done", "end"]:
@@ -223,6 +223,8 @@ func visits() -> Array:
 						said[i]["text"] += " " + Lines.say(key).format({"name": name_})
 						break
 				continue
+			"peer":
+				t = Lines.say("v_peer").format({"name": name_, "friend": Lines.names([e["by"]])})
 			"down":
 				t = Lines.say("v_down").format({"name": name_, "s": int(e["wait"])})
 			_:

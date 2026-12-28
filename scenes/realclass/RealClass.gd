@@ -291,7 +291,7 @@ func _agreed(what: Array) -> void:
 
 func _build_signal(what: Array) -> void:
 	if "signal" in what:
-		_signal_b = _button("", Rect2(860, 6, 92, 104 if GameState.ui_font_delta() > 0 else 78), _raise_hand)
+		_signal_b = _button("", Rect2(800, 6, 152, 62), _raise_hand)      # wide and low: nobody's face behind it
 		_signal_b.name = "Signal"
 		var pic := TextureRect.new()
 		pic.texture = load("res://assets/v3/ui/rc_signal.png")
@@ -300,9 +300,9 @@ func _build_signal(what: Array) -> void:
 		pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		pic.mouse_filter = MOUSE_FILTER_IGNORE
 		_signal_b.add_child(pic)
-		pic.position = Vector2(20, 4)
-		pic.size = Vector2(52, 42)
-		var l := _label(Lines.say("t_signal"), Rect2(2, 48, 88, 26), 13, Color("221a2c"), _signal_b)
+		pic.position = Vector2(6, 9)
+		pic.size = Vector2(44, 42)
+		var l := _label(Lines.say("t_signal"), Rect2(50, 20, 98, 24), 13, Color("221a2c"), _signal_b)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.add_theme_constant_override("line_spacing", -4)
 
@@ -778,6 +778,10 @@ func _say(who: String, text: String, secs := 3.0) -> void:
 	if l.get_theme_font("font").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, UiText.fs(14)).x > 640.0:
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART      # one line fits between the two rows of faces
 		l.custom_minimum_size.x = 640.0
+	elif who == "teacher" and _room.at_front():               # beside the board: over your own head, clear of the class
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size.x = minf(214.0, l.get_theme_font("font").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, UiText.fs(14)).x + 4.0)
+		p.set_meta("corner", true)
 	p.draw.connect(func():                              # a tail, so it is plain who is speaking
 		var x := clampf((_room.teacher_head() if who == "teacher" else _room.head(who)).x - p.position.x, 16.0, p.size.x - 16.0)
 		p.draw_colored_polygon(PackedVector2Array([Vector2(x - 8, p.size.y - 2), Vector2(x + 8, p.size.y - 2), Vector2(x, maxf(p.size.y + 6, minf(p.size.y + (76.0 if p.position.y + p.size.y > _room.back_heads() else 12.0), (_room.teacher_head() if who == "teacher" else _room.head(who)).y - p.position.y - 2.0)))]), Color("221a2c")))
@@ -805,7 +809,9 @@ func _place_bubbles() -> void:
 		# Someone standing between the rows speaks from the wall, or their words would lie across the back row's faces.
 		var high: bool = at.y - 8.0 < _room.names_top() - 10.0
 		var bottom: float = minf(at.y, _room.back_heads()) - 7.0 if high else _room.names_top()
-		p.position = Vector2(clampf(x, LANE if high else 8.0, (854.0 if high and _signal_b != null and _question == null else 952.0) - p.size.x), maxf(3.0, bottom - p.size.y))
+		p.position = Vector2(clampf(x, LANE if high else 8.0, (794.0 if high and _signal_b != null and _question == null else 952.0) - p.size.x), maxf(3.0, bottom - p.size.y))
+		if p.has_meta("corner"):
+			p.position = Vector2(8.0, maxf(3.0, at.y - 10.0 - p.size.y))
 	if _bubbles.size() == 2 and _bubbles.has("teacher"):      # two people talking: side by side, never on top
 		var a: PanelContainer = _bubbles["teacher"]
 		var who: String = _bubbles.keys().filter(func(w): return w != "teacher")[0]

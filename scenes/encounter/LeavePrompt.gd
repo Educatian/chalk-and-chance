@@ -61,6 +61,7 @@ func close() -> void:
 		_back.grab_focus()
 
 func _ready() -> void:
+	set_meta("card", true)
 	_back = get_viewport().gui_get_focus_owner()
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	var dim := ColorRect.new()

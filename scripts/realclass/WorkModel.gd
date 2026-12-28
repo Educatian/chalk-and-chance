@@ -4,6 +4,7 @@ extends RefCounted
 ## Nothing here fails you or scores you. Pure rules: no nodes, no saves. Numbers are in
 ## data/real_class/tuning.json under "work", and they are design guesses.
 const PageModel = preload("res://scripts/realclass/PageModel.gd")
+const Casting = preload("res://scripts/realclass/Casting.gd")
 
 var T: Dictionary = {}
 var t := 0.0
@@ -11,6 +12,7 @@ var plan: Array = []           # {at, who, kind, parts, look, quiet}, still to c
 var desks := {}                # pid -> what is going on at that desk, while something is
 var log: Array = []            # {t, what, who, ...} kept on this device only
 var _rested := {}              # when each one was last helped to the end
+var able := {}                 # who finished a page with their own hand and has not passed it on yet
 var news: Array = []           # [what, pid] for the room to show, emptied by it
 
 func setup(plan_: Array, tuning: Dictionary) -> RefCounted:
@@ -24,7 +26,7 @@ func _note(what: String, who: String, more := {}) -> void:
 	log.append(e)
 
 ## "", "quiet" (stuck, no hand yet), "hand", "with" (you are there), "alone" (you have moved on),
-## "down" (gave up waiting), "idle" (done, and looking at you for what comes next)
+## "down" (gave up waiting), "peer" (the one at the next desk is showing them), "idle" (done, and looking at you for what comes next)
 func state(pid: String) -> String:
 	return str(desks[pid]["state"]) if desks.has(pid) else ""
 
@@ -33,6 +35,14 @@ func waits(pid: String) -> bool:
 
 func hands() -> Array:
 	return desks.keys().filter(func(p): return state(p) == "hand")
+
+## Who is showing somebody else how it goes: helper -> the one they help.
+func helpers() -> Dictionary:
+	var out := {}
+	for p in desks:
+		if state(p) == "peer":
+			out[desks[p]["by"]] = p
+	return out
 
 ## How many desks want you now.
 func open() -> int:
@@ -44,7 +54,7 @@ func tick(dt: float, now: float, noisy: bool) -> void:
 		if t > float(T["length"]) - float(T["last_call"]):
 			plan.clear()
 			break
-		if open() + int(noisy) >= int(T["at_once"]) or desks.has(plan[0]["who"]) or t - float(_rested.get(plan[0]["who"], -99.0)) < float(T["rest"]):
+		if open() + int(noisy) >= int(T["at_once"]) or desks.has(plan[0]["who"]) or helpers().has(plan[0]["who"]) or t - float(_rested.get(plan[0]["who"], -99.0)) < float(T["rest"]):
 			break                                # never more than this at a time: it comes when there is room
 		var d: Dictionary = plan.pop_front()
 		var quiet: bool = d.get("quiet", false)
@@ -63,7 +73,15 @@ func tick(dt: float, now: float, noisy: bool) -> void:
 			"hand":
 				d["wait"] += dt
 				d["clock"] += dt
-				if d["clock"] >= float(T["patience"]):
+				var by: String = Casting.friend_of(pid)
+				if d["clock"] >= float(T["peer_after"]) and able.has(by) and state(by) == "" and not helpers().has(by):
+					able.erase(by)
+					d["state"] = "peer"
+					d["by"] = by
+					d["clock"] = float(T["peer_for"])
+					_note("peer", pid, {"by": by, "wait": snappedf(d["wait"], 1.0)})
+					news.append(["peer", pid])
+				elif d["clock"] >= float(T["patience"]):
 					d["state"] = "down"
 					d["clock"] = float(T["down_for"])
 					_note("down", pid, {"wait": snappedf(d["wait"], 1.0)})
@@ -81,6 +99,12 @@ func tick(dt: float, now: float, noisy: bool) -> void:
 						_close(pid, {"alone": true})
 					else:
 						_up(pid)
+			"peer":
+				d["clock"] -= dt
+				if d["clock"] <= 0.0:
+					d["page"].with_friend()
+					news.append(["peer_done", pid])
+					_close(pid, {"by": d["by"]})
 			"idle":
 				d["clock"] -= dt
 				if d["clock"] <= 0.0:
@@ -111,6 +135,8 @@ func finish(pid: String) -> void:
 
 func _close(pid: String, more: Dictionary) -> void:
 	_note("done", pid, more)
+	if int(more.get("over", 0)) == 0 and not more.has("by"):
+		able[pid] = true                         # their own work: next time they can show the one beside them
 	_rested[pid] = t
 	if int(more.get("over", 0)) > 0:
 		desks[pid]["state"] = "idle"

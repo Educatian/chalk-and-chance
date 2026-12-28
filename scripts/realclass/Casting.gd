@@ -83,19 +83,26 @@ static func question(seed_: int, n: int, first: String, pairs: Dictionary) -> Di
 	return {"first": first, "talkers": talkers, "slower": shuffled(pupils().filter(func(p): return p != first), r), "ideas": ideas}
 
 ## The working lesson: who needs a hand, when, and with what. Everyone but the talker does,
-## in a drawn order, and each kind of trouble comes once in every three.
+## in a drawn order. The first six pages bring the same three kinds of trouble twice; after that every
+## three hold one new kind, one of the first two, and one page that is fine.
 static func work(seed_: int, n: int, talker: String, slots: Array) -> Array:
 	var r := rng(seed_, "work", n)
 	var rest := pupils().filter(func(p): return p != talker)
 	var out := []
 	var kinds := []
+	var later := []
 	var asks := []
 	var order := []
 	var had := {}
 	for i in slots.size():
 		if i % 3 == 0:                            # each kind of trouble once in every three, never twice running
 			var before: String = kinds[2] if i > 0 else ""
-			kinds = shuffled(["lines", "count", "fine"], r)
+			var three := ["lines", "count", "fine"]
+			if i >= 6:
+				if i % 6 == 0:
+					later = [shuffled(["blank", "extra"], r), shuffled(["lines", "count"], r)]
+				three = [later[0][i / 3 % 2], later[1][i / 3 % 2], "fine"]
+			kinds = shuffled(three, r)
 			if kinds[0] == before:
 				kinds.reverse()
 			asks = shuffled([true, true, false], r)       # one in three puts no hand up, whatever the trouble

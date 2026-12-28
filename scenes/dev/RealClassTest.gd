@@ -481,6 +481,8 @@ func _check_work_rules() -> void:
 		n[p] = 0
 		for k in PageModel.KINDS:
 			kinds[p + k] = 0
+	var all := {}
+	var late := 0
 	var wrong := 0
 	var twice := 0
 	var firsts := {}
@@ -490,6 +492,9 @@ func _check_work_rules() -> void:
 			var plan := Casting.work(s, play, talker, T["slots"])
 			for i in range(1, plan.size()):
 				twice += int(plan[i]["kind"] == plan[i - 1]["kind"])
+			for i in plan.size():
+				all[plan[i]["kind"]] = all.get(plan[i]["kind"], 0) + 1
+				late += int(i < 6 and plan[i]["kind"] in ["blank", "extra"])
 			firsts[str(plan.slice(0, 3).map(func(d): return d["kind"]))] = true
 			var who := {}
 			for d in plan:
@@ -501,9 +506,12 @@ func _check_work_rules() -> void:
 				n[p] += 1
 	var v := _spread(n)
 	_ok("everyone but the talker needs a hand, all eight about equally often (%d to %d of 24000)" % v, wrong == 0 and v[0] > 20700 and v[1] < 21300)
-	var even: float = 24000.0 * T["slots"].size() / 24.0
-	v = _spread(kinds)
-	_ok("and no kind of trouble goes with a pupil (%d to %d)" % v, v[0] > 0.94 * even and v[1] < 1.06 * even)
+	var off := 0.0
+	for k in PageModel.KINDS:
+		for p in Casting.pupils():
+			off = maxf(off, absf(kinds[p + k] / (all[k] / 8.0) - 1.0))
+	_ok("and no kind of trouble goes with a pupil (at most %.1f%% off)" % (off * 100.0), off < 0.06)
+	_ok("new kinds of trouble from the seventh page on, both in every lesson's share (%s, %d too early)" % [all, late], late == 0 and all["blank"] > 24000 and all["extra"] > 24000)
 	_ok("never the same kind twice running, and all six orders to begin with (%d, %d)" % [twice, firsts.size()], twice == 0 and firsts.size() == 6)
 	_ok("the same seed gives the same plan", Casting.work(12, 3, PRIYA, T["slots"]) == Casting.work(12, 3, PRIYA, T["slots"]))
 	var most := 0
@@ -542,6 +550,7 @@ func _check_work_rules() -> void:
 	_ok("leave halfway: the page keeps what you did", m.state(PRIYA) == "alone" and pg.lines == kept and pg.off.size() == 1)
 	wait.call(m)
 	_ok("and they finish the rest alone", m.open() == 0 and pg.is_done() and m.log.map(func(e): return e["what"]) == ["hand", "visit", "left", "hand", "visit", "left", "done"])
+	_check_neighbours(T)
 	_check_pages()
 	for kind in ["lines", "count"]:                    # a tick on a page that is not right
 		m = WorkModel.new().setup([{"at": 0.0, "who": PRIYA, "kind": kind, "parts": 8, "look": 1}], T)
@@ -551,7 +560,32 @@ func _check_work_rules() -> void:
 		wait.call(m)
 		_ok("%s: a tick too soon, and the hand comes back up over the same mistake" % kind, m.state(PRIYA) == "hand" and not m.desks[PRIYA]["page"].is_done() and m.desks[PRIYA]["page"].tick_before)
 
-## The three things that can be wrong with a page, for every size and look of it.
+## Whoever finished a page with their own hand shows the one beside them, once; whoever had it done for them does not.
+func _check_neighbours(T: Dictionary) -> void:
+	var pal: String = Casting.friend_of(PRIYA)
+	for kind in PageModel.KINDS:
+		for over in [false, true]:
+			var m = WorkModel.new().setup([{"at": 0.0, "who": pal, "kind": "lines", "parts": 6, "look": 5}, {"at": 40.0, "who": PRIYA, "kind": kind, "parts": 6, "look": 5}], T)
+			m.tick(DT, DT, false)
+			var pg: RefCounted = m.come(pal)["page"]
+			for i in (2 if over else 1):
+				pg.hold(pg.off[0], pg.off[0] + 1.0)
+				pg.drop(pg.off[0])
+			if over:
+				m.finish(pal)
+			else:
+				m.leave(pal)
+			var met := false
+			while m.t < 65.0:
+				m.tick(DT, m.t + DT, false)
+				met = met or m.helpers().get(pal, "") == PRIYA and not m.waits(PRIYA)
+			var log: Array = m.log.filter(func(e): return e["who"] == PRIYA).map(func(e): return e["what"])
+			if over:
+				_ok("%s: had it done for them, so nobody shows the neighbour" % kind, not met and m.state(PRIYA) == "hand")
+			else:
+				_ok("%s: finished alone, so they show the neighbour, who is done %s" % [kind, log], met and log == ["hand", "peer", "done"] and m.open() == 0)
+
+## The things that can be wrong with a page, for every size and look of it.
 func _check_pages() -> void:
 	var bad := 0
 	var seen := {}
@@ -581,6 +615,14 @@ func _check_pages() -> void:
 			p.touch(1)
 			looks["%s%s%d" % [p.by_hand, p.want, p.wrote]] = true
 			bad += int(not p.alone() or p.wrote != parts or p.over > 0)
+			p = PageModel.new().setup("blank", parts, look)
+			bad += int(p.is_done() or p.ready() or not p.drawn.is_empty() or p.place(0.5) or p.place(parts - 0.1) or p.place(1.5))
+			var half: int = 1 + look % (parts - 1)                         # anywhere a line belongs, the middle too
+			bad += int(not p.place(half + 0.15) or p.place(half) or not p.shown(half - 1) or p.over > 0 or not p.ready())
+			bad += int(not p.alone() or p.drawn.size() != parts - 1 or p.all_yours())
+			p = PageModel.new().setup("extra", parts, look)
+			bad += int(p.is_done() or p.ready() or p.cells.size() != p.top + 2 or p.wrote != parts or p.rub(-1))
+			bad += int(not p.rub(p.cells.keys()[look % p.cells.size()]) or not p.ready() or p.over > 0 or not p.alone() or p.cells.size() != p.top)
 			p = PageModel.new().setup("fine", parts, look)
 			bad += int(p.is_done() or p.cells.is_empty() or p.top >= parts or p.wrote != parts or p.ready())
 			full += int(p.cells.size() == p.top)
@@ -605,6 +647,12 @@ func _check_pages() -> void:
 					p.drop(i)
 			"count":
 				p.write()
+			"blank":
+				for i in 5:
+					p.place(i + 1.0)
+			"extra":
+				for i in 2:
+					p.rub(p.cells.keys()[0])
 			"fine":
 				for i in 6:
 					p.shade(i)
@@ -777,6 +825,10 @@ func _check_work(cause: String) -> void:
 							s._sheet._drop_at(pg.off[0])
 						elif pg.kind == "count":
 							s._sheet._tap_part(pg.touched.size())
+						elif pg.kind == "blank":
+							s._sheet._place(1.0)
+						elif pg.kind == "extra":
+							s._sheet._tap_part(pg.cells.keys()[0])
 						else:
 							s._sheet._tap_box()
 			continue
@@ -805,7 +857,7 @@ func _check_work(cause: String) -> void:
 	for d in rev.rows() + rev.visits():
 		text += d["text"] + "\n"
 	_ok("%s: a whole lesson in %.0f s: %d pages finished, one left halfway and kept %s, at most %d things at once, something else going on while helping %s, talker met (%.1f)" % [cause, s.model.t, done, kept, most, meanwhile, s.model.fit],
-		s.model.t < 256.0 and done >= 8 and kept and kinds.size() == 3 and most <= 3 and meanwhile and s.model.fit >= 1.0)
+		s.model.t < 256.0 and done >= 8 and kept and kinds.size() >= 4 and most <= 3 and meanwhile and s.model.fit >= 1.0)
 	_ok("%s: out of sight is always marked at the edge (%d of %d)" % [cause, marked, unseen], unseen > 20 and marked >= unseen * 0.97)
 	_ok("%s: the last pages are whole sentences" % cause, rev.lanes().size() == 8 and text != "" and not "{" in text and not "v_" in text and not "_work" in text)
 	s.queue_free()
