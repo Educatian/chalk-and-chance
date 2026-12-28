@@ -5,7 +5,7 @@ extends Node
 const SchoolFront = preload("res://scenes/ui/SchoolFront.gd")
 const TitleLines = preload("res://scripts/TitleLines.gd")
 const LOGIN := "res://scenes/ui/Login.tscn"
-const PHONE := 390.0 / 540.0        # an 844x390 phone shows the 540-high page at this scale
+const PHONE := 375.0 / 540.0        # a 667x375 phone shows the 540-high page at this scale
 
 var _bad := 0
 var _stack: Node
@@ -165,5 +165,9 @@ func _sizes() -> void:
 					over.append(l.text)
 			_ok("%s%s: every button is 44 px on a phone %s" % [lang, " large" if big else "", small], small.is_empty())
 			_ok("%s%s: words stay inside their bubble %s" % [lang, " large" if big else "", over], over.is_empty())
+			page.find_child("RealClassroom", true, false).get_parent().get_child(2).pressed.emit()      # open the sign-in form
+			page._set_status("Enter your class code, name, and passcode.", true)
+			await _wait(0.1)
+			_ok("%s%s: the sign-in message is on the board" % [lang, " large" if big else ""], page._class_box.visible and page._status.get_global_rect().end.y < page._board.get_global_rect().end.y - 6.0)
 			_ok("%s%s: the board fits the page" % [lang, " large" if big else ""], page._board.get_rect().end.y <= page.size.y)
 	GameState.settings["large_text"] = false

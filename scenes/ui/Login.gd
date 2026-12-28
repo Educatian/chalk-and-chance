@@ -21,6 +21,7 @@ var _board: Panel
 var _front: Control
 var _tagline: Label
 var _menu: VBoxContainer
+const PRESS := 64.0      # 44 px on the smallest phones (375 px high)
 
 const COURSE_CODES := {
 	"UA-CAT531-SUMMER26": "CAT531",
@@ -41,8 +42,8 @@ func _ready() -> void:
 	var col_x := 38.0 if vp.x >= 760.0 else 28.0
 	var col_w := minf(380.0, vp.x - col_x * 2.0)
 	_board = UiKit.panel("board")
-	_board.position = Vector2(col_x - 24.0, 18.0)
-	_board.size = Vector2(col_w + 48.0, 290.0)
+	_board.position = Vector2(col_x - 26.0, 18.0)
+	_board.size = Vector2(col_w + 56.0, 290.0)
 	for px in [70.0, col_w - 34.0]:
 		var post := Polygon2D.new()
 		post.polygon = PackedVector2Array([Vector2(-7, 0), Vector2(7, 0), Vector2(7, 700), Vector2(-7, 700)])
@@ -64,7 +65,7 @@ func _ready() -> void:
 	_menu = VBoxContainer.new()
 	_menu.position = Vector2(col_x, 184.0)
 	_menu.custom_minimum_size = Vector2(col_w, 0)
-	_menu.add_theme_constant_override("separation", 10)
+	_menu.add_theme_constant_override("separation", 6)      # the sign-in form and its message fit under it
 	add_child(_menu)
 	_menu.resized.connect(func(): _board.size.y = minf(_menu.position.y + _menu.size.y + 22.0, vp.y - 10.0) - _board.position.y)
 
@@ -73,7 +74,7 @@ func _ready() -> void:
 	demo.visible = not is_course
 	if OS.has_feature("web") and TTSClient.voice_gate_required and not TTSClient.voice_gate_unlocked:
 		_add_voice_off_icon(vp)
-	demo.custom_minimum_size = Vector2(col_w, HubUi.TAP)
+	demo.custom_minimum_size = Vector2(col_w, PRESS)
 	demo.add_theme_font_size_override("font_size", UiText.fs(18))
 	_apply_button_style(demo, true)
 	demo.pressed.connect(func(): _front.enter(func():
@@ -95,7 +96,7 @@ func _ready() -> void:
 
 	var open_form := Button.new()
 	open_form.text = "Sign in with your class"
-	open_form.custom_minimum_size = Vector2(col_w, HubUi.TAP)
+	open_form.custom_minimum_size = Vector2(col_w, PRESS)
 	open_form.visible = not is_course
 	_chalk_item(open_form)
 	_menu.add_child(open_form)
@@ -105,7 +106,7 @@ func _ready() -> void:
 	real.name = "RealClassroom"
 	real.text = RealLines.say("entry")
 	real.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	real.custom_minimum_size = Vector2(col_w, HubUi.TAP)
+	real.custom_minimum_size = Vector2(col_w, PRESS)
 	real.visible = not is_course
 	_chalk_item(real)
 	real.pressed.connect(func(): SceneRouter.change_scene("res://scenes/realclass/RealClass.tscn", {"from": "res://scenes/ui/Login.tscn"}))
@@ -210,7 +211,7 @@ func _add_language_switch(vp: Vector2) -> void:
 		GameState.set_language("en" if str(GameState.get_setting("language", "en")) == "ko" else "ko")
 		SceneRouter.change_scene("res://scenes/ui/Login.tscn"))
 	add_child(b)
-	b.size = Vector2(96, HubUi.TAP)
+	b.size = Vector2(96, PRESS)
 	b.position = Vector2(vp.x - 110, 12)
 
 func _input(event: InputEvent) -> void:

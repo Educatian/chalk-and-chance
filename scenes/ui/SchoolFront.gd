@@ -13,8 +13,8 @@ const TitleLines = preload("res://scripts/TitleLines.gd")
 const DIR := "res://assets/v3/title/"
 const Z := 2.0
 const SCENES := ["hand", "note", "gaze", "pencil", "share"]
-const LASTS := {"hand": 5.4, "note": 6.0, "gaze": 6.4, "pencil": 5.4, "share": 6.4}
-const STILL := {"hand": 1.4, "note": 1.25, "gaze": 2.0, "pencil": 0.95, "share": 3.0}   # reduced motion: the telling moment
+const LASTS := {"hand": 5.4, "note": 6.0, "gaze": 6.4, "pencil": 6.0, "share": 6.4}
+const STILL := {"hand": 1.4, "note": 1.25, "gaze": 2.0, "pencil": 1.05, "share": 3.0}   # reduced motion: the telling moment
 const PUPILS := ["noah_g5_fractions", "priya_quiet", "marcus_volatile", "meilin_anxious", "sam_withdrawn",
 	"talia_dominator", "deshawn_offtask", "riley_avoidant", "diego_ell", "jordan_skeptic"]
 const HOLES := [Rect2(236, 78, 68, 42), Rect2(321, 74, 60, 42), Rect2(398, 78, 68, 42), Rect2(236, 138, 68, 42), Rect2(398, 138, 68, 42)]
@@ -37,6 +37,7 @@ var windows: Array = []                   # {scene, lead, partner, t, ...}
 var _yard: Node2D
 var _people: Node2D
 var _teacher: Node2D
+var _principal: Node2D
 var _door: Sprite2D
 var _flag: Sprite2D
 var _rain: Sprite2D
@@ -122,7 +123,8 @@ func build(visit := -1) -> void:
 	_people.y_sort_enabled = true
 	_people.modulate = light["school"]
 	_yard.add_child(_people)
-	_people.add_child(Walker.new().setup("principal_reyes", [Vector2(400, 236)]))
+	_principal = Walker.new().setup("principal_reyes", [Vector2(290, 238)])      # off everyone's way in
+	_people.add_child(_principal)
 	_teacher = Walker.new().setup("teacher", [TEACHER_AT], 95.0)
 	_teacher.face(Vector2.UP)
 	_people.add_child(_teacher)
@@ -249,6 +251,9 @@ func _process(delta: float) -> void:
 		_rain.region_rect.position = Vector2(int(_t * 40.0) % 64, -(int(_t * 210.0) % 64))
 	if int(_t) != int(_t - delta):
 		_hands.queue_redraw()
+		if not _entering.is_valid():      # the grown-ups look about too
+			_teacher.face([Vector2.UP, Vector2.UP, Vector2.UP, Vector2.RIGHT, Vector2.UP, Vector2.UP, Vector2.LEFT][int(_t) % 7])
+			_principal.face([Vector2.DOWN, Vector2.DOWN, Vector2.RIGHT, Vector2.RIGHT, Vector2.DOWN][int(_t) % 5])
 	_next_walk -= delta
 	if _next_walk <= 0.0 and not _entering.is_valid():
 		_next_walk = randf_range(5.5, 9.0)
@@ -302,20 +307,20 @@ func _pose(w: Dictionary) -> void:
 				var sill: Vector2 = w["hole"].position + Vector2(mid - 8.0, w["hole"].size.y - 12.0)
 				bird.visible = go < 1.0
 				bird.flip_h = side < 0.0
-				bird.position = sill + Vector2(side * 34.0, -46.0) * (1.0 - come) + Vector2(side * 40.0, -52.0) * go
+				bird.position = sill + Vector2(side * 26.0, 44.0) * (1.0 - come) + Vector2(-side * 30.0, 44.0) * go      # up from the garden, never across a face
 				var flying := come < 1.0 or go > 0.0
 				bird.region_rect = _bit(3 + int(t * (12.0 if flying else 1.6)) % 2)
 				lead = to_partner if t > 0.4 else 0
 		"pencil":
-			var roll := clampf((t - 0.3) / 0.6, 0.0, 1.0)
-			var fall := clampf((t - 0.9) / 0.3, 0.0, 1.0)
+			var roll := clampf((t - 0.4) / 0.9, 0.0, 1.0)
+			var fall := clampf((t - 1.3) / 0.4, 0.0, 1.0)
 			thing.region_rect = _bit(6 if fall > 0.0 else 2)
 			thing.position = Vector2(seat["lead"] - 8.0 + side * 13.0 * roll, top - 8.0 + 26.0 * fall * fall)
 			if t >= 0.0:
-				lead = 8 if t < 1.5 and t > 0.6 else -1 if t < 2.0 else 0
-				dip = 22.0 * smoothstep(1.4, 1.8, t) * (1.0 - smoothstep(3.0, 3.4, t))
-				partner = to_lead if t > 1.1 and t < 3.8 else other
-				if t > 3.2:
+				lead = 8 if t < 2.0 and t > 1.0 else -1 if t < 2.6 else 0
+				dip = 13.0 * smoothstep(2.0, 2.4, t) * (1.0 - smoothstep(3.6, 4.0, t))      # feeling about for it, hair still in view
+				partner = to_lead if t > 1.5 and t < 4.4 else other
+				if t > 3.8:
 					thing.region_rect = _bit(2)
 					thing.position = Vector2(seat["lead"] - 8.0, top - 8.0)
 		"share":
@@ -419,7 +424,7 @@ func _draw_clock() -> void:
 
 func _arrive() -> void:
 	var y := randf_range(238.0, 262.0)
-	var from := Vector2(600.0, y) if _walk_i % 3 != 2 else Vector2(300.0, 330.0)
+	var from := Vector2(600.0, y) if _walk_i % 3 != 2 else Vector2(396.0, 332.0)
 	var w: Node2D = Walker.new().setup(ARRIVING[_walk_i % ARRIVING.size()], [from, Vector2(372, y), Vector2(DOOR.x + 6.0, 208), DOOR], randf_range(36.0, 46.0))
 	_walk_i += 1
 	w.done.connect(_through_the_door.bind(w, Callable()))
@@ -427,8 +432,8 @@ func _arrive() -> void:
 
 func _through_the_door(w: Node2D, then: Callable) -> void:
 	var tw := w.create_tween().set_parallel(true)
-	tw.tween_property(w, "modulate:a", 0.0, 0.2)
-	tw.tween_property(w, "position:y", w.position.y - 5.0, 0.2)
+	tw.tween_property(w, "modulate:a", 0.0, 0.1).set_delay(0.1)
+	tw.tween_property(w, "position:y", w.position.y - 6.0, 0.2)
 	tw.chain().tween_callback(func():
 		w.queue_free()
 		if then.is_valid():
