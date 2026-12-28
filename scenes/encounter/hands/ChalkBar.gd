@@ -16,7 +16,7 @@ const SIZE := Vector2(928, 204)
 const BAR := Rect2(120, 34, 704, 136)
 const TW := 352                       # the drawing surface, 2 px a texel
 const TH := 68
-const FULL := 0.42                    # this much chalk and the cell counts as shaded
+const FULL := 0.28                    # this much chalk and the cell counts as shaded
 const INK := Color("221a2c")
 
 const ERASER := preload("res://assets/v3/ui/eraser.png")

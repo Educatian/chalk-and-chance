@@ -77,6 +77,7 @@ func _ready() -> void:
 	await _room_modes()
 	await _real_class()
 	await _third_round()
+	_fifth_round()
 	_skill_record()
 	_damaged()
 	await _sign_in(old)
@@ -760,6 +761,22 @@ func _third_round() -> void:
 	room.queue_free()
 	await get_tree().process_frame
 	Game.clear_lesson()
+
+## What the fifth round of reviewers ran into.
+func _fifth_round() -> void:
+	var T = load("res://scripts/TeacherTalk.gd")
+	for l in ["What does the 4 tell us?", "Why?", "Noah?", "Look at the shaded part.", "How do you know?", "What do you notice?", "Take a moment.", "Thumbs up if you agree.", "왜 그렇게 생각해?", "이건 몇 칸이야?", "Which one is bigger?", "Let me show you another way."]:
+		_ok("a line of the lesson is let through: " + l, T.on_topic(l, ["Noah"]))
+	for l in ["I love pizza and dinosaurs", "What did you eat for breakfast?", "Noah, do you like football?", "오늘 아침 먹었어?"]:
+		_ok("a line about something else costs no turn: " + l, not T.on_topic(l, ["Noah"]))
+	var keep: Array = GameState.leaderboard_records.duplicate()
+	var rec := GameState.record_leaderboard({"scenario_id": "x", "title": "x", "mode": "Lecture", "score": 290, "cap": "B"})
+	_ok("a missed goal keeps a lecture from the top grade", str(rec["rank"]) == "B", rec["rank"])
+	GameState.leaderboard_records = keep
+	var F = load("res://scripts/CoachFeedback.gd")
+	var asked := {"tag": "ask", "targets": true, "meter": "Question, Noah  |  Comprehension +2  |  asked again"}
+	var first := {"tag": "present", "targets": true, "meter": "Progress +12"}
+	_ok("asking the same one again is not counted as landed", str(F.analyze([first, asked, first])["summary"]).begins_with("2 of 3"), F.analyze([first, asked, first])["summary"])
 
 ## A tiny server on this computer: answers every request with {} after a while.
 var _srv := TCPServer.new()

@@ -347,14 +347,12 @@ func _draw_slips() -> void:
 	for i in quiz.ENOUGH:
 		var r := Rect2(0, i * 26, 118, 24)
 		var full: bool = i < quiz.ideas.size()
+		if not full:
+			continue                         # an empty slip read as a broken button
 		_slips.draw_rect(r, Color("221a2c"))
-		_slips.draw_rect(r.grow(-2), Color("fdf8ea") if full else Color("cdbfa6"))
+		_slips.draw_rect(r.grow(-2), Color("fdf8ea"))
 		_slips.draw_rect(Rect2(r.position.x + 6, r.position.y + 10, 6, 6), Color("cf5550"))
-		if full:
-			_slips.draw_string(f, r.position + Vector2(14, 17), Lines.who(quiz.ideas[i]["who"]), HORIZONTAL_ALIGNMENT_CENTER, 98, 14, Color("221a2c"))
-		else:
-			for k in 2:
-				_slips.draw_rect(Rect2(r.position.x + 22, r.position.y + 8 + k * 7, 80 - k * 26, 3), Color("a8957a"))
+		_slips.draw_string(f, r.position + Vector2(14, 17), Lines.who(quiz.ideas[i]["who"]), HORIZONTAL_ALIGNMENT_CENTER, 98, 14, Color("221a2c"))
 
 # --- taps and keys --------------------------------------------------------------------------------------------
 

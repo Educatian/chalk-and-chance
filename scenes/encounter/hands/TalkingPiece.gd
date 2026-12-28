@@ -148,7 +148,9 @@ func _input(event: InputEvent) -> void:
 			queue_redraw()
 			return
 		var flick := _speed * 6.0 if Time.get_ticks_msec() - _moved_ms < 50 else Vector2.ZERO
-		var who := _reach(_at + flick)        # a flick carries on the way it was going
+		var who := _reach(_at)                # let go over a student: that one, however fast it came
+		if who < 0:
+			who = _reach(_at + flick)         # a flick from your side carries on the way it was going
 		if who < 0:
 			_light(-1)
 			_go_home()

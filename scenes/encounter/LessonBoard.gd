@@ -64,6 +64,10 @@ func redraw() -> void:
 func other_way() -> String:
 	return "bar" if FORMS[int(_form.get(parts, 0))] == "line" else "line"
 
+## How the newest figure is drawn: one of FORMS.
+func form() -> String:
+	return FORMS[int(_form.get(parts, 0))]
+
 func current() -> Array:
 	return FRACTIONS[(parts - 1) % FRACTIONS.size()]
 

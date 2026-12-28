@@ -9,7 +9,7 @@ static func trace_detail_text(rec: Dictionary) -> String:
 	var raw_steps = rec.get("evidence_trace_steps", [])
 	var steps: Array = raw_steps if typeof(raw_steps) == TYPE_ARRAY else []
 	if not steps.is_empty() and typeof(steps[0]) == TYPE_DICTIONARY and int(steps[0].get("turn", 1)) > 1:
-		lines.append(t("The last %d moves of this lesson:") % steps.size())
+		lines.append(t("The last %d moves of this lesson:" if str(rec.get("mode", "")) != "Group" else "The last %d moves at this table:") % steps.size())
 	for i in steps.size():
 		var step = steps[i]
 		if typeof(step) != TYPE_DICTIONARY:

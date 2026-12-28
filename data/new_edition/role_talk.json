@@ -74,8 +74,8 @@
   ],
   "wait": [
    [
-    "...what? Is somebody else going to answer?",
-    "...왜요? 다른 애가 대답해요?"
+    "...hang on. I should check that first.",
+    "...잠깐만요. 먼저 확인해 볼게요."
    ],
    [
     "...okay. I'll let them go first.",
@@ -116,8 +116,8 @@
   ],
   "wait": [
    [
-    "...oh. You're waiting for me.",
-    "...아. 저 기다리시는 거예요?"
+    "...oh. Right. This one.",
+    "...아. 맞다. 이거요."
    ],
    [
     "...okay, I'm looking at it.",
@@ -330,8 +330,8 @@
     "...네. ...네, 볼 수 있어요."
    ],
    [
-    "...you're not mad? Okay.",
-    "...화난 거 아니죠? 네."
+    "...I think I can do the first bit.",
+    "...앞부분은 할 수 있을 것 같아요."
    ]
   ]
  },
@@ -410,8 +410,8 @@
   ],
   "wait": [
    [
-    "...you're just going to stand there?",
-    "...그냥 거기 서 계실 거예요?"
+    "...okay, I'll look at it. Don't stare.",
+    "...볼게요. 쳐다보지만 마세요."
    ],
    [
     "...give me the pencil.",

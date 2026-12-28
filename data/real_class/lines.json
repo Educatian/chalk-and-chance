@@ -746,7 +746,7 @@
   "q_title": {
    "from": "added",
    "where": "Question, top left",
-   "en": "Which is bigger, 1/8 or 1/4?",
+   "en": "Bigger: 1/8 or 1/4?",
    "ko": "1/8이랑 1/4 중 더 큰 건?"
   },
   "q_quiet": {
@@ -879,13 +879,13 @@
    "from": "added",
    "where": "Summary, the question",
    "en": "{name} answered right away, and the lesson moved on. Nobody else shared an idea.",
-   "ko": "{name}가 바로 대답해서 수업이 빨리 넘어갔어요. 다른 생각은 듣지 못했어요."
+   "ko": "{name}가 대답하자마자 수업이 넘어갔어요. 다른 생각은 듣지 못했어요."
   },
   "k_fast_some": {
    "from": "added",
    "where": "Summary, the question",
    "en": "{name} answered right away, and the lesson moved on.",
-   "ko": "{name}가 바로 대답해서 수업이 빨리 넘어갔어요."
+   "ko": "{name}가 대답하자마자 수업이 넘어갔어요."
   },
   "k_show": {
    "from": "added",

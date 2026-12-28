@@ -136,10 +136,10 @@ static func evidence_practice_target(verbose := true) -> String:
 	var move := _practice_move_for(skill, verbose)
 	var n := int(target.get("n", 0))
 	if n <= 0:
-		return "Practice target: you haven't tried %s yet. Try: %s." % [label, move]
+		return "Practice target: you haven't tried %s yet. Try: %s" % [label, move]
 	var pct := int(round(float(target.get("prob", 0.5)) * 100.0))
 	if verbose:
-		return "Practice target: %s is your weakest spot (%d%%, moves tried: %d). Try: %s." % [label, pct, n, move]
+		return "Practice target: %s is your weakest spot (%d%%, moves tried: %d). Try: %s" % [label, pct, n, move]
 	return "Practice: %s %d%% -> %s" % [_compact_skill_label(skill, label), pct, move]
 
 static func _weakest_with_evidence() -> Dictionary:

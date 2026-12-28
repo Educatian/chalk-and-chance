@@ -126,7 +126,7 @@ func _on_request_completed(result: int, response_code: int, _headers: PackedStri
 # targets_misconception moves (anti-sycophancy gate).
 
 const OTHER_WORDS := {
-	"elicit": ["So... first I looked at this part here.", "I don't know how to say it. I kind of pictured it.", "Um, I just tried it, and it looked right."],
+	"elicit": ["So... first I looked at this part here.", "I don't know how to say it. I kind of pictured it.", "Um, I looked at it for a while, and then I just wrote it down."],
 	"extend": ["Oh, would it still work then? Let me see.", "Huh. I never thought about that.", "Maybe? Let me try it."],
 	"revoice": ["Yeah, that.", "Right. That's how I see it.", "Uh-huh. Kind of like that."],
 	"tell": ["Okay.", "So I just write that down?", "If you say so."],
@@ -163,7 +163,7 @@ func _emit_stub(payload: Dictionary) -> void:
 			deltas = {"understanding": 0.0, "trust": 0.02, "engagement": 0.06, "order": 0.0, "composure": 0.02}
 			feedback_type = "process"
 			text = "Okay, um... so how I was thinking was..."
-			coach = "You asked how they got it instead of fixing it. Now press on the weak spot."
+			coach = "You asked how they got it instead of fixing it. Now you know what to work on." if Edition.on() else "You asked how they got it instead of fixing it. Now press on the weak spot."
 		"extend":
 			deltas = {"understanding": 0.0, "trust": 0.0, "engagement": 0.04, "order": 0.0, "composure": 0.0}
 			feedback_type = "process"

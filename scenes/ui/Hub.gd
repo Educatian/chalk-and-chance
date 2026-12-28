@@ -746,7 +746,7 @@ func _add_mission_card(parent: VBoxContainer, id: String, cfg: Dictionary, earne
 	title.clip_text = true
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	title.add_theme_font_override("font", load("res://ui/fonts/Galmuri11-Bold.ttf"))
-	title.add_theme_font_size_override("font_size", UiText.fs(16 if compact else 18))
+	title.add_theme_font_size_override("font_size", UiText.fs((16 if compact else 18) - (3 if title.text.length() > 32 else 0)))
 	title.add_theme_color_override("font_color", Color(0.97, 0.95, 0.86))
 	top.add_child(title)
 
@@ -1439,7 +1439,7 @@ func _open_leaderboard() -> void:
 	overlay.add_child(panel)
 
 	var title := Label.new()
-	title.text = "LESSONS YOU CLEARED"
+	title.text = "YOUR BEST RUNS"
 	title.position = Vector2(100, 40)
 	title.add_theme_font_override("font", load("res://ui/fonts/Galmuri11-Bold.ttf"))
 	title.add_theme_font_size_override("font_size", UiText.fs(17))
@@ -1459,7 +1459,7 @@ func _open_leaderboard() -> void:
 	overlay.add_child(summary)
 
 	var header := Label.new()
-	header.text = "Rank   Score   Mission                         Coach Report"
+	header.text = "Rank   Score   Mission"
 	header.position = Vector2(84, 68)
 	header.size = Vector2(680, 22)
 	header.add_theme_font_size_override("font_size", UiText.fs(12))
@@ -1526,6 +1526,9 @@ func _add_leaderboard_row(overlay: Control, rec: Dictionary, pos: int, y: float,
 		int(rec.get("score", 0)),
 		_truncate(UiText.mission_name(str(rec.get("title", "Lesson"))), 60 if wide else 28),
 	]
+	if str(rec.get("mode", "")) == "Group":      # one table of a lesson, not the lesson
+		label.text = tr("#%d  %s   %d points   One table: %s") % [pos, str(rec.get("rank", "-")), int(rec.get("score", 0)),
+			_truncate(UiText.mission_name(str(rec.get("title", "Lesson"))), 50 if wide else 20)]
 	label.position = Vector2(x + 14, y + 7)
 	label.size = Vector2(w - 102, 24)
 	label.clip_text = true

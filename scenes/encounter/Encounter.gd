@@ -621,9 +621,9 @@ func _open_mat() -> void:
 		_mat.closed.connect(func():
 			_close_mat()
 			if _mat.has_method("total") and _mat.total(0) + _mat.total(1) > 0:
-				_set_result(tr("The pieces are on the desk. Ask what they notice."))
+				_set_result(tr("The pieces are on the desk, where you can both see them." if _ed != null else "The pieces are on the desk. Ask what they notice."))
 			elif _ed != null and _piece_kind == "decimals":
-				_set_result(tr("The number line is on the desk. Ask what they notice.")))
+				_set_result(tr("The number line is on the desk, where you can both see it.")))
 		_mat.lined_up.connect(func(): _stage.lean_in())
 		_mat.handled.connect(func(x01): _stage.glance(x01))
 	_mat.visible = true
@@ -766,6 +766,11 @@ func _toggle_input_mode() -> void:
 			_buttons[0].grab_focus()
 	if _type_mode:
 		_set_result("Type it out. Offline, the game guesses which move you meant.")
+		if _ed != null and _outcome_chip != null:
+			_outcome_chip.visible = false            # the last verdict is not about this
+	elif _ed != null:
+		_set_result("Pick a move.")
+		_outcome_chip.visible = false
 
 func _start_voice_input() -> void:
 	if _text_input == null:
@@ -964,6 +969,8 @@ func _on_type_submit(text: String = "") -> void:
 	var talk := load("res://scripts/TeacherTalk.gd")
 	if talk.hurts(line) or not talk.makes_sense(line, [display_name]):      # no turn is spent on it
 		_result.text = "That would hurt them. Say it another way." if talk.hurts(line) else "They didn't catch that. Say it as you would in class."
+		if _ed != null and _outcome_chip != null:
+			_outcome_chip.visible = false
 		Sfx.play("bump", -6.0)
 		return
 	if _text_input != null:
@@ -1169,7 +1176,7 @@ func _on_reply(resp: Dictionary) -> void:
 			_set_coach("Coach Vee: " + str(resp["coach_tip"]))
 		elif Edition.on() and LLMClient.last_offline and str(fit["fit"]) == "miss" and not bool(resp.get("cut", false)):
 			# the fixed offline tip praises the move whether or not it helped this student
-			resp["coach_tip"] = tr("Good pause. Now ask about what they were working out.") if tag0 == "wait" and bool(judge.get("wait_time_ok", false)) \
+			resp["coach_tip"] = (tr("Good pause. Now ask about what they were working out.") if _pj.fits_now("elicit") else tr("Good pause, but they need something else first. Look at their face again.")) if tag0 == "wait" and bool(judge.get("wait_time_ok", false)) \
 				else tr("That didn't get %s any further. Look at the paper again and try another kind of move.") % display_name
 			_set_coach("Coach Vee: " + str(resp["coach_tip"]))
 	_last_fit = fit
@@ -1583,6 +1590,8 @@ func _result_text(tag: String, targets: bool, wait_ok: bool, deltas: Dictionary)
 	var rapport_delta := int(round(float(deltas.get("trust", 0.0)) * 100.0))
 	var order_delta := int(round(float(deltas.get("order", 0.0)) * 100.0))
 	if understanding_delta != 0:
+		if _ed != null:
+			parts.clear()                    # the bar shows the total: one number is enough
 		parts.append("Understanding %s" % _signed(understanding_delta))
 	if engagement_delta != 0:
 		parts.append("Engagement %s" % _signed(engagement_delta))
@@ -1601,7 +1610,7 @@ func _result_text(tag: String, targets: bool, wait_ok: bool, deltas: Dictionary)
 	elif fit_kind == "early":
 		parts.append("Right idea, too early")
 	elif tag != "":
-		parts.append("Good pause. Now ask %s something" % display_name if tag == "wait" else "Not the move %s needs yet" % display_name)
+		parts.append(("Good pause. Now ask %s something" % display_name if _ed == null or _pj.fits_now("elicit") else "Good pause") if tag == "wait" else "Not the move %s needs yet" % display_name)
 	if _last_input_mode == "free_text":
 		parts.append("read as %s" % tag.capitalize())
 	# Each part is its own catalogue key; the joined line would match none.

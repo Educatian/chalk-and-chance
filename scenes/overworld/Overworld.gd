@@ -538,7 +538,7 @@ func _room_feedback(info: Dictionary, ot: float, near: bool, unseen: bool) -> vo
 	if q != null:
 		q.visible = unseen
 
-const FLARE_GAP := 6.0            # seconds between two flare-ups that count (new edition)
+const FLARE_GAP := 10.0           # seconds between two flare-ups that count (new edition)
 var _flare_wait := 0.0
 
 ## The plate has room for two digits.
@@ -575,6 +575,9 @@ func _show_flare(info: Dictionary) -> void:
 	if _disrupt_label != null:
 		Juice.float_text(_hud_node(), "+1", _disrupt_label.position + Vector2(34, 4), Color("ff8a70"), UiText.fs(14))
 	Sfx.play("turn_wrong")
+	if _coach_hint != null:
+		_coach_hint.text = tr("Coach Vee: %s is acting up. Go stand near them.") % str(info.get("display_name", "")) if _room_names_shown() else tr("Coach Vee: someone is acting up. Look for the red sign.")
+		_coach_hold_left = 4.0
 
 ## B5: name the drifting student in HUD text only while room support is Partial/Full.
 func _room_names_shown() -> bool:
@@ -1187,6 +1190,8 @@ func _process(delta: float) -> void:
 	if not _npcs.is_empty():
 		var ptile: Vector2i = _player.current_tile()
 		var facing_up: bool = _player.facing == Vector2i(0, -1)   # writing at the board, back to class
+		if facing_up and Edition.on() and _npcs.keys().any(func(at): return at.y < ptile.y):
+			facing_up = false                        # you are looking at students, not at the board
 		if facing_up:
 			_back_secs += delta
 
@@ -1634,6 +1639,10 @@ func _show_results_card() -> void:
 	]
 	ResultsCard.build(_overlay, data)
 
+## The goals by the names the bar at the top uses.
+const GOAL_NAMES := {"attention_min": "attention", "disruptions_max": "disruptions", "composure_min": "composure",
+	"engaged_min": "hearing their thinking", "waittime_min": "waiting after you ask", "connect_min": "what they care about"}
+
 ## Teaching-language next step for each objective metric.
 const NEXT_FOR := {
 	"attention_min": "Keep walking. Stand near whoever's drifting, and face the room when you talk.",
@@ -1657,7 +1666,7 @@ func _card_data(attention: float, stars: int, reward: Dictionary) -> Dictionary:
 		{"label": "Objectives", "frac": float(stars) / n, "value": "%d/%d" % [stars, _objectives.size()],
 			"cause": tr("all cleared") if missed.is_empty() else tr("missed: ") + ", ".join(miss_names.slice(0, 3)) + ("" if miss_names.size() <= 3 else " +%d" % (miss_names.size() - 3))},
 		{"label": "Attention", "frac": attention / 100.0, "value": "%d%%" % int(attention),
-			"cause": ("%ds with your back to the room" % back) if back >= 10 else "they drifted while you were busy elsewhere" if attention < 60.0 else "you kept moving and kept facing them"},
+			"cause": ("%ds with your back to the room" % back) if back >= 10 else "they drifted while you were busy elsewhere" if attention < 60.0 else "some of them drifted now and then" if missed.any(func(o): return str(o.get("metric", "")) == "attention_min") else "you kept moving and kept facing them"},
 		{"label": "Reach", "frac": float(reached) / maxi(1, _npcs.size()), "value": "%d/%d" % [reached, _npcs.size()],
 			"cause": tr("you heard {reached} of {total} students explain their thinking").format({"reached": reached, "total": _npcs.size()})},
 	]
@@ -1671,12 +1680,14 @@ func _card_data(attention: float, stars: int, reward: Dictionary) -> Dictionary:
 	var next := "Want more? Hear from every student and keep attention over 90%."
 	if reached >= _npcs.size() and attention >= 90.0:
 		next = "Want more? Get to everyone with fewer moves each."
+	elif reached >= _npcs.size():
+		next = "Want more? Keep attention over 90% to the end."
 	if not missed.is_empty():
 		next = tr(str(NEXT_FOR.get(str(missed[0].get("metric", "")), "Go again with this one in mind."))) + " " + tr("It goes first on your list next time (+%d XP).") % Tuning.RETRY_XP_BONUS
 	return {
 		"title": title,
 		"rank": rank,
-		"verdict": ResultsCard.verdict(rank, str(parts[weak]["label"])),
+		"verdict": ResultsCard.verdict(rank, str(parts[weak]["label"])) if missed.is_empty() or not Edition.on() else tr("Not every goal was met. Start with this one: %s.") % tr(str(GOAL_NAMES.get(str(missed[0].get("metric", "")), miss_names[0]))),
 		"parts": parts,
 		"rewards": {"badge": _badge if bool(reward.get("badge_new", false)) else "",
 			"caption": "First clear" if bool(reward.get("badge_new", false)) else "Mission badge",
@@ -1709,7 +1720,7 @@ func _classroom_moments(back: int) -> Array:
 		hit = -1
 	if off >= 0 and with.has(off):
 		var early: bool = str(with[off]["fit"]) == "early"
-		var because := "right idea, too early" if early else "the pause was cut short" if str(moves[off]["tag"]) == "wait" and not bool(moves[off].get("wait_ok", false)) else "it wasn't what they needed yet"
+		var because := "it was the same move again" if str(with[off]["note"]).begins_with("the same move again") else "right idea, too early" if early else "the pause was cut short" if str(moves[off]["tag"]) == "wait" and not bool(moves[off].get("wait_ok", false)) else "it wasn't what they needed yet"
 		out.append({"kind": "early" if early else "wrong", "text": tr("With %s, turn %d: %s  ->  %s.") % [with[off]["student"], with[off]["turn"], tr(str(moves[off]["tag"]).capitalize()), tr(because)]})
 		off = -1
 	if hit >= 0:
@@ -1933,10 +1944,17 @@ func _show_overlay(text: String, options: Array) -> void:
 	lbl.clip_text = true
 	Juice.pop_in(panel)
 
+	var choices: Array = []                  # 1 to 9 choose, as on every other row of moves
+	_overlay.set_meta("choices", choices)
 	for i in range(btns.size()):
 		var opt: Dictionary = btns[i]
 		var b := Button.new()
 		b.text = str(opt.get("label", "OK"))
+		if btns.size() > 1:
+			choices.append(b)
+			var badge := InputFeel.add_hotkey_badge(b, i, UiText.fs(12), Vector2(12, 6))
+			if badge != null:
+				badge.add_theme_color_override("font_color", Color("f5cf6b"))      # these buttons are dark
 		b.position = Vector2(px + 22, by + i * 66.0)
 		b.size = Vector2(pw - 44, 62)
 		b.add_theme_font_size_override("font_size", UiText.fs(14))
@@ -2020,6 +2038,9 @@ func _unhandled_input(event: InputEvent) -> void:
 ## While the leave prompt is open, Esc again means "stay".
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	if _overlay != null and is_instance_valid(_overlay) and _overlay.has_meta("choices") and InputFeel.press_hotkey(_overlay.get_meta("choices"), event):
+		get_viewport().set_input_as_handled()
 		return
 	if event.keycode == KEY_O and not input_locked and not _lesson_over:
 		_toggle_objectives_by_player()

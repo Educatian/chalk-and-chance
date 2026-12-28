@@ -505,6 +505,8 @@ func _arm_turn() -> void:
 	_refresh_item_buttons()
 
 func _select(i: int) -> void:
+	if _over and Edition.on():
+		return
 	var other := sel != i
 	sel = i
 	_refresh()
@@ -534,9 +536,14 @@ func _toggle_input_mode() -> void:
 		_mic_btn.visible = _type_mode
 	if _type_mode:
 		_result.text = "Type what you'd say to this student."
+		if Edition.on():
+			_outcome_chip.visible = false
 		_text_input.grab_focus()
 	elif not _buttons.is_empty():
 		_buttons[0].grab_focus()
+	if not _type_mode and Edition.on():
+		_result.text = "Pick a move."
+		_outcome_chip.visible = false
 
 func _start_voice_input() -> void:
 	if _text_input == null:
@@ -555,6 +562,8 @@ func _on_type_submit() -> void:
 	var talk := load("res://scripts/TeacherTalk.gd")
 	if talk.hurts(line) or not talk.makes_sense(line, students.map(func(s): return str(s.get("name", "?")))):      # no turn is spent on it
 		_result.text = "That would hurt them. Say it another way." if talk.hurts(line) else "They didn't catch that. Say it as you would in class."
+		if Edition.on():
+			_outcome_chip.visible = false
 		Sfx.play("bump", -6.0)
 		return
 	_text_input.clear()
@@ -637,13 +646,18 @@ func _on_move(tag: String) -> void:
 		_dialogue.text = "%s: \"Oh... okay, I guess.\"" % s["name"]
 		_result.text = "Composure -4  |  you told %s instead of asking" % s["name"]
 		_coach.text = "Coach Vee: you did the thinking for %s." % s["name"]
+	elif kind == TurnBeat.PAUSE:              # marked a good pause: it costs nothing
+		_dialogue.text = "%s: \"...\"" % s["name"]
+		_result.text = "%s had time to think  |  now try another move" % s["name"]
+		_coach.text = "Coach Vee: good pause. %s needs a different kind of move now." % s["name"]
 	else:
 		composure = clampf(composure - 2.0, 0.0, GameState.max_composure())
 		_dialogue.text = "%s: \"...\"" % s["name"]
 		_result.text = "Composure -2  |  not the move %s needs yet" % s["name"]
 		_coach.text = "Coach Vee: not what %s needs. Try %s." % [s["name"], s.get("target_label", "")] if not Edition.on() else "Coach Vee: that didn't move %s. Try another kind of move." % s["name"]
 
-	_update_contingency(targets, s)
+	if kind != TurnBeat.PAUSE:
+		_update_contingency(targets, s)
 	# Resolve?
 	if float(s["u"]) >= _win_u and targets:
 		s["resolved"] = true

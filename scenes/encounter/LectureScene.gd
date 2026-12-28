@@ -616,6 +616,9 @@ func _toggle_input_mode() -> void:
 		_text_input.grab_focus()
 	elif not _buttons.is_empty():
 		_buttons[0].grab_focus()
+	if not _type_mode and Edition.on():
+		_result.text = "Pick a move."
+		_outcome_chip.visible = false
 
 func _start_voice_input() -> void:
 	if _text_input == null:
@@ -636,8 +639,9 @@ func _on_type_submit() -> void:
 	var odd := not TeacherTalk.makes_sense(line, students.map(func(s): return s["name"]))
 	var hurt := TeacherTalk.hurts(line)
 	var nice: bool = Edition.on() and TeacherTalk.praises(line)
-	if odd or hurt or nice or Edition.on() and TeacherTalk.settles(line) and not line.contains("?"):      # no turn is spent on it
-		_result.text = "They didn't catch that. Say it as you would in class." if odd else "That would hurt them. Say it another way." if hurt \
+	var off: bool = Edition.on() and _row.board.fractions and not odd and not hurt and not nice and not TeacherTalk.on_topic(line, students.map(func(s): return s["name"]))
+	if odd or hurt or nice or off or Edition.on() and TeacherTalk.settles(line) and not line.contains("?"):      # no turn is spent on it
+		_result.text = "That's not about fractions. Ask or tell them something about the board." if off else "They didn't catch that. Say it as you would in class." if odd else "That would hurt them. Say it another way." if hurt \
 			else "Kind words. They cost no turn here. Now teach, ask, wait or check." if nice else "This lesson has no move for that. Teach, ask, wait or check."
 		_outcome_chip.visible = false
 		Sfx.play("bump", -6.0)
@@ -662,6 +666,11 @@ func _answer(who: String) -> String:
 	var asked := _asked.to_lower()
 	if asked.contains("bottom") or asked.contains("denominator") or asked.contains("분모") or asked.contains("아래"):
 		return tr("%s: \"The bottom number? That's how many equal parts there are: %d.\"") % [who, f[1]]
+	if asked.contains("why") or asked.contains("왜"):
+		return tr("%s: \"I think %d/%d. The parts are all the same size.\"") % [who, f[0], f[1]]
+	var form: String = _row.board.form()
+	if form == "line":
+		return tr("%s: \"That's %d/%d. It's %d steps along, out of %d.\"") % [who, f[0], f[1], f[0], f[1]]
 	if asked.contains("top number") or asked.contains("numerator") or asked.contains("분자"):
 		n = 2
 	return [tr("%s: \"That's %d/%d. %d shaded, and %d parts in all.\"") % [who, f[0], f[1], f[0], f[1]],
@@ -1116,6 +1125,7 @@ func _finish(won: bool) -> void:
 			"badge": badge,
 			"score": score,
 			"detail": "Comp %d%%  Attention %d%%  Progress %d%%" % [int(comprehension), int(attention), int(progress)],
+			"cap": "B" if attention < _attention_goal() else "",
 			"level_up": bool(reward.get("level_up", false)),
 			"trace": Game.evidence_trace_from_moves(_move_history),
 			"trace_steps": Game.evidence_trace_steps_from_moves(_move_history),
@@ -1134,6 +1144,14 @@ func _finish(won: bool) -> void:
 		else:
 			_coach.text = "Coach Vee: you finished, but comprehension was only %d%%. Check in as you go." % int(comprehension)
 		_show_complete_panel(false, {}, {})
+
+## New edition: the attention this lesson asks for on its own list of goals.
+func _attention_goal() -> float:
+	if Edition.on():
+		for o in scenario.get("objectives", []):
+			if str(o.get("metric", "")) == "attention_min":
+				return float(o["target"])
+	return 0.0
 
 func _show_complete_panel(won: bool, reward: Dictionary, run_record: Dictionary) -> void:
 	for b in _buttons:
@@ -1156,14 +1174,9 @@ func _show_complete_panel(won: bool, reward: Dictionary, run_record: Dictionary)
 		_coach.visible = false
 	(_layer.get_node("Leave") as Button).visible = false
 	var hub := func(): Narrative.go_hub_with_outro(scenario, won)
-	var goal := 0.0
-	if Edition.on():
-		for o in scenario.get("objectives", []):
-			if str(o.get("metric", "")) == "attention_min":
-				goal = float(o["target"])
 	ModeReview.lecture(self, won, run_record, reward, {"title": UiText.mission_name(str(scenario.get("title", "Lecture"))), "badge": str(scenario.get("badge", "")),
 		"score": int(round(comprehension + attention + composure * 0.5 + progress * 0.5)),
-		"comprehension": comprehension, "attention": attention, "progress": progress, "attention_goal": goal}, _move_history, [
+		"comprehension": comprehension, "attention": attention, "progress": progress, "attention_goal": _attention_goal()}, _move_history, [
 		{"label": "Return to hub", "cb": hub},
 		# Coached rehearsal loop: talk it through with Coach Vee, then re-run immediately.
 		{"label": "Coach Vee  >", "primary": true, "cb": func():

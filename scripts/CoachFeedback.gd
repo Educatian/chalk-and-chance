@@ -114,8 +114,8 @@ static func analyze(moves: Array) -> Dictionary:
 	var focus := _focus_for(grow, worst_tag, worst_n)
 	var hits := 0
 	for m in clean:
-		if bool(m.get("targets", false)):
-			hits += 1
+		if bool(m.get("targets", false)) and not (Edition.on() and str(m.get("meter", "")).contains("asked again")):
+			hits += 1                        # asking the same student again is noted, it does not land
 	return {
 		"glow": glow, "grow": grow, "pattern": pattern, "focus": focus,
 		"ways": _ways_lines(clean),

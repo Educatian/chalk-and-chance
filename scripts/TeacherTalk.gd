@@ -47,6 +47,25 @@ static func _has(line: String, words: Array) -> bool:
 	var t := line.to_lower().replace("’", "'")
 	return words.any(func(w): return RegEx.create_from_string("(^|[^a-z])" + w + ("($|[^a-z])" if w.unicode_at(0) < 0x7f else "")).search(t) != null)
 
+const TOPIC := "fraction number half quarter third fourth eighth numerator denominator top bottom part piece whole shade equal size same different big small more less line bar circle dot draw board count divide cut split compare share add answer question why how explain think thought know understand see notice look show tell say said idea agree sure ready next another again way make sense mean clear follow confus lost wrong right true wait take time pause moment thumb hand everyone everybody anyone who which what's try work remember point left help check slow start begin move on together"
+const TOPIC_KO := ["분", "수", "크", "큰", "작", "같", "왜", "어떻", "어떤", "생각", "설명", "부분", "조각", "칠", "반", "몇", "이해", "알", "모르", "보", "그", "답", "나누", "말", "다시", "다른", "손", "엄지", "기다", "잠깐", "질문", "전체", "막대", "선", "점", "하나", "누", "뭐", "무엇", "확인", "시간", "다음", "여기", "이거", "이제"]
+
+## In a lecture about fractions: is the line about the lesson at all? Loose on purpose. It only stops lines with
+## no word of fractions, of asking or of thinking in them ("I love pizza").
+static func on_topic(line: String, names: Array = []) -> bool:
+	var t := line.to_lower()
+	for who in names:
+		t = t.replace(str(who).to_lower(), " ")
+	if t.strip_edges(true, true).length() < 4 or RegEx.create_from_string("[0-9]").search(t) != null:
+		return true
+	for q in t.split("?", false):                 # the last question is what they would answer
+		if q.strip_edges() != "" and t.contains("?"):
+			t = q
+	for w in TOPIC.split(" "):
+		if RegEx.create_from_string("(^|[^a-z])" + w).search(t) != null:
+			return true
+	return TOPIC_KO.any(func(w): return t.contains(w))
+
 ## Telling someone to settle down: the lecture has no move for that.
 static func settles(line: String) -> bool:
 	var t := line.to_lower()
