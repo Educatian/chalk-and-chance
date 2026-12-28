@@ -1,6 +1,8 @@
 extends Control
 const NetGuard = preload("res://scripts/NetGuard.gd")
 const Tuning = preload("res://scripts/Tuning.gd")
+const Edition = preload("res://scripts/Edition.gd")
+const RoomClock = preload("res://scenes/new_edition/RoomClock.gd")
 const UiText = preload("res://scripts/UiText.gd")
 const GroupDebriefPanel = preload("res://scenes/encounter/GroupDebriefPanel.gd")
 const GroupCheckInUi = preload("res://scenes/encounter/GroupCheckInUi.gd")
@@ -39,6 +41,7 @@ var _piece: Control = null         # the talking piece (hands on), or null
 var _knew := false
 var _felt := [0.0, 0.0]            # the two bars before this move, so the table can answer it
 var _move_history: Array = []
+var _last_good := ""               # new edition: the move that just worked does nothing twice in a row
 
 func setup(data: Dictionary) -> void:
 	if data.has("members") and not (data["members"] as Array).is_empty():
@@ -65,6 +68,8 @@ func _ready() -> void:
 	_build_ui()
 	_apply_adaptive_difficulty()
 	_refresh()
+	if Edition.on():
+		add_child(RoomClock.new().over(_layer, Vector2(840, 8), func(): return members.map(func(m): return str(m.get("persona_id", ""))), _leave, func(): return _busy or _done))
 	_set_dialogue("You crouch by the table. They're mid-task. Watch first, then ask how they're thinking.")
 	_set_coach("Coach Vee: Observe or Probe to see their thinking. Press once the mistake is out. Redistribute if one kid won't stop talking.")
 
@@ -147,6 +152,11 @@ func _on_reply(result: int, code: int, _h: PackedStringArray, body: PackedByteAr
 		_local_fallback(requested_tag if requested_tag != "" else "observe")
 		return
 	var j: Dictionary = resp.get("judge", {})
+	if _spent(str(j.get("move_tag", requested_tag))):
+		j.merge({"understanding_delta": 0.0, "participation_delta": 0.0, "targets": false}, true)
+		resp["coach_tip"] = "The same move again did nothing new. Try another one."
+	elif bool(j.get("targets", false)):
+		_last_good = str(j.get("move_tag", requested_tag))
 	_apply(j)
 	var u: Dictionary = resp.get("group_utterance", {})
 	_set_dialogue("%s (group): \"%s\"" % [str(u.get("speaker", "Group")), tr(str(u.get("text", "...")))])
@@ -183,6 +193,9 @@ func _land(tag: String) -> void:
 	for i in members.size():
 		row.react(i, "thinking" if rose or tag in ["observe", "probe"] else "neutral")
 
+func _spent(tag: String) -> bool:
+	return Edition.on() and tag != "" and tag == _last_good
+
 func _apply(j: Dictionary) -> void:
 	understanding = clampf(understanding + float(j.get("understanding_delta", 0.0)), 0.0, 1.0)
 	participation = clampf(participation + float(j.get("participation_delta", 0.0)), 0.0, 1.0)
@@ -192,13 +205,18 @@ func _apply(j: Dictionary) -> void:
 func _local_fallback(tag: String) -> void:
 	# offline: apply deterministic group effects so the mode still plays
 	var productive := tag == "observe" or tag == "probe" or tag == "redistribute" or (tag == "press" and revealed)
-	match tag:
+	var spent := _spent(tag)
+	if spent:
+		productive = false
+	elif productive:
+		_last_good = tag
+	match "" if spent else tag:
 		"observe": revealed = true
 		"probe": revealed = true; understanding = clampf(understanding + 0.03, 0, 1)
 		"press": if revealed: understanding = clampf(understanding + 0.12, 0, 1)
 		"redistribute": participation = clampf(participation + 0.2, 0, 1); understanding = clampf(understanding + 0.02, 0, 1)
 	_set_dialogue("(group keeps working)")
-	_set_coach("Coach Vee: %s" % _group_button_hint(tag, productive))
+	_set_coach("Coach Vee: %s" % ("The same move again did nothing new. Try another one." if spent else _group_button_hint(tag, productive)))
 	_move_history.append({"turn": _move_history.size() + 1, "tag": tag, "targets": productive, "construct": Competency.GROUP_TAG_SKILL.get(tag, ""),
 		"reaction": "(group keeps working)", "meter": "Understanding %d%% | Participation %d%%" % [int(round(understanding * 100.0)), int(round(participation * 100.0))]})
 	Telemetry.log_event({"event": "group_turn", "scenario_id": _scenario_id(), "persona_ids": _pod("persona_id"), "role_ids": _pod("role_id"),

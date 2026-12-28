@@ -1,5 +1,6 @@
 extends Node
 const NetGuard = preload("res://scripts/NetGuard.gd")
+const Edition = preload("res://scripts/Edition.gd")
 ## Wraps the Godot <-> LLM /turn contract (GAME_CONCEPT.md section 7.6).
 ## In M1 it runs a local STUB whose judge deltas follow the literature-tagged
 ## rubric of section 7.4. Set use_stub=false (and run tools/llm_backend) for the
@@ -59,6 +60,8 @@ static func stamp_ids(payload: Dictionary) -> Dictionary:
 		payload.erase("anon_id")
 	else:
 		payload["anon_id"] = Telemetry.anon_id
+	if Edition.on():
+		payload["edition"] = Edition.ID
 	return payload
 
 static func request_headers() -> PackedStringArray:

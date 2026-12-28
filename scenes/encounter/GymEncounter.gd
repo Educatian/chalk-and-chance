@@ -1,5 +1,6 @@
 extends Control
 const NetGuard = preload("res://scripts/NetGuard.gd")
+const Edition = preload("res://scripts/Edition.gd")
 const Content = preload("res://scripts/Content.gd")
 const Cast = preload("res://scripts/Cast.gd")
 const UiKit = preload("res://scripts/UiKit.gd")
@@ -124,6 +125,7 @@ func _load_students() -> void:
 		var base := Cast.persona(scenario, pid)      # the child in this mission's role
 		var legacy_wm: Array = base.get("win_moves", ["elicit", "extend"])
 		var pj = PathJudge.for_persona(base, legacy_wm)
+		pj.strict = Edition.on()
 		students.append({
 			"pj": pj,
 			"pid": pid,
@@ -232,10 +234,10 @@ func _build_ui() -> void:
 	_dialogue.set_meta("qa_text_rect", dialogue_text)
 	_dialogue.set_meta("qa_min_padding", 4.0)
 	_outcome_chip = Juice.make_outcome_chip(_layer, Vector2(12, 206), Vector2(52, 9), 5)
-	_result = _label("Pick the student who needs you most, then use the move on their Need line. Tell only if stuck.", Vector2(12, 206), UiText.S_CAPTION, Color(0.96, 0.86, 0.50))
+	_result = _label(_opening_line(), Vector2(12, 206), UiText.S_CAPTION, Color(0.96, 0.86, 0.50))
 	_result.size = Vector2(448, 9)
 	_result.clip_text = true
-	_coach = _label("Coach Vee: the Need line tells you which button. Not sure? Use a Profile or Noticing item.", Vector2(12, 215), UiText.S_CAPTION, Color(0.72, 0.92, 0.78))
+	_coach = _label(_opening_coach(), Vector2(12, 215), UiText.S_CAPTION, Color(0.72, 0.92, 0.78))
 	_coach.size = Vector2(448, 12)
 	_coach.clip_text = true
 	_coach.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -367,6 +369,9 @@ func _use_item(id: String) -> void:
 			for p in s0["pj"].paths:
 				ways.append(str(p.get("label", "")))
 			_coach.text = "Coach Vee: %s needs %s. Ways in: %s." % [str(s0.get("name", "Student")), str(s0.get("target_label", "")), " / ".join(ways)]
+			if Edition.on():
+				_result.text = "Student Profile Card  |  ways in with %s" % str(s0.get("name", "Student"))
+				_coach.text = "Coach Vee: ways in with %s: %s." % [str(s0.get("name", "Student")), " / ".join(ways)]
 		"noticing_lens":
 			var s1: Dictionary = students[sel] if sel >= 0 and sel < students.size() else {}
 			_result.text = "Noticing Lens  |  look closer at them"
@@ -441,6 +446,16 @@ func _bar_at(pos: Vector2, w: float, c: Color, h: float = 6.0, on: Control = nul
 func _support_level() -> int:
 	return Scaffold.FULL if _stepped_in else int(_scaffold["level"])
 
+## The new edition keeps each student's need for the debrief; the usual one shows it as you play.
+func _need_shown() -> bool:
+	return _support_level() >= Scaffold.PARTIAL and not Edition.on()
+
+func _opening_line() -> String:
+	return "Pick the student who needs you most. Listen first, then choose your move." if Edition.on() else "Pick the student who needs you most, then use the move on their Need line. Tell only if stuck."
+
+func _opening_coach() -> String:
+	return "Coach Vee: ask before you explain. Not sure? Use a Profile or Noticing item." if Edition.on() else "Coach Vee: the Need line tells you which button. Not sure? Use a Profile or Noticing item."
+
 func _apply_scaffold() -> void:
 	var lvl := _support_level()
 	if _scaffold_badge == null:
@@ -453,9 +468,9 @@ func _apply_scaffold() -> void:
 	if _stepped_in:
 		return
 	if _result != null:
-		_result.text = ["", "", "Pick a student, then a move.", "Pick the student who needs you most, then use the move on their Need line. Tell only if stuck."][lvl]
+		_result.text = ["", "", "Pick a student, then a move.", _opening_line()][lvl]
 	if _coach != null:
-		_coach.text = "Coach Vee: the Need line tells you which button. Not sure? Use a Profile or Noticing item." if lvl == Scaffold.FULL else ""
+		_coach.text = _opening_coach() if lvl == Scaffold.FULL else ""
 	_refresh()
 
 func _update_contingency(targets: bool, s: Dictionary) -> void:
@@ -472,6 +487,8 @@ func _update_contingency(targets: bool, s: Dictionary) -> void:
 		var p: Dictionary = s["pj"].paths[0]
 		_coach.text = "Coach Vee steps in: %s needs %s. One way in: %s (start with %s)." % [
 			s["name"], str(s.get("target_label", "")).to_lower(), str(p.get("label", "")), str((p["steps"] as Array)[0][0]).capitalize()]
+		if Edition.on():
+			_coach.text = "Coach Vee steps in with %s. One way in: %s (start with %s)." % [s["name"], str(p.get("label", "")), str((p["steps"] as Array)[0][0]).capitalize()]
 		_refresh()
 		Telemetry.log_event({"event": "scaffold_step_in", "scenario_id": str(Game.current_scenario_id), "persona_id": str(s.get("pid", "")), "level": int(_scaffold["level"])})
 
@@ -484,7 +501,7 @@ func _select(i: int) -> void:
 	_refresh()
 	if _result != null and sel >= 0 and sel < students.size():
 		var s: Dictionary = students[sel]
-		_result.text = ("With %s. Need: %s." % [s["name"], s.get("target_label", "")]) if _support_level() >= Scaffold.PARTIAL else "With %s. Watch them first." % s["name"]
+		_result.text = ("With %s. Need: %s." % [s["name"], s.get("target_label", "")]) if _need_shown() else "With %s. Watch them first." % s["name"]
 
 func _toggle_input_mode() -> void:
 	_type_mode = not _type_mode
@@ -596,7 +613,7 @@ func _on_move(tag: String) -> void:
 		composure = clampf(composure - 2.0, 0.0, GameState.max_composure())
 		_dialogue.text = "%s: \"...\"" % s["name"]
 		_result.text = "Composure -2  |  not the move %s needs yet" % s["name"]
-		_coach.text = "Coach Vee: not what %s needs. Try %s." % [s["name"], s.get("target_label", "")]
+		_coach.text = "Coach Vee: not what %s needs. Try %s." % [s["name"], s.get("target_label", "")] if not Edition.on() else "Coach Vee: that didn't move %s. Try another kind of move." % s["name"]
 
 	_update_contingency(targets, s)
 	# Resolve?
@@ -826,7 +843,8 @@ func _finish(won: bool) -> void:
 	if won:
 		var badge := str(scenario.get("badge", ""))
 		var reward := {}
-		if badge != "":
+		var cleared := not Edition.on() or Edition.clears(GameState._rank_for_score(resolved * 60 + int(round(composure + order))))
+		if badge != "" and cleared:
 			reward = GameState.award_badge(badge)
 			if bool(reward.get("level_up", false)):
 				_result.text = "Level %d reached. Upgrade point earned." % int(reward.get("level_after", GameState.teacher_level))
@@ -846,7 +864,9 @@ func _finish(won: bool) -> void:
 		})
 		Sfx.play("win")
 		_coach.text = "Coach Vee: you kept the whole room and got to every kid. That's the capstone."
-		_show_complete_panel(true, resolved, reward, run_record)
+		if not cleared:
+			_coach.text = "Coach Vee: you finished, but a D doesn't clear the mission. Try it again."
+		_show_complete_panel(cleared, resolved, reward, run_record)
 	else:
 		_coach.text = "Coach Vee: the room got away from you. %d of %d reached. Move around faster." % [resolved, students.size()]
 		_show_complete_panel(false, resolved, {}, {})
@@ -909,9 +929,21 @@ func _show_complete_panel(won: bool, resolved: int, reward: Dictionary, run_reco
 			func(): Narrative.go_hub_with_outro(scenario, won)))
 	overlay.add_child(coach)
 	HubUi.paper_page(overlay, false)
-	for b in [cont, coach]:
+	var foot := [cont, coach]
+	if Edition.on():
+		var needs := Button.new()
+		needs.text = "What they needed"
+		needs.position = Vector2(48, 222)
+		needs.size = Vector2(134, 32)
+		needs.pressed.connect(func(): load("res://scenes/new_edition/NeedsList.gd").open(_layer,
+			students.map(func(s): return {"name": s["name"], "need": s["target_label"], "reached": s["resolved"]})))
+		overlay.add_child(needs)
+		foot.append(needs)
+	for b in foot:
 		UiKit.style_board_button(b, 7, 4)
 		b.size.y = 32
+		if foot.size() == 3:
+			b.size.x = 134 if b == foot[2] else 126
 	UiKit.style_primary(coach, 7, 4)
 	PixelUi.scale_tree(overlay, UI_SCALE)
 	coach.grab_focus()
@@ -959,7 +991,7 @@ func _refresh() -> void:
 	if sel >= 0 and sel < students.size():
 		var s2: Dictionary = students[sel]
 		_row.select(sel)
-		_title.text = ("GYM: target = %s  (%s)" % [s2["name"], s2.get("target_label", "")]) if _support_level() >= Scaffold.PARTIAL else "GYM: target = %s" % s2["name"]
+		_title.text = ("GYM: target = %s  (%s)" % [s2["name"], s2.get("target_label", "")]) if _need_shown() else "GYM: target = %s" % s2["name"]
 
 func _set_fill(fill: ColorRect, frac: float) -> void:
 	if fill == null:

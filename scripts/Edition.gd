@@ -1,0 +1,106 @@
+extends RefCounted
+## The new edition: one switch for everything that changes the task (its rules, help, scoring, clock).
+## Off is the default, and off means the game plays and logs exactly as without this file.
+##
+## How it comes on: only from a page link that asks for it (?edition=new), or `-- --edition=new` on
+## the command line. Nothing inside the game offers it. It never comes on with a class link, a class
+## sign-in turns it off for good (see leave), and it is asked for again on every start, so a shared
+## computer cannot be left in it.
+##
+## While on: its own save file (the usual save is only read once, for language and comfort settings),
+## `edition` on every event, AI request, leaderboard row and save, and a session id that starts with
+## the edition's name, so a log that keeps nothing but the session can still be told apart.
+const ID := "new-1"
+const SAVE_PATH := "user://save_new_edition.json"
+## A period has to hold the talks as well now that the clock runs during them.
+const PERIOD_SCALE := 3.0
+const INTERRUPT_SCALE := 1.8
+
+static var _state := -1                  # -1 not asked yet, 0 off, 1 on
+
+static func on() -> bool:
+	if _state < 0:
+		_state = 1 if _asked_for() else 0
+	return _state == 1 and not Auth.signed_in()
+
+static func _asked_for() -> bool:
+	if "--edition=new" in OS.get_cmdline_user_args():
+		return true
+	if not OS.has_feature("web") or not ClassDB.class_exists("JavaScriptBridge"):
+		return false
+	return link_asks(str(JavaScriptBridge.eval("window.location.search", true)), str(JavaScriptBridge.eval("window.location.hash", true)))
+
+## A link asks for the new edition when it says edition=new and carries no class of any kind.
+static func link_asks(search: String, hash_part: String) -> bool:
+	var asks := false
+	for part in (search.trim_prefix("?") + "&" + hash_part.trim_prefix("#")).split("&", false):
+		var key := part.get_slice("=", 0).uri_decode().strip_edges().to_lower()
+		if key in ["class_code", "cat531", "cat100"]:
+			return false
+		if key == "edition" and part.get_slice("=", 1).uri_decode().strip_edges().to_lower() == "new":
+			asks = true
+	return asks
+
+## Tests and picture runs only.
+static func force(state: bool) -> void:
+	_state = 1 if state else 0
+
+## A class sign-in always plays the usual edition, from the moment it is sent: "Play" still works while
+## the answer is on its way, so waiting for the answer would let a new-edition talk run into the class. What was played before it goes out under its own
+## label first; then the usual save is read back in. Does nothing when the edition is off.
+static func leave() -> void:
+	if not on():
+		_state = 0
+		return
+	GameState.save_game()
+	Telemetry.flush_sync()
+	_state = 0
+	Telemetry.start_new_session()
+	Game.clear_lesson()
+	Game.retry_focus = {}
+	Competency.reset_estimates()
+	GameState.start_over()
+	GameState.load_game()
+	GameState.apply_language()
+	load("res://scripts/UiText.gd").apply_text_scale()
+	Music.apply_settings()
+	load("res://scenes/ui/BadgeMoment.gd").forget()
+	Auth.get_tree().call_group("edition_sign", "queue_free")
+
+static func session_id(plain: String) -> String:
+	return ("%s-%s" % [ID, plain]) if on() else plain
+
+static func save_path(usual: String) -> String:
+	return SAVE_PATH if on() else usual
+
+## In the new edition a D is a finished try, not a cleared mission: no CLEARED, no badge.
+static func clears(rank: String) -> bool:
+	return not on() or rank != "D"
+
+static func period(seconds: float) -> float:
+	return seconds * PERIOD_SCALE if on() else seconds
+
+## A small sign on the login and hub screens, so nobody has to wonder which game this is.
+static func add_sign(parent: Control, at: Vector2, text: String) -> void:
+	if not on():
+		return
+	var l := Label.new()
+	l.name = "EditionSign"
+	l.add_to_group("edition_sign")
+	l.text = text
+	l.position = at
+	l.add_theme_font_size_override("font_size", load("res://scripts/UiText.gd").fs(12))
+	l.add_theme_color_override("font_color", Color("221a2c"))
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color("ffd34e")
+	box.border_color = Color("221a2c")
+	box.set_border_width_all(2)
+	box.content_margin_left = 8
+	box.content_margin_right = 8
+	box.content_margin_top = 2
+	box.content_margin_bottom = 2
+	l.add_theme_stylebox_override("normal", box)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(l)
+	l.reset_size()
+	l.position.x = maxf(4.0, minf(at.x, parent.get_viewport_rect().size.x - l.size.x - 8.0))

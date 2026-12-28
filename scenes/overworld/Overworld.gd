@@ -1,6 +1,7 @@
 extends Node2D
 const Content = preload("res://scripts/Content.gd")
 const Cast = preload("res://scripts/Cast.gd")
+const Edition = preload("res://scripts/Edition.gd")
 ## Top-down classroom (US-style rows of individual desks; students seated facing the
 ## viewer with a desk in front). Exposes walkability + NPC lookup for the grid-moving
 ## Player. See GAME_CONCEPT.md sections 3.1 and 9.1.
@@ -190,6 +191,9 @@ var _room_support := 3     # B5: Scaffold level for room management (behavior_mg
 
 func _ready() -> void:
 	var cfg := _load_scenario(Game.current_scenario_id)
+	if Edition.on():        # talks take class time there, so the period is longer
+		cfg = cfg.duplicate()
+		cfg["period_seconds"] = Edition.period(float(cfg.get("period_seconds", PERIOD_SECONDS)))
 	_scenario_cfg = cfg
 	_scenario_title = str(cfg.get("title", "Lesson"))
 	_room_support = int(Scaffold.level_for(["behavior_mgmt"])["level"])
@@ -1414,7 +1418,7 @@ func _resolve_interrupt(opt: Dictionary) -> void:
 		"works": bool(opt.get("works", true)),
 	})
 	_close_overlay()
-	_next_interrupt = randf_range(INTERRUPT_MIN, INTERRUPT_MAX)
+	_next_interrupt = randf_range(INTERRUPT_MIN, INTERRUPT_MAX) * (Edition.INTERRUPT_SCALE if Edition.on() else 1.0)
 	if _composure <= 0.0:
 		_end_lesson()
 
@@ -1435,7 +1439,10 @@ func _end_lesson() -> void:
 		objective_tags.append("%s %s" % ["OK" if ok else "MISS", _objective_short_label(o)])
 	var reward_info := {}
 	var retry_info := _settle_retry_focus(attention)
-	if stars == _objectives.size() and stars > 0 and _badge != "":
+	var cleared := stars == _objectives.size() and stars > 0
+	if cleared and Edition.on():
+		cleared = Edition.clears(str(_card_data(attention, stars, {})["rank"]))
+	if cleared and _badge != "":
 		var reward := GameState.award_badge(_badge)
 		reward_info = reward
 		Sfx.play("badge")
@@ -1464,11 +1471,11 @@ func _end_lesson() -> void:
 		"stars": stars, "objectives": _objectives.size(), "objective_tags": objective_tags,
 		"attention": attention, "composure": _composure, "disruptions": _disruptions,
 		"engaged": _engaged_count(), "students": _npcs.size(),
-		"won": stars == _objectives.size() and stars > 0,
+		"won": cleared,
 	})
 	Telemetry.upload_competency()
 	Telemetry.flush()
-	_lesson_won = stars == _objectives.size() and stars > 0
+	_lesson_won = cleared
 	var reflection_options := _reflection_options(attention)
 	_last_moves = []
 	var i := 0
