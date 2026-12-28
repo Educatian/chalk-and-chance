@@ -86,4 +86,4 @@ if __name__ == '__main__':
     btn('button_disabled', hx('#b9b3aa'), hx('#8d8780'), hx('#c9c4bb'))
     btn('button_board_normal', SL[3], SL[0], SL[5]); btn('button_board_hover', T[2], T[0], T[4]); btn('button_board_pressed', SL[2], SL[0], SL[4], 3)
     btn('button_board_disabled', hx('#2a3835'), hx('#1a2422'), hx('#3a4a46'))
-    btn('button_primary_normal', K[3], K[1], K[5]); btn('button_primary_hover', K[4], K[2], hx('#fff0dc')); btn('button_primary_pressed', K[2], K[0], K[3], 3); btn('button_primary_disabled', hx('#a99a94'), hx('#7d706c'), hx('#bcaea8'))
+    btn('button_primary_normal', hx('#c23a31'), hx('#7d2229'), hx('#f08a72')); btn('button_primary_hover', hx('#d0443a'), hx('#8a2830'), hx('#ffb09a')); btn('button_primary_pressed', hx('#a92f2c'), hx('#5f1a20'), hx('#c23a31'), 3); btn('button_primary_disabled', hx('#a99a94'), hx('#7d706c'), hx('#bcaea8'))

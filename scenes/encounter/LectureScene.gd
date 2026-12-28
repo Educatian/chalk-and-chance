@@ -17,6 +17,7 @@ const CompletionFx = preload("res://scenes/encounter/CompletionFx.gd")
 const Narrative = preload("res://scripts/Narrative.gd")
 const CoachCard = preload("res://scenes/ui/CoachCard.gd")
 const Scaffold = preload("res://scripts/Scaffold.gd")
+const LeavePrompt = preload("res://scenes/encounter/LeavePrompt.gd")
 const CompactButtonStyle = preload("res://scenes/encounter/CompactButtonStyle.gd")
 const InputFeel = preload("res://scripts/InputFeel.gd")
 const Hands = preload("res://scripts/Hands.gd")
@@ -28,6 +29,14 @@ const MOVES := [
 	["Present", "present"], ["Question", "ask"], ["Wait", "wait"],
 	["Repair", "reexplain"], ["Check", "poll"],
 ]
+## Picture and one-line hint for each move, as in a one-to-one talk.
+const MOVE_LOOK := {
+	"present": ["res://assets/v3/ui/move_present.png", "add one small idea"],
+	"ask": ["res://assets/v2/ui/move_elicit.png", "ask one student"],
+	"wait": ["res://assets/v2/ui/move_wait.png", "give thinking time"],
+	"reexplain": ["res://assets/v2/ui/move_redirect.png", "say it another way"],
+	"poll": ["res://assets/v3/ui/move_check.png", "see who's with you"],
+}
 
 var scenario: Dictionary = {}
 var students: Array = []          # {pid,name,comp,called,reacted, spr, emote, x,y}
@@ -204,13 +213,13 @@ func _build_ui() -> void:
 	_plate("plate", Rect2(4, 21, 472, 25))
 	_plate("speech", Rect2(6, 164, 468, 42))
 	_plate("plate", Rect2(6, 207, 468, 20))
-	_title = _label("LECTURE: %s" % str(scenario.get("title", "Lesson")), Vector2(10, 4), UiText.S_TITLE, Color(0.97, 0.93, 0.85))
+	_title = _label(UiText.mission_name(str(scenario.get("title", "Lesson"))), Vector2(10, 4), UiText.S_TITLE, Color(0.97, 0.93, 0.85))
 	_title.size = Vector2(388, 12)
 	_title.clip_text = true
 	_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_title.add_theme_font_override("font", UiKit.pixel_font())
 
-	_make_bar("progress", "Lesson Progress", 0, Color("5fbf6a"))
+	_make_bar("progress", "Progress", 0, Color("5fbf6a"))
 	_make_bar("comp", "Comprehension", 1, Color("5b9be0"))
 	_make_bar("attn", "Attention", 2, Color("f0bd4a"))
 	_make_bar("composure", "Composure", 3, Color("ec7c86"))
@@ -269,7 +278,7 @@ func _build_ui() -> void:
 	dbg.color = Color(0, 0, 0, 0)   # the chalkboard panel behind provides the box
 	dbg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_layer.add_child(dbg)
-	_dialogue = _label("", dialogue_text.position, 9, Color("221a2c"))
+	_dialogue = _label("The class looks up at you. Start with one small idea.", dialogue_text.position, 9, Color("221a2c"))
 	_dialogue.name = "DialogueText"
 	_dialogue.size = dialogue_text.size
 	_dialogue.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -298,7 +307,12 @@ func _build_ui() -> void:
 		b.position = Vector2(6.0 + i * (move_w + 2.0), 229)
 		b.size = Vector2(move_w, 32)
 		b.clip_text = true
-		CompactButtonStyle.apply(b, UiText.S_CAPTION)
+		var look: Array = MOVE_LOOK[str(MOVES[i][1])]
+		UiKit.style_move_button(b, UiText.S_CAPTION, look[0], look[1] if move_w >= 88.0 else "", UiText.S_TINY, move_w - 8.0)
+		for st in ["normal", "hover", "pressed", "disabled", "focus"]:
+			b.get_theme_stylebox(st).content_margin_bottom = 12          # these are a little lower than in a talk
+		if move_w < 88.0:
+			UiKit.name_only(b)
 		InputFeel.add_hotkey_badge(b, i, UiText.S_TINY)
 		b.set_meta("sfx_press", "commit")
 		b.pressed.connect(_on_move.bind(str(MOVES[i][1])))
@@ -341,12 +355,13 @@ func _build_ui() -> void:
 
 	_type_toggle = Button.new()
 	_type_toggle.text = "Type"
-	_type_toggle.position = Vector2(414, 21)
-	_type_toggle.size = Vector2(60, 32)
+	_type_toggle.position = Vector2(433, 21)
+	_type_toggle.size = Vector2(41, 32)
 	CompactButtonStyle.apply(_type_toggle, UiText.S_CAPTION, true)
 	_type_toggle.pressed.connect(_toggle_input_mode)
 	_layer.add_child(_type_toggle)
-	_type_toggle.size = Vector2(60, 32)
+	_type_toggle.size = Vector2(41, 32)
+	_layer.add_child(LeavePrompt.button(self, Rect2(390, 21, 41, 32), func(): return not _over))
 
 	_build_item_row()
 	PixelUi.scale_tree(_layer, UI_SCALE)
@@ -1125,7 +1140,7 @@ func _refresh() -> void:
 	if sel >= 0 and sel < students.size():
 		var s: Dictionary = students[sel]
 		_row.select(sel)
-		_title.text = "LECTURE: %s   (Question asks -> %s)" % [str(scenario.get("title", "Lesson")), s["name"]]
+		_title.text = tr("%s   Next question: %s") % [UiText.mission_name(str(scenario.get("title", "Lesson"))), s["name"]]
 
 func _set_fill(key: String, frac: float) -> void:
 	var fill: ColorRect = _bars.get(key, null)
@@ -1179,6 +1194,9 @@ func _signed(n: int) -> String:
 
 ## Number keys choose a move directly (menu mode only).
 func _unhandled_key_input(event: InputEvent) -> void:
+	if LeavePrompt.key(self, event, not _over and _chalk == null):
+		get_viewport().set_input_as_handled()
+		return
 	if _over or (_text_input != null and _text_input.visible):
 		return
 	if event is InputEventKey and event.pressed and not event.echo and _chalk_btn != null:

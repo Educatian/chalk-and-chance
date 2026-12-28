@@ -884,6 +884,20 @@ func _check_pupils() -> void:
 	_ok("moving the friend away works as well as moving the talker", f.model.fit == 1.0 and f._room.apart())
 	while f.busy != "":
 		await get_tree().process_frame
+	f._end()                                    # Leave is in reach on the last pages too
+	var lv: Button = null
+	var until := Time.get_ticks_msec() + 8000
+	while (lv == null or lv.disabled) and Time.get_ticks_msec() < until:
+		await get_tree().process_frame
+		for n in f.find_children("Leave", "Button", true, false):
+			if n.is_visible_in_tree() and n.get_parent() != f._page:
+				lv = n
+	var mv := InputEventMouseMotion.new()
+	mv.position = (lv if lv != null else f).get_global_rect().get_center()
+	mv.global_position = mv.position
+	get_viewport().push_input(mv, true)
+	await get_tree().process_frame
+	_ok("Leave can be pressed on the last pages", lv != null and not lv.disabled and get_viewport().gui_get_hovered_control() == lv)
 	f.queue_free()
 	Engine.time_scale = 1.0
 	_ok("the first noise is as strong for everyone", said.values().all(func(v): return v == [1.0, "start"]) and said.size() == 24)

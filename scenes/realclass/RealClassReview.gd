@@ -325,6 +325,22 @@ func _buttons(what: Array) -> void:
 		b.disabled = true                               # a last tap on the board must not skip this page
 		_held.append(b)
 
+## The lesson's own Leave lies under this page, so the same button stands here beside the card.
+## Like the others it opens only when the hands are off the board.
+func keep(under: Button) -> void:
+	under.visible = false
+	var b := Hands.unlogged(Button.new())
+	b.text = under.text
+	b.name = "Leave"
+	b.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	UiKit.style_button(b, UiText.fs(14))
+	b.pressed.connect(closed.emit)
+	add_child(b)
+	b.position = under.position + _page.position
+	b.size = Vector2(68, 62)
+	b.disabled = true
+	_held.append(b)
+
 ## The next page: the question, what the class heard, and what you tried. Same rule as the first:
 ## what happened, and nothing about what should have.
 func _second() -> void:

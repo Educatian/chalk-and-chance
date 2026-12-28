@@ -831,6 +831,7 @@ func _end() -> void:
 	var r: Control = Review.new()
 	add_child(r)
 	r.build(model, cast["who"], _question.quiz if _question != null else null)
+	r.keep(_page.get_node("Leave"))
 	r.again.connect(func(): SceneRouter.change_scene("res://scenes/realclass/RealClass.tscn", {"from": from}))
 	r.closed.connect(_leave)
 

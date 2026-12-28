@@ -652,6 +652,7 @@ func _end() -> void:
 	var r: Control = Review.new()
 	add_child(r)
 	r.build_work(model, cast["who"], work, up)
+	r.keep(_page.get_node("Leave"))
 	r.again.connect(func(): SceneRouter.change_scene("res://scenes/realclass/WorkTime.tscn", {"from": from}))
 	r.closed.connect(_leave)
 

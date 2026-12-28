@@ -183,6 +183,7 @@ var _next_interrupt := 9.0
 var _interrupt_clock_left := 0.0   # B4: seconds the clock still runs while a card is open
 var _lesson_over := false
 var _overlay: Control = null
+var _leave_btn: Button                # touch only: there is no Esc on a phone
 var _pending_card := {}   # results card data, shown after the reflection step
 var _ambience: Node2D = null
 var _cam := Vector2.ZERO        # small camera lean toward the player (the whole class stays in frame)
@@ -1002,6 +1003,7 @@ func _build_hud() -> void:
 	_coach_hint.clip_text = true
 	if InputFeel.is_touch():                  # there is no Esc on a phone: the same question, from a button
 		var leave := Hands.unlogged(Button.new())
+		_leave_btn = leave
 		leave.text = "Leave"
 		leave.position = Vector2(DESIGN.x - 104, bot - 4)
 		leave.size = Vector2(96, 44)
@@ -1769,6 +1771,10 @@ func _objective_short_label(o: Dictionary) -> String:
 func _show_overlay(text: String, options: Array) -> void:
 	input_locked = true
 	_set_objectives_open(false, false)   # a modal never sits under the open objectives panel
+	if _objective_toggle != null:
+		_objective_toggle.hide()         # nor under its button
+	if _leave_btn != null:
+		_leave_btn.hide()
 	_overlay = Control.new()
 	_overlay.position = -ROOM_ORIGIN - _cam
 	_overlay.size = DESIGN
@@ -1852,6 +1858,10 @@ func _close_overlay() -> void:
 		_overlay.queue_free()
 	_overlay = null
 	input_locked = false
+	if _objective_toggle != null:
+		_objective_toggle.visible = not _lesson_over
+	if _leave_btn != null:
+		_leave_btn.visible = not _lesson_over
 
 func _open_coach() -> void:
 	_close_overlay()

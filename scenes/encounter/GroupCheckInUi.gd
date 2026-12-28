@@ -15,6 +15,14 @@ const MOVES := [
 	["Observe", "observe"], ["Probe", "probe"], ["Press", "press"],
 	["Redistribute", "redistribute"], ["Move on", "move_on"],
 ]
+## Picture and one-line hint for each move, as in a one-to-one talk.
+const MOVE_LOOK := {
+	"observe": ["res://assets/v3/ui/move_observe.png", "watch before you talk"],
+	"probe": ["res://assets/v2/ui/move_elicit.png", "ask how they think"],
+	"press": ["res://assets/v2/ui/move_extend.png", "push the idea further"],
+	"redistribute": ["res://assets/v3/ui/move_share.png", "bring a quiet one in"],
+	"move_on": ["res://assets/v3/ui/move_next.png", "go to the next table"],
+}
 
 static func build(host: Node, shared_concept: String, members: Array, understanding: float, participation: float, revealed: bool, on_move: Callable) -> Dictionary:
 	var layer := Control.new()
@@ -93,7 +101,10 @@ static func build(host: Node, shared_concept: String, members: Array, understand
 		button.text = mv[0]
 		button.position = Vector2(x, 472)
 		button.size = Vector2(180, HubUi.TAP)
-		UiKit.style_button(button, UiText.fs(14))
+		var look: Array = MOVE_LOOK[mv[1]]
+		UiKit.style_move_button(button, UiText.fs(14), look[0], "", 0)
+		var hint := label(button, look[1], Vector2(10, 38), 11, Color("5a3a26"))
+		hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		button.pressed.connect(on_move.bind(mv[1]))
 		button.set_meta("sfx_press", "commit")
 		InputFeel.add_hotkey_badge(button, buttons.size(), 11, Vector2(6, 2))

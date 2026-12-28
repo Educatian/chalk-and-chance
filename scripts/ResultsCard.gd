@@ -79,7 +79,8 @@ static func build(parent: Node, data: Dictionary) -> Control:
 	says.size = Vector2(490, 46)
 
 	# Ruled like a school report: one line above each section.
-	for ry in [r.position.y + 94.0, r.position.y + 176.0]:
+	var grow := 10.0 if GameState.ui_font_delta() > 0 else 0.0      # larger text: two lines of cause need more
+	for ry in [r.position.y + 94.0, r.position.y + 176.0 + grow]:
 		var rule := ColorRect.new()
 		rule.color = Color("dccbb0")
 		rule.position = Vector2(x0, ry)
@@ -94,8 +95,8 @@ static func build(parent: Node, data: Dictionary) -> Control:
 	for i in range(mini(3, parts.size())):
 		var p: Dictionary = parts[i]
 		var px := x0 + i * (cw + 12.0)
-		_label(root, str(p.get("label", "")), Vector2(px, y), Vector2(cw, 16), UiText.fs(14), INK)
-		var v := _label(root, str(p.get("value", "")), Vector2(px, y), Vector2(cw, 16), UiText.fs(14), INK)
+		_label(root, str(p.get("label", "")), Vector2(px, y - grow * 0.3), Vector2(cw, 16), UiText.fs(14), INK)
+		var v := _label(root, str(p.get("value", "")), Vector2(px, y - grow * 0.3), Vector2(cw, 16), UiText.fs(14), INK)
 		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		var frac := clampf(float(p.get("frac", 0.0)), 0.0, 1.0)
 		var bg := Panel.new()
@@ -114,7 +115,7 @@ static func build(parent: Node, data: Dictionary) -> Control:
 		_label(root, str(p.get("cause", "")), Vector2(px, y + 34), Vector2(cw, 34), UiText.fs(12), MUTED, true)
 
 	# Moments that decided it (A4): what you did -> how they reacted -> why it mattered.
-	y = r.position.y + 182.0
+	y = r.position.y + 182.0 + grow
 	_label(root, "Moments that decided it", Vector2(x0, y), Vector2(400, 16), UiText.fs(12), MUTED)
 	y += 20.0
 	var moments: Array = data.get("moments", [])

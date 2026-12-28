@@ -225,7 +225,7 @@ static func _next_open_scenario_title(scenarios: Array) -> String:
 		if badge != "" and GameState.has_badge(badge):
 			continue
 		if req == "" or GameState.has_badge(req):
-			return str(cfg.get("title", id))
+			return load("res://scripts/UiText.gd").mission_name(str(cfg.get("title", id)))
 	return "the capstone again"
 
 static func _load_scenario_cfg(id: String) -> Dictionary:

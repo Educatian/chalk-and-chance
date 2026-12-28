@@ -19,6 +19,7 @@ const Narrative = preload("res://scripts/Narrative.gd")
 const CoachCard = preload("res://scenes/ui/CoachCard.gd")
 const PathJudge = preload("res://scripts/PathJudge.gd")
 const Scaffold = preload("res://scripts/Scaffold.gd")
+const LeavePrompt = preload("res://scenes/encounter/LeavePrompt.gd")
 const CompactButtonStyle = preload("res://scenes/encounter/CompactButtonStyle.gd")
 const InputFeel = preload("res://scripts/InputFeel.gd")
 const TurnBeat = preload("res://scripts/TurnBeat.gd")
@@ -198,6 +199,7 @@ func _build_ui() -> void:
 	_layer.add_child(_follow)
 	_layer.move_child(_follow, 0)
 	_row.follow = _follow
+	var lift := 3.5 if GameState.ui_font_delta() > 0 else 0.0      # larger names must not sit on the bars
 	for i in range(n):
 		var px := CrisisStage.seat_x(i, n) / UI_SCALE - pw * 0.5
 		var btn := Button.new()
@@ -209,7 +211,7 @@ func _build_ui() -> void:
 		# Name and both readings are on the front of their desk.
 		var dx := px + pw * 0.5 - 46.0
 		var up := 5.0 if CrisisStage._inner(i, n) else 0.0
-		var nm := _label(students[i]["name"], Vector2(dx, 138 - up), UiText.S_BODY, Color("2a2030"))
+		var nm := _label(students[i]["name"], Vector2(dx, 138 - up - lift), UiText.S_BODY, Color("2a2030"))
 		nm.size = Vector2(92, 10)
 		nm.clip_text = true
 		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -252,7 +254,8 @@ func _build_ui() -> void:
 		b.position = Vector2(button_x[i], 229)
 		b.size = Vector2(button_widths[i], 32)
 		b.clip_text = true
-		CompactButtonStyle.apply(b, UiText.S_CAPTION)
+		UiKit.style_move_button(b, UiText.S_CAPTION, "res://assets/v2/ui/move_%s.png" % MOVES[i][1], "", UiText.S_TINY)
+		UiKit.name_only(b)
 		InputFeel.add_hotkey_badge(b, i, UiText.S_TINY)
 		b.set_meta("sfx_press", "commit")
 		b.pressed.connect(_on_move.bind(str(MOVES[i][1])))
@@ -295,12 +298,13 @@ func _build_ui() -> void:
 
 	_type_toggle = Button.new()
 	_type_toggle.text = "Type"
-	_type_toggle.position = Vector2(414, 20)
-	_type_toggle.size = Vector2(60, 32)
+	_type_toggle.position = Vector2(433, 20)
+	_type_toggle.size = Vector2(41, 32)
 	CompactButtonStyle.apply(_type_toggle, UiText.S_CAPTION, true)
 	_type_toggle.pressed.connect(_toggle_input_mode)
 	_layer.add_child(_type_toggle)
-	_type_toggle.size = Vector2(60, 32)
+	_type_toggle.size = Vector2(41, 32)
+	_layer.add_child(LeavePrompt.button(self, Rect2(390, 20, 41, 32), func(): return not _over))
 
 	_build_item_row()
 	PixelUi.scale_tree(_layer, UI_SCALE)
@@ -991,7 +995,7 @@ func _refresh() -> void:
 	if sel >= 0 and sel < students.size():
 		var s2: Dictionary = students[sel]
 		_row.select(sel)
-		_title.text = ("GYM: target = %s  (%s)" % [s2["name"], s2.get("target_label", "")]) if _need_shown() else "GYM: target = %s" % s2["name"]
+		_title.text = (tr("Talking with %s  (%s)") % [s2["name"], s2.get("target_label", "")]) if _need_shown() else tr("Talking with %s") % s2["name"]
 
 func _set_fill(fill: ColorRect, frac: float) -> void:
 	if fill == null:
@@ -1044,6 +1048,9 @@ func _input(event: InputEvent) -> void:
 
 ## Number keys choose a move directly (menu mode only).
 func _unhandled_key_input(event: InputEvent) -> void:
+	if LeavePrompt.key(self, event, not _over):
+		get_viewport().set_input_as_handled()
+		return
 	if _over or _type_mode:
 		return
 	if InputFeel.press_hotkey(_buttons, event):

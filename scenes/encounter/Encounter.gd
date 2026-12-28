@@ -1077,7 +1077,7 @@ func _refresh_praise_hint() -> void:
 	if _praise_btn != null:
 		var ph := _praise_btn.get_node_or_null("MoveHint") as Label
 		if ph != null:
-			ph.text = tr("names what they just did") if _praise_specific() else tr("nothing to name yet")
+			ph.text = tr("name what they did") if _praise_specific() else tr("nothing to name yet")
 
 ## B3: praise is specific only when there is something nameable: the last move landed, or
 ## praise fits the student's path now (a designed "catch them doing it right" moment).

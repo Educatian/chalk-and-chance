@@ -88,3 +88,7 @@ static func fs(n: int) -> int:
 	elif n >= 13:
 		snapped = 14
 	return snapped + GameState.ui_font_delta()
+
+## "Fraction Talk  -  Group Discussion (U-shape)" -> "Fraction Talk", in the language on screen.
+static func mission_name(title: String) -> String:
+	return str(TranslationServer.translate(title)).get_slice("  -  ", 0)

@@ -101,7 +101,7 @@ func _ready() -> void:
 		_issue("Leaderboard overlay did not open")
 	else:
 		_assert_text("Leaderboard", leaderboard, [
-			"LEADERBOARD / COACH REPORT",
+			"YOUR RUNS",
 			"Level",
 			"Coach Report",
 			"Intro to Fractions",

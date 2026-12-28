@@ -114,6 +114,13 @@ func _dev_room_hook() -> bool:
 			"who": str(JavaScriptBridge.eval(q + ".get('dev_who') || ''", true)),        # a pupil id, to look at one case
 			"play": int(str(JavaScriptBridge.eval(q + ".get('dev_play') || '0'", true))),
 			"question": str(JavaScriptBridge.eval(q + ".get('dev_question') || ''", true))}))      # e.g. door,signal: skips to the question
+		if str(JavaScriptBridge.eval(q + ".get('dev_end') || ''", true)) == "1":      # straight to the last pages
+			get_tree().create_timer(3.0).timeout.connect(func():
+				var s = SceneRouter._current
+				if s != null and s.has_method("_begin"):
+					s._begin()
+					await get_tree().create_timer(3.0).timeout
+					s._end())
 		return true
 	if screen == "import":
 		SceneRouter.change_scene("res://scenes/ui/ImportLesson.tscn")
