@@ -97,6 +97,9 @@ func _left_off() -> void:
 	GameState.leaderboard_records = [{"scenario_id": "lecture_fractions", "score": 90, "unix": 10.0}, {"scenario_id": "discussion_fractions", "score": 40, "unix": 20.0}]
 	GameState.badges = ["echo"]
 	_ok("the latest lesson, not the best one", TitleLines.left_off() == "Last lesson: Fraction Talk  ·  1 badge")
+	GameState.last_lesson = "reading_main_idea"
+	_ok("a lesson that was not cleared still counts as the last one", TitleLines.left_off().begins_with("Last lesson: ") and not TitleLines.left_off().contains("Fraction Talk"))
+	GameState.last_lesson = ""
 
 func _windows() -> void:
 	var page := await _open()

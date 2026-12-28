@@ -6,6 +6,7 @@ extends RefCounted
 ## {turn, tag, targets, construct, reaction, meter, student?, note?}.
 
 ## Per-tag coaching content. "better" names the alternative move tag for a miss.
+const Edition = preload("res://scripts/Edition.gd")
 const MOVES := {
 	# 1:1 encounter / gym
 	"elicit": {"label": "Elicit", "glow": "You asked instead of telling. Now you can see their thinking and teach to it.",
@@ -60,6 +61,13 @@ const MOVES := {
 		"starter": "\"Sam, what do you think about Talia's idea?\""},
 }
 
+## A silence of three seconds or more that opened no path by itself. The page praised it when it happened,
+## so nothing later calls it a miss (new edition).
+static func good_wait(m: Dictionary) -> bool:
+	if not Edition.on() or str(m.get("tag", "")) != "wait" or bool(m.get("targets", false)) or str(m.get("fit", "miss")) != "miss":
+		return false
+	return bool(m["wait_ok"]) if m.has("wait_ok") else m.has("fit") and str(m.get("note", "")) == ""
+
 ## -> {glow, grow, pattern, focus, summary}. Empty dict when there is nothing to coach.
 static func analyze(moves: Array) -> Dictionary:
 	var clean: Array = []
@@ -76,7 +84,7 @@ static func analyze(moves: Array) -> Dictionary:
 		var ok := bool(m.get("targets", false))
 		if ok and glow.is_empty():
 			glow = _line(m, true)
-		if not ok:
+		if not ok and not good_wait(m):
 			misses_by_tag[tag] = int(misses_by_tag.get(tag, 0)) + 1
 			if grow.is_empty():
 				grow = _line(m, false)

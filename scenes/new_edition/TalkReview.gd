@@ -81,15 +81,22 @@ func _text(into: Control, t: String, at: Vector2, w: float, fs: int, c: Color) -
 	return l
 
 static func kind_of(x: Dictionary) -> String:
+	if _paused(x):
+		return "neutral"
 	return str({"advance": "right", "early": "early", "miss": "wrong"}.get(str(x["fit"]), "neutral")) if not x["spent"] else "wrong"
 
 func verdict(x: Dictionary) -> String:
 	var note := str(x["note"])
+	if _paused(x):
+		return tr("A good pause. They needed a question after it.")
 	match kind_of(x):
 		"right": return tr("It landed.") + ((" " + _cap(tr(note)) + ".") if note != "" else "")
 		"early": return tr("Too early. Try %s first.") % PathJudge.first_moves(note)
 		"wrong": return tr("It did not move their thinking.") + ((" " + _cap(tr(note)) + ".") if note != "" else "")
 	return _cap(tr(note)) + "." if note != "" else tr("It kept the talk open.")
+
+static func _paused(x: Dictionary) -> bool:
+	return str(x["tag"]) == "wait" and str(x["fit"]) == "miss" and bool(x.get("wait_ok", false)) and not x["spent"] and str(x["note"]) == ""
 
 static func _cap(s: String) -> String:
 	return s.substr(0, 1).to_upper() + s.substr(1)

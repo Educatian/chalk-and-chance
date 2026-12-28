@@ -38,6 +38,9 @@ static func left_off(save := {}, fits := Callable()) -> String:
 		if r is Dictionary and float(r.get("unix", 0.0)) > float(last.get("unix", 0.0)):
 			last = r
 	var title := _title(str(last.get("scenario_id", "")), str(last.get("title", "")))
+	var played := (GameState.last_lesson if save.is_empty() else str(save.get("last_lesson", ""))).trim_prefix("lecture:").trim_prefix("gym:")
+	if played != "" and _title(played) != "":       # the Board lists cleared lessons only
+		title = _title(played)
 	if title != "":
 		bits.append(_say("last").format({"title": title}))
 	elif attempts is Dictionary and attempts.size() == 1:

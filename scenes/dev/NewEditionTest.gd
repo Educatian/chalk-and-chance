@@ -506,6 +506,12 @@ func _fair_play() -> void:
 	_ok("words that say nothing cost no turn in a talk", e._turns == turns and not e._busy)
 	e.queue_free()
 	await get_tree().process_frame
+	# a silence that was long enough is never called a miss later on
+	var coach := load("res://scripts/CoachFeedback.gd")
+	var held := {"tag": "wait", "wait_ok": true, "targets": false}
+	_ok("a good pause is not the thing to work on", (coach.analyze([held, {"tag": "tell", "targets": false}])["grow"] as Dictionary)["tag"] == "tell")
+	_ok("a pause cut short still is", (coach.analyze([{"tag": "wait", "wait_ok": false, "targets": false}])["grow"] as Dictionary)["tag"] == "wait")
+	_ok("nor in the turn review", load("res://scenes/new_edition/TalkReview.gd").kind_of({"tag": "wait", "wait_ok": true, "fit": "miss", "spent": false, "note": ""}) == "neutral")
 	var talk := load("res://scripts/TeacherTalk.gd")
 	for good in ["Why?", "How did you get that?", "Diego", "3/4", "Say more.", "왜 그렇게 생각했어?", "Nice work"]:
 		_ok("a teacher could say: " + good, talk.makes_sense(good, ["Diego"]))

@@ -2,6 +2,7 @@ extends Node2D
 const BadgeMoment = preload("res://scenes/ui/BadgeMoment.gd")
 const Content = preload("res://scripts/Content.gd")
 const Cast = preload("res://scripts/Cast.gd")
+const CoachFeedback = preload("res://scripts/CoachFeedback.gd")
 const Edition = preload("res://scripts/Edition.gd")
 ## Top-down classroom (US-style rows of individual desks; students seated facing the
 ## viewer with a desk in front). Exposes walkability + NPC lookup for the grid-moving
@@ -535,6 +536,17 @@ func _room_feedback(info: Dictionary, ot: float, near: bool, unseen: bool) -> vo
 		info["q"] = q
 	if q != null:
 		q.visible = unseen
+
+## New edition: the counter never goes up on its own. You see whose flare-up it was, where they sit.
+func _show_flare(info: Dictionary) -> void:
+	var node: Node2D = info.get("node", null)
+	var fill: ColorRect = info.get("fill", null)
+	if not Edition.on() or node == null or fill == null:
+		return
+	Juice.float_text(node, tr("acting up!"), Vector2(fill.position.x - 26.0, DRIFT_FOOT - 48.0), Color("ff8a70"), UiText.fs(14))
+	if _disrupt_label != null:
+		Juice.float_text(_hud_node(), "+1", _disrupt_label.position + Vector2(34, 4), Color("ff8a70"), UiText.fs(14))
+	Sfx.play("turn_wrong")
 
 ## B5: name the drifting student in HUD text only while room support is Partial/Full.
 func _room_names_shown() -> bool:
@@ -1136,6 +1148,8 @@ func _process(delta: float) -> void:
 
 	# Interrupt events the teacher must triage.
 	_next_interrupt -= delta
+	if _next_interrupt <= 0.0 and Edition.on() and _period_left < 15.0:
+		_next_interrupt = 60.0                       # nobody walks in on the last seconds: the bell is next
 	if _next_interrupt <= 0.0:
 		_trigger_interrupt()
 		return
@@ -1166,8 +1180,9 @@ func _process(delta: float) -> void:
 			if ot >= 100.0:
 				_disruptions += 1
 				if _disrupt_label != null:
-					_disrupt_label.text = str(_disruptions) if _disruptions < 10 else "9+"
+					_disrupt_label.text = str(_disruptions)
 				ot = 65.0                                # brief cooldown after a flare-up
+				_show_flare(info)
 			info["offtask"] = ot
 			_room_feedback(info, ot, dist <= PROX_TILES, facing_up and st.y > ptile.y and dist > PROX_TILES)
 			var fill: ColorRect = info.get("fill", null)
@@ -1247,7 +1262,7 @@ func _trigger_interrupt(idx: int = -1) -> void:
 	if Edition.on() and idx < 0:              # none comes twice before the others have come once
 		var seen: Array = Game.lesson.get("seen_events", [])
 		if seen.size() >= INTERRUPTS.size():
-			seen = []
+			seen = [seen.back()]                 # and never the same one twice running
 		while n in seen:
 			n = (n + 1) % INTERRUPTS.size()
 		seen.append(n)
@@ -1417,7 +1432,7 @@ func _resolve_interrupt(opt: Dictionary) -> void:
 	_apply_noise(float(opt.get("dnoise", 0.0)))
 	_disruptions += int(opt.get("ddis", 0))
 	if _disrupt_label != null:
-		_disrupt_label.text = str(_disruptions) if _disruptions < 10 else "9+"
+		_disrupt_label.text = str(_disruptions)
 	if _composure_fill != null:
 		_composure_fill.size = Vector2(HUD_COMP_W * _composure / GameState.max_composure(), 8)
 	if _coach_hint != null:
@@ -1510,7 +1525,7 @@ func _end_lesson() -> void:
 	_last_group_moves = int(Game.lesson.get("group_moves", 0))
 	Game.clear_lesson()
 	# Reflection-on-action FIRST (Schon): the player names what they noticed before seeing a score.
-	_show_overlay("REFLECT 1/2\n\nBefore you see the score. What's sticking with you from that period?", reflection_options)
+	_show_overlay("REFLECT\n\nBefore you see the score. What's sticking with you from that period?", reflection_options)
 
 func _on_reflect(opt: Dictionary) -> void:
 	GameState.log_reflection({
@@ -1643,7 +1658,7 @@ func _classroom_moments(back: int) -> Array:
 	for i in range(moves.size()):
 		if hit < 0 and bool(moves[i].get("targets", false)):
 			hit = i
-		if off < 0 and not bool(moves[i].get("targets", false)):
+		if off < 0 and not bool(moves[i].get("targets", false)) and not CoachFeedback.good_wait(moves[i]):
 			off = i
 	if moves.is_empty() and int(Game.lesson.get("group_moves", 0)) > 0:
 		out.append({"kind": "right", "text": "You sat down with the tables  ->  their thinking came out  ->  keep going round before they drift."})

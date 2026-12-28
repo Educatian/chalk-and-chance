@@ -95,6 +95,7 @@ func _ready() -> void:
 func setup(data: Dictionary) -> void:
 	scenario = data.get("scenario", {})
 	composure = GameState.max_composure()
+	GameState.last_lesson = str(scenario.get("id", Game.current_scenario_id))
 	_load_students()
 	if students.is_empty():
 		push_warning("Gym scenario '%s' has an empty roster; returning to hub." % str(Game.current_scenario_id))
@@ -593,6 +594,8 @@ func _on_move(tag: String) -> void:
 	var fit: Dictionary = s["pj"].evaluate(tag, wait_ok)
 	var targets := str(fit["fit"]) == "advance"
 	var kind := TurnBeat.outcome(targets, str(fit["fit"]))
+	if Edition.on() and tag == "wait" and kind == TurnBeat.WRONG and wait_ok:
+		kind = TurnBeat.PAUSE
 	var before := [composure, order]
 	s["last_fit"] = fit
 	s["scaffold"] = _support_level()

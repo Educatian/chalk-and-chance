@@ -1152,6 +1152,8 @@ func _on_reply(resp: Dictionary) -> void:
 	_update_contingency(targets, tag0)
 	_set_result(_result_text(tag0, targets, bool(judge.get("wait_time_ok", false)), deltas))
 	var kind := TurnBeat.outcome(targets, str(fit.get("fit", "")))
+	if Edition.on() and tag0 == "wait" and kind == TurnBeat.WRONG and bool(judge.get("wait_time_ok", false)):
+		kind = TurnBeat.PAUSE
 	Game.log_move(tag0, bool(judge.get("wait_time_ok", false)), targets)
 	# Accumulate the student's reply + the move outcome for coherence and adaptive coaching.
 	_transcript.append({"speaker": display_name, "text": str(utter.get("text", ""))})
@@ -1490,7 +1492,9 @@ func _moment_line(m: Dictionary) -> Dictionary:
 		said = said.substr(0, 54).strip_edges() + "…"
 	var why := ""
 	var kind := "neutral"
-	match fit:
+	match fit if not CoachFeedback.good_wait(m) else "pause":
+		"pause":
+			why = "a good pause; they needed a question after it"
 		"advance":
 			kind = "right"
 			why = ("it fit where they were (%s)" % str(m["path"]).to_lower()) if str(m.get("path", "")) != "" else "it fit where they were"
@@ -1879,6 +1883,9 @@ func _display_result(t: String) -> String:
 			break
 	if verdict != "":
 		parts.push_front(verdict)
+	# Whole numbers or none: what does not fit is already floating beside its own bar.
+	while parts.size() > 1 and _result.size.x > 40.0 and _result.get_theme_font("font").get_string_size("  ·  ".join(parts), HORIZONTAL_ALIGNMENT_LEFT, -1, _result.get_theme_font_size("font_size")).x > _result.size.x - 6.0:
+		parts.pop_back()
 	return "  ·  ".join(parts)
 
 func _release_coach() -> void:

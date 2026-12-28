@@ -466,6 +466,7 @@ func note_cleared(id: String) -> void:
 ## Increment and return how many times this scenario has been started.
 func note_attempt(id: String) -> int:
 	attempts[id] = int(attempts.get(id, 0)) + 1
+	last_lesson = id
 	save_game()
 	return attempts[id]
 
@@ -534,6 +535,7 @@ func save_game() -> void:
 		data["talk_tries"] = talk_tries
 		data["replays"] = replays
 		data["missions_cleared"] = missions_cleared
+		data["last_lesson"] = last_lesson
 	var f := FileAccess.open(Edition.save_path(SAVE_PATH), FileAccess.WRITE)
 	if f == null:
 		push_error("GameState: could not open save file for writing")
@@ -545,6 +547,7 @@ func save_game() -> void:
 var talk_tries: Dictionary = {}
 var replays: Array = []
 var missions_cleared: Array = []
+var last_lesson := ""             # the one played last, cleared or not
 
 ## Back to a fresh start in memory; the save files are left alone.
 func start_over() -> void:
@@ -642,6 +645,7 @@ func load_game() -> void:
 					talk_tries[str(k)] = int(_tt[k])
 		var _rp = parsed.get("replays", [])
 		replays = _rp if typeof(_rp) == TYPE_ARRAY else []
+		last_lesson = str(parsed.get("last_lesson", ""))
 		var _mc = parsed.get("missions_cleared", null)
 		if typeof(_mc) == TYPE_ARRAY:
 			missions_cleared = _mc

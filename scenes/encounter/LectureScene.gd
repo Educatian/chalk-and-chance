@@ -730,7 +730,7 @@ func _on_move(tag: String) -> void:
 			if s.get("called", false):
 				comprehension = clampf(comprehension + 2.0, 0.0, 100.0)
 				_dialogue.text = "%s answers again. The others just listen." % s["name"]
-				_result.text = "Question -> %s  |  Comprehension +2  |  repeated call" % s["name"]
+				_result.text = "Question, %s  |  Comprehension +2  |  asked again" % s["name"]
 				_coach.text = "Coach Vee: you've already heard from %s. Spread it to the back rows." % s["name"]
 			else:
 				s["called"] = true
@@ -738,7 +738,7 @@ func _on_move(tag: String) -> void:
 				if wait_ok:
 					bonus = 4.0
 				comprehension = clampf(comprehension + 6.0 + bonus, 0.0, 100.0)
-				_result.text = "Question -> %s  |  Comprehension %s  |  Attention %s" % [s["name"], _signed(int(round(comprehension - old_comp))), _signed(int(round(attention - old_attn)))]
+				_result.text = "Question, %s  |  Comprehension %s  |  Attention %s" % [s["name"], _signed(int(round(comprehension - old_comp))), _signed(int(round(attention - old_attn)))]
 				if gap > 25.0:
 					_dialogue.text = "%s: \"Wait... I'm not sure I followed that part.\"" % s["name"]
 					_coach.text = "Coach Vee: %s is behind. Re-explain before pressing on." % s["name"]
