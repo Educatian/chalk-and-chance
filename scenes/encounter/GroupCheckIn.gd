@@ -4,7 +4,7 @@ const Tuning = preload("res://scripts/Tuning.gd")
 const Edition = preload("res://scripts/Edition.gd")
 const RoomClock = preload("res://scenes/new_edition/RoomClock.gd")
 const UiText = preload("res://scripts/UiText.gd")
-const GroupDebriefPanel = preload("res://scenes/encounter/GroupDebriefPanel.gd")
+const ModeReview = preload("res://scripts/ModeReview.gd")
 const GroupCheckInUi = preload("res://scenes/encounter/GroupCheckInUi.gd")
 const ReactionCue = preload("res://scenes/encounter/ReactionCue.gd")
 const InputFeel = preload("res://scripts/InputFeel.gd")
@@ -285,12 +285,8 @@ func _show_complete_panel(run_record: Dictionary, reward: Dictionary) -> void:
 	if _piece != null:
 		_piece.queue_free()
 		_piece = null
-	GroupDebriefPanel.show(_layer, run_record, reward, {
-		"score": _group_score(),
-		"target_badge": target_badge,
-		"understanding": understanding,
-		"participation": participation,
-	}, Callable(self, "_leave"))
+	ModeReview.table(self, run_record, reward, {"title": UiText.mission_name(_scenario_title()), "score": _group_score(), "badge": target_badge,
+		"understanding": understanding, "participation": participation}, _move_history, [{"label": "Return to room", "cb": _leave, "primary": true}])
 
 func _group_score() -> int:
 	return int(round(understanding * 140.0 + participation * 120.0))

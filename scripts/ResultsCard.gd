@@ -299,7 +299,7 @@ static func _verdict_en(rank: String, part: String) -> String:
 	var weak := part.to_lower()
 	match rank:
 		"S":
-			return "Clean run. Nothing to fix."
+			return "Excellent. Keep teaching like this."
 		"A":
 			return "Really good. A little room left in %s." % weak
 		"B":

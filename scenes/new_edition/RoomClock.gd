@@ -68,6 +68,7 @@ func _ring() -> void:
 	bell.emit()
 	var shade := ColorRect.new()
 	shade.name = "BellCard"
+	shade.z_index = 100                 # over every button and tool on the page
 	shade.color = Color(0.03, 0.04, 0.08, 0.6)
 	shade.position = Vector2(-1000, -600)
 	shade.size = Vector2(2960, 1740)

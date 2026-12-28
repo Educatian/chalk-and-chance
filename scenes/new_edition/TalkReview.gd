@@ -157,7 +157,7 @@ func _side(p: Control) -> void:
 	_text(v, tr("One pattern"), Vector2.ZERO, w, 12, MUTED)
 	_text(v, str(found["text"]), Vector2.ZERO, w, 14, INK)
 	if not (found["turns"] as Array).is_empty():
-		_text(v, tr("Turns: %s") % ", ".join((found["turns"] as Array).map(func(n): return str(n))), Vector2.ZERO, w, 12, MUTED)
+		_text(v, tr("Turns: %s") % _few(found["turns"]), Vector2.ZERO, w, 12, MUTED)
 	_gap(v)
 	_text(v, tr("What %s needed") % talk.enc.display_name, Vector2.ZERO, w, 12, MUTED)
 	_text(v, str(talk.enc.target_concept), Vector2.ZERO, w, 14, INK)
@@ -188,3 +188,8 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	if e.is_action_pressed("ui_cancel") and _replay == null:
 		closed.emit()
 		get_viewport().set_input_as_handled()
+
+## The turns behind the pattern; a long talk names the first ones only.
+static func _few(turns: Array) -> String:
+	var t := ", ".join(turns.slice(0, 8).map(func(n): return str(n)))
+	return t if turns.size() <= 8 else t + " ..."

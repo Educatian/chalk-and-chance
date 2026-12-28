@@ -13,10 +13,10 @@ const UiText = preload("res://scripts/UiText.gd")
 
 const Art = preload("res://scripts/Art.gd")
 const PixelUi = preload("res://scripts/PixelUi.gd")
-const CompletionFx = preload("res://scenes/encounter/CompletionFx.gd")
 const Narrative = preload("res://scripts/Narrative.gd")
 const CoachCard = preload("res://scenes/ui/CoachCard.gd")
 const Scaffold = preload("res://scripts/Scaffold.gd")
+const ModeReview = preload("res://scripts/ModeReview.gd")
 const LeavePrompt = preload("res://scenes/encounter/LeavePrompt.gd")
 const CompactButtonStyle = preload("res://scenes/encounter/CompactButtonStyle.gd")
 const InputFeel = preload("res://scripts/InputFeel.gd")
@@ -1067,65 +1067,16 @@ func _show_complete_panel(won: bool, reward: Dictionary, run_record: Dictionary)
 		_result.visible = false
 	if _coach != null:
 		_coach.visible = false
-	var overlay := Control.new()
-	overlay.name = "LectureComplete"
-	_layer.add_child(overlay)
-	var panel := Panel.new()
-	panel.position = Vector2(34, 78)
-	panel.size = Vector2(436, 184)
-	overlay.add_child(panel)
-	var score := int(run_record.get("score", int(round(comprehension + attention + composure * 0.5 + progress * 0.5))))
-	var rank := str(run_record.get("rank", GameState._rank_for_score(score)))
-	CompletionFx.add_completion_burst(overlay, Rect2(panel.position, panel.size), won, rank)
-	_overlay_label(overlay, "LECTURE DEBRIEF", Vector2(48, 94), UiText.S_DISPLAY - 1, Color(0.97, 0.95, 0.86), Vector2(300, 16))
-	var score_lbl := _overlay_label(overlay, "", Vector2(48, 118), UiText.S_CAPTION, Color(0.96, 0.86, 0.50), Vector2(300, 14))
-	CompletionFx.count_up(score_lbl, "%s   |   Score {score}" % ("CLEARED" if won else "TRY AGAIN"), score)
-	var reward_line := tr("Comprehension %d%% | Attention %d%% | Progress %d%%") % [int(comprehension), int(attention), int(progress)]
-	if bool(reward.get("level_up", false)):
-		reward_line += tr(" | +upgrade")
-	_overlay_label(overlay, reward_line, Vector2(48, 140), UiText.S_CAPTION, Color(0.72, 0.82, 0.96), Vector2(300, 28))
-	var trace_line := str(run_record.get("evidence_trace", ""))
-	_overlay_label(overlay, "Trace: " + (trace_line if trace_line != "" else "no scored moves yet"), Vector2(48, 166), UiText.S_CAPTION, Color(0.72, 0.78, 0.88), Vector2(404, 22))
-	_overlay_label(overlay, "Next: " + Game.evidence_practice_target(false), Vector2(48, 192), UiText.S_CAPTION, Color(0.72, 0.92, 0.78), Vector2(404, 22))
-	var cont := Button.new()
-	cont.text = "Return to hub"
-	cont.position = Vector2(326, 222)
-	cont.size = Vector2(126, 32)
-	cont.add_theme_font_size_override("font_size", 7)
-	cont.pressed.connect(func(): Narrative.go_hub_with_outro(scenario, won))
-	overlay.add_child(cont)
-	# Coached rehearsal loop: talk it through with Coach Vee, then re-run immediately.
-	var coach := Button.new()
-	coach.text = "Coach Vee  >"
-	coach.position = Vector2(190, 222)
-	coach.size = Vector2(126, 32)
-	coach.add_theme_font_size_override("font_size", 7)
-	coach.pressed.connect(func():
-		CoachCard.open(self, _move_history, str(scenario.get("id", Game.current_scenario_id)),
-			func(): SceneRouter.change_scene("res://scenes/encounter/LectureScene.tscn", {"scenario": scenario}),
-			func(): Narrative.go_hub_with_outro(scenario, won)))
-	overlay.add_child(coach)
-	HubUi.paper_page(overlay, false)
-	for b in [cont, coach]:
-		UiKit.style_board_button(b, 7, 4)
-		b.size.y = 32
-	UiKit.style_primary(coach, 7, 4)
-	PixelUi.scale_tree(overlay, UI_SCALE)
-	coach.grab_focus()
-
-func _overlay_label(parent: Node, text: String, pos: Vector2, fs: int, color: Color, size: Vector2) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.position = pos
-	l.size = size
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.clip_text = true
-	l.add_theme_font_size_override("font_size", fs + GameState.ui_font_delta())
-	l.add_theme_color_override("font_color", color)
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	parent.add_child(l)
-	l.size = size                 # again: before wrapping was on, the text had pushed it wide
-	return l
+	(_layer.get_node("Leave") as Button).visible = false
+	var hub := func(): Narrative.go_hub_with_outro(scenario, won)
+	ModeReview.lecture(self, won, run_record, reward, {"title": UiText.mission_name(str(scenario.get("title", "Lecture"))), "badge": str(scenario.get("badge", "")),
+		"score": int(round(comprehension + attention + composure * 0.5 + progress * 0.5)),
+		"comprehension": comprehension, "attention": attention, "progress": progress}, _move_history, [
+		{"label": "Return to hub", "cb": hub},
+		# Coached rehearsal loop: talk it through with Coach Vee, then re-run immediately.
+		{"label": "Coach Vee  >", "primary": true, "cb": func():
+			CoachCard.open(self, _move_history, str(scenario.get("id", Game.current_scenario_id)),
+				func(): SceneRouter.change_scene("res://scenes/encounter/LectureScene.tscn", {"scenario": scenario}), hub)}])
 
 # --- view --------------------------------------------------------------------
 

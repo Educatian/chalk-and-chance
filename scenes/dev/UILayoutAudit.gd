@@ -488,11 +488,15 @@ func _visible_controls(root: Node) -> Array:
 func _walk(n: Node, out: Array) -> void:
 	if n is Control:
 		var c: Control = n
-		if not c.visible:
+		if not c.visible or c.modulate.a == 0.0 and _is_overlay(c):      # an ending still playing: its card is not up yet
 			return
-		out.append(c)
+		if c.name != "DebriefDim":          # the dark behind a card reaches past the page on purpose
+			out.append(c)
 	for ch in n.get_children():
 		_walk(ch, out)
+
+func _is_overlay(c: Control) -> bool:
+	return c.name == "GymComplete"
 
 func _rect(c: Control) -> Rect2:
 	return c.get_global_rect()

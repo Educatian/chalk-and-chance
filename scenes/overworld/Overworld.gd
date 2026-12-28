@@ -1428,10 +1428,15 @@ func _end_lesson() -> void:
 	if _lesson_over:
 		return
 	_lesson_over = true
+	if _equity_label != null:
+		_equity_label.text = "%d/%d" % [_engaged_count(), _npcs.size()]      # the bell can ring before the counter was ever drawn
 	var total := 0.0
 	for st in _npcs.keys():
 		total += _npcs[st].get("offtask", 0.0)
 	var attention := 100.0 - total / float(max(1, _npcs.size()))
+	if _attention_fill != null:                                                 # the same number the review shows
+		_attention_fill.size.x = HUD_ATT_W * attention / 100.0
+		_attention_fill.color = Color("ec8a6e").lerp(Color("5fbf6a"), attention / 100.0)
 	var objective_tags: Array = []
 	var stars := 0
 	for o in _objectives:
@@ -1579,9 +1584,9 @@ func _card_data(attention: float, stars: int, reward: Dictionary) -> Dictionary:
 	var back := int(round(_back_secs))
 	var parts := [
 		{"label": "Objectives", "frac": float(stars) / n, "value": "%d/%d" % [stars, _objectives.size()],
-			"cause": tr("all cleared") if missed.is_empty() else tr("missed: ") + ", ".join(miss_names)},
+			"cause": tr("all cleared") if missed.is_empty() else tr("missed: ") + ", ".join(miss_names.slice(0, 3)) + ("" if miss_names.size() <= 3 else " +%d" % (miss_names.size() - 3))},
 		{"label": "Attention", "frac": attention / 100.0, "value": "%d%%" % int(attention),
-			"cause": ("%ds with your back to the room" % back) if back >= 10 else "you kept moving and kept facing them"},
+			"cause": ("%ds with your back to the room" % back) if back >= 10 else "they drifted while you were busy elsewhere" if attention < 60.0 else "you kept moving and kept facing them"},
 		{"label": "Reach", "frac": float(reached) / maxi(1, _npcs.size()), "value": "%d/%d" % [reached, _npcs.size()],
 			"cause": tr("you heard {reached} of {total} students explain their thinking").format({"reached": reached, "total": _npcs.size()})},
 	]
@@ -1593,6 +1598,8 @@ func _card_data(attention: float, stars: int, reward: Dictionary) -> Dictionary:
 	if _attempt > 1:
 		title += "  ·  replay #%d (they drift faster each time)" % _attempt
 	var next := "Want more? Hear from every student and keep attention over 90%."
+	if reached >= _npcs.size() and attention >= 90.0:
+		next = "Want more? Get to everyone with fewer moves each."
 	if not missed.is_empty():
 		next = tr(str(NEXT_FOR.get(str(missed[0].get("metric", "")), "Go again with this one in mind."))) + " " + tr("It goes first on your list next time (+%d XP).") % Tuning.RETRY_XP_BONUS
 	return {
@@ -1622,7 +1629,7 @@ func _classroom_moments(back: int) -> Array:
 		if off < 0 and not bool(moves[i].get("targets", false)):
 			off = i
 	if moves.is_empty() and int(Game.lesson.get("group_moves", 0)) > 0:
-		out.append({"kind": "early", "text": "Table check-ins only  ->  you never heard one student's own thinking  ->  get at least one to explain."})
+		out.append({"kind": "right", "text": "You sat down with the tables  ->  their thinking came out  ->  keep going round before they drift."})
 	elif moves.is_empty():
 		out.append({"kind": "wrong", "text": "No conferences  ->  you never heard anyone's thinking  ->  get at least one to explain."})
 	if hit >= 0:

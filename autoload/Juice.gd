@@ -15,9 +15,23 @@ func _ready() -> void:
 	preload("res://scripts/UiKit.gd").apply_to_theme()   # v2 frames for every themed Panel/Button
 	get_tree().node_added.connect(_on_node_added)
 
+## A finger that starts on a card, a picture or a button inside a scrolling page must be able to pull
+## the page: hand the touch on to the page instead of keeping it. Presses still work as before.
+func _let_swipe(c: Control) -> void:
+	if c is ScrollBar or c is TextEdit or c is LineEdit or c is ScrollContainer:
+		return
+	var p := c.get_parent()
+	while p is Control:
+		if p is ScrollContainer:
+			c.mouse_filter = Control.MOUSE_FILTER_PASS
+			return
+		p = p.get_parent()
+
 ## Every button gives under the finger; a teaching move is pressed down like a stamp and lets go
 ## of a little chalk. Only the button moves, so nothing about the press itself changes.
 func _on_node_added(n: Node) -> void:
+	if n is Control and n.mouse_filter == Control.MOUSE_FILTER_STOP:
+		_let_swipe(n)
 	if not n is Button:
 		return
 	var b := n as Button

@@ -20,7 +20,7 @@ static func run(host: Node) -> Array:
 	if lecture_complete == null:
 		issues.append("Lecture debrief did not open")
 	else:
-		issues.append_array(ProductAuditSupport.assert_text_issues("Lecture debrief", lecture_complete, ["LECTURE DEBRIEF", "Trace:", "Practice:", "Return to hub"]))
+		issues.append_array(ProductAuditSupport.assert_text_issues("Lecture debrief", lecture_complete, ["lecture review", "Understanding", "Moments that decided it", "Next time", "Return to hub"]))
 		_require_completion_burst(issues, "Lecture debrief", lecture_complete)
 	lecture.queue_free()
 	await _frames(host, 1)
@@ -42,7 +42,7 @@ static func run(host: Node) -> Array:
 	if gym_complete == null:
 		issues.append("Gym debrief did not open")
 	else:
-		issues.append_array(ProductAuditSupport.assert_text_issues("Gym debrief", gym_complete, ["GYM DEBRIEF", "Trace:", "Practice:", "Return to hub"]))
+		issues.append_array(ProductAuditSupport.assert_text_issues("Gym debrief", gym_complete, ["review", "Reach", "Moments that decided it", "Next time", "Return to hub"]))
 		_require_completion_burst(issues, "Gym debrief", gym_complete)
 	gym.queue_free()
 	await _frames(host, 1)
@@ -64,9 +64,7 @@ static func run(host: Node) -> Array:
 	if group_complete == null:
 		issues.append("Group debrief did not open")
 	else:
-		issues.append_array(ProductAuditSupport.assert_text_issues("Group debrief", group_complete, ["GROUP DEBRIEF", "Trace:", "Practice:", "Return to room"]))
-		issues.append_array(ProductAuditSupport.label_overlap_issues("Group debrief", group_complete, ["Trace:"], ["Focus:", "Practice:"]))
-		issues.append_array(ProductAuditSupport.label_overlap_issues("Group debrief", group_complete, ["Focus:"], ["Practice:"]))
+		issues.append_array(ProductAuditSupport.assert_text_issues("Group debrief", group_complete, ["table review", "Shared talk", "Moments that decided it", "Next time", "Return to room"]))
 		_require_completion_burst(issues, "Group debrief", group_complete)
 	group.queue_free()
 	await _frames(host, 1)

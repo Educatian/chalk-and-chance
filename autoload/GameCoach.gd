@@ -41,7 +41,7 @@ static func practice_recommendation(scenarios: Array) -> String:
 	var weakest := _weakest_with_evidence()
 	if weakest.is_empty():
 		return "Start with %s. Wait longer than feels normal, and get everyone talking." % next
-	return "Try %s next. Work on %s. You're at %d%% after %d moves." % [
+	return "Try %s next. Work on %s: you're at %d%% (moves tried: %d)." % [
 		next,
 		str(weakest.get("label", weakest.get("skill", "your weak spot"))),
 		int(round(float(weakest.get("prob", 0.5)) * 100.0)),
@@ -139,7 +139,7 @@ static func evidence_practice_target(verbose := true) -> String:
 		return "Practice target: you haven't tried %s yet. Try: %s." % [label, move]
 	var pct := int(round(float(target.get("prob", 0.5)) * 100.0))
 	if verbose:
-		return "Practice target: %s is your weakest spot (%d%% after %d moves). Try: %s." % [label, pct, n, move]
+		return "Practice target: %s is your weakest spot (%d%%, moves tried: %d). Try: %s." % [label, pct, n, move]
 	return "Practice: %s %d%% -> %s" % [_compact_skill_label(skill, label), pct, move]
 
 static func _weakest_with_evidence() -> Dictionary:

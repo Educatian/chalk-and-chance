@@ -79,8 +79,8 @@ static func _animate_later(parent: Node, root: Control, top: ColorRect, rect: Re
 		dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var vp := (parent as CanvasItem).get_viewport_rect().size
 		var origin := (parent as CanvasItem).get_global_transform().affine_inverse() * Vector2.ZERO
-		dim.position = origin
-		dim.size = vp
+		dim.position = origin - vp               # the card may still be sliding in: cover the page wherever it stops
+		dim.size = vp * 3.0
 		parent.add_child(dim)
 		parent.move_child(dim, 0)
 	var r := Rect2(rect.position * factor, rect.size * factor)

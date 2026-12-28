@@ -14,11 +14,11 @@ const UiText = preload("res://scripts/UiText.gd")
 
 const Art = preload("res://scripts/Art.gd")
 const PixelUi = preload("res://scripts/PixelUi.gd")
-const CompletionFx = preload("res://scenes/encounter/CompletionFx.gd")
 const Narrative = preload("res://scripts/Narrative.gd")
 const CoachCard = preload("res://scenes/ui/CoachCard.gd")
 const PathJudge = preload("res://scripts/PathJudge.gd")
 const Scaffold = preload("res://scripts/Scaffold.gd")
+const ModeReview = preload("res://scripts/ModeReview.gd")
 const LeavePrompt = preload("res://scenes/encounter/LeavePrompt.gd")
 const CompactButtonStyle = preload("res://scenes/encounter/CompactButtonStyle.gd")
 const InputFeel = preload("res://scripts/InputFeel.gd")
@@ -894,94 +894,39 @@ func _show_complete_panel(won: bool, resolved: int, reward: Dictionary, run_reco
 		_result.visible = false
 	if _coach != null:
 		_coach.visible = false
-	var overlay := Control.new()
-	overlay.name = "GymComplete"
-	_layer.add_child(overlay)
-	var panel := Panel.new()
-	panel.position = Vector2(34, 78)
-	panel.size = Vector2(436, 184)
-	overlay.add_child(panel)
-	var score := int(run_record.get("score", resolved * 60 + int(round(composure + order))))
-	var rank := str(run_record.get("rank", GameState._rank_for_score(score)))
-	CompletionFx.add_completion_burst(overlay, Rect2(panel.position, panel.size), won, rank)
-	_overlay_label(overlay, "GYM DEBRIEF", Vector2(48, 94), UiText.S_DISPLAY - 1, Color(0.97, 0.95, 0.86), Vector2(300, 16))
-	var score_lbl := _overlay_label(overlay, "", Vector2(48, 118), UiText.S_CAPTION, Color(0.96, 0.86, 0.50), Vector2(300, 14))
-	CompletionFx.count_up(score_lbl, "%s   |   Score {score}" % ("CLEARED" if won else "TRY AGAIN"), score)
-	var reward_line := tr("Reached %d/%d | Order %d%% | Composure %d%%") % [resolved, students.size(), int(order), int(composure)]
-	if bool(reward.get("level_up", false)):
-		reward_line += tr(" | +upgrade")
-	_overlay_label(overlay, reward_line, Vector2(48, 140), UiText.S_CAPTION, Color(0.72, 0.82, 0.96), Vector2(300, 28))
-	var trace_line := str(run_record.get("evidence_trace", ""))
-	_overlay_label(overlay, "Trace: " + (trace_line if trace_line != "" else "no scored moves yet"), Vector2(48, 166), UiText.S_CAPTION, Color(0.72, 0.78, 0.88), Vector2(404, 22))
-	_overlay_label(overlay, "Next: " + Game.evidence_practice_target(false), Vector2(48, 192), UiText.S_CAPTION, Color(0.72, 0.92, 0.78), Vector2(404, 22))
-	var cont := Button.new()
-	cont.text = "Return to hub"
-	cont.position = Vector2(326, 222)
-	cont.size = Vector2(126, 32)
-	cont.add_theme_font_size_override("font_size", 7)
-	cont.pressed.connect(func(): Narrative.go_hub_with_outro(scenario, won))
-	overlay.add_child(cont)
-	# Coached rehearsal loop: talk it through with Coach Vee, then re-run immediately.
-	var coach := Button.new()
-	coach.text = "Coach Vee  >"
-	coach.position = Vector2(190, 222)
-	coach.size = Vector2(126, 32)
-	coach.add_theme_font_size_override("font_size", 7)
-	coach.pressed.connect(func():
-		CoachCard.open(self, _move_history, str(scenario.get("id", Game.current_scenario_id)),
-			func(): SceneRouter.change_scene("res://scenes/encounter/GymEncounter.tscn", {"scenario": scenario}),
-			func(): Narrative.go_hub_with_outro(scenario, won)))
-	overlay.add_child(coach)
-	HubUi.paper_page(overlay, false)
-	var foot := [cont, coach]
+	(_layer.get_node("Leave") as Button).visible = false
+	var hub := func(): Narrative.go_hub_with_outro(scenario, won)
+	var foot := [{"label": "Return to hub", "cb": hub},
+		# Coached rehearsal loop: talk it through with Coach Vee, then re-run immediately.
+		{"label": "Coach Vee  >", "primary": true, "cb": func():
+			CoachCard.open(self, _move_history, str(scenario.get("id", Game.current_scenario_id)),
+				func(): SceneRouter.change_scene("res://scenes/encounter/GymEncounter.tscn", {"scenario": scenario}), hub)}]
 	if Edition.on():
-		var needs := Button.new()
-		needs.text = "What they needed"
-		needs.position = Vector2(48, 222)
-		needs.size = Vector2(134, 32)
-		needs.pressed.connect(func(): load("res://scenes/new_edition/NeedsList.gd").open(_layer,
-			students.map(func(s): return {"name": s["name"], "need": s["target_label"], "reached": s["resolved"]})))
-		overlay.add_child(needs)
-		foot.append(needs)
-	for b in foot:
-		UiKit.style_board_button(b, 7, 4)
-		b.size.y = 32
-		if foot.size() == 3:
-			b.size.x = 134 if b == foot[2] else 126
-	UiKit.style_primary(coach, 7, 4)
-	PixelUi.scale_tree(overlay, UI_SCALE)
-	coach.grab_focus()
-	_play_ending(won, overlay)
+		foot.push_front({"label": "What they needed", "cb": func(): load("res://scenes/new_edition/NeedsList.gd").open(get_node("GymComplete"),
+			students.map(func(s): return {"name": s["name"], "need": s["target_label"], "reached": s["resolved"]}))})
+	var page := ModeReview.crisis(self, won, run_record, reward, {"title": UiText.mission_name(str(scenario.get("title", "Capstone"))), "badge": str(scenario.get("badge", "")),
+		"score": resolved * 60 + int(round(composure + order)), "reached": resolved, "of": students.size(),
+		"order": order, "composure": composure / GameState.max_composure() * 100.0}, _move_history, foot)
+	_play_ending(won, page)
 
 ## The capstone closes on its own scene before the debrief. The result is already decided, saved
 ## and logged; any key or tap goes straight to the debrief.
 func _play_ending(won: bool, overlay: Control) -> void:
 	_ending = true
 	_ending_ms = Time.get_ticks_msec()
-	overlay.process_mode = Node.PROCESS_MODE_DISABLED     # its stamp and count-up start when it is seen
+	overlay.process_mode = Node.PROCESS_MODE_DISABLED     # its stamp starts when it is seen
+	overlay.modulate.a = 0.0
 	_layer.modulate.a = 0.0
 	_row.ended.connect(func():
 		_ending = false
 		overlay.process_mode = Node.PROCESS_MODE_INHERIT
+		overlay.modulate.a = 1.0
+		(overlay.get_meta("card").get_meta("focus") as Button).grab_focus()
 		if Juice.motion_ok():
 			_layer.create_tween().tween_property(_layer, "modulate:a", 1.0, 0.25)
 		else:
 			_layer.modulate.a = 1.0, CONNECT_ONE_SHOT)
 	_row.play_finale(won, students.map(func(s): return str(s["win_line"])))
-
-func _overlay_label(parent: Node, text: String, pos: Vector2, fs: int, color: Color, size: Vector2) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.position = pos
-	l.size = size
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.clip_text = true
-	l.add_theme_font_size_override("font_size", fs + GameState.ui_font_delta())
-	l.add_theme_color_override("font_color", color)
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	parent.add_child(l)
-	l.size = size                 # again: before wrapping was on, the text had pushed it wide
-	return l
 
 # --- view --------------------------------------------------------------------
 
