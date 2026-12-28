@@ -16,6 +16,7 @@ HERE = Path(__file__).resolve().parent
 OUT = HERE.parents[2] / "assets" / "v3" / "title"
 OLD = Image.open(HERE / "title_src" / "yard.png").convert("RGBA")
 W, H, DX = 640, 300, 80
+SIDE = 240                       # more lawn and sky on each side, for layouts that move the school across
 INK, WHITE, GREY = "#2b2332", "#f4f1ea", "#cbc6c6"
 BRICK, MORTAR, DARK, PALE = "#c37b60", "#b26a57", "#a45c4e", "#dba577"
 GLASS = [(236, 78), (321, 74), (398, 78), (236, 138), (398, 138)]     # scene x, y of each hole
@@ -49,7 +50,15 @@ def sky():
         near = 160 - int(7 * math.sin(x / 47.0 + 2) + 3 * math.sin(x / 17.0))
         d.line([x, far, x, 200], fill="#a5cdb0")
         d.line([x, near, x, 200], fill="#7fb57c")
-    im.save(OUT / "sky.png")
+    wide = Image.new("RGBA", (W + 2 * SIDE, 200))
+    for x in range(-SIDE, W + SIDE):
+        far = 146 - int(9 * math.sin(x / 61.0) + 5 * math.sin(x / 23.0))
+        near = 160 - int(7 * math.sin(x / 47.0 + 2) + 3 * math.sin(x / 17.0))
+        wide.paste(im.crop((x % 8, 0, x % 8 + 1, 118)), (x + SIDE, 0))
+        for y, c in ((118, "#f2ebd0"), (far, "#a5cdb0"), (near, "#7fb57c")):
+            ImageDraw.Draw(wide).line([x + SIDE, y, x + SIDE, 200], fill=c)
+    wide.paste(im, (SIDE, 0))
+    wide.save(OUT / "sky.png")
     boxes = [(108, 24, 163, 47), (283, 6, 337, 29), (488, 20, 543, 43), (191, 73, 230, 92)]
     strip = Image.new("RGBA", (4 * 56, 24))
     for i, b in enumerate(boxes):
@@ -139,11 +148,15 @@ def school():
         im.paste((0, 0, 0, 0), (x, y, x + w, y + GH))
     # doorway: the door leaves are drawn live
     im.paste((0, 0, 0, 0), (331 + DX, 142, 372 + DX, 189))
-    # flagpole and trees
-    px = 306 + DX
-    d.rectangle([px - 1, 12, px + 1, 198], fill=INK)
-    d.line([px, 12, px, 197], fill=WHITE)
-    d.rectangle([px - 2, 9, px + 2, 12], fill="#f3bb4a", outline=INK)
+    # flagpole (its own picture: layouts may move it) and trees
+    pole = Image.new("RGBA", (5, 190))
+    pd = ImageDraw.Draw(pole)
+    pd.rectangle([1, 3, 3, 189], fill=INK)
+    pd.line([2, 3, 2, 188], fill=WHITE)
+    pd.rectangle([0, 0, 4, 3], fill="#f3bb4a", outline=INK)
+    wide_pole = Image.new("RGBA", (21, 190))         # clear margins
+    wide_pole.paste(pole, (8, 0))
+    wide_pole.save(OUT / "pole.png")
     tree = OLD.crop((58, 113, 143, 207))
     # cut the tree from its background by its outline
     seen, todo, tp = set(), [(x, 0) for x in range(tree.width)] + [(x, y) for y in range(tree.height) for x in (0, tree.width - 1)], tree.load()
@@ -156,9 +169,19 @@ def school():
     g = Image.new("L", tree.size, 255)
     for q in seen:
         g.putpixel(q, 0)
-    for x in (118, 480, 16):
-        im.paste(tree, (x + DX, 108), g)
-    im.save(OUT / "school.png")
+    ImageDraw.Draw(g).rectangle([38, 58, 44, tree.height - 1], fill=255)      # the trunk is open at the foot of the crop
+    more = Image.new("RGBA", (W + 2 * SIDE, H))
+    md, r2 = ImageDraw.Draw(more), random.Random(8)
+    md.rectangle([0, 184, more.width, H], fill="#74b35f")
+    for _ in range(700):
+        x, y = r2.randrange(more.width), r2.randrange(202, H)
+        md.line([x, y, x + r2.choice([1, 2]), y], fill=r2.choice(["#569a53", "#98c973", "#569a53"]))
+    for _ in range(55):
+        md.point([r2.randrange(more.width), r2.randrange(206, H)], fill=r2.choice(["#ffffff", "#fbdc82"]))
+    more.paste(im, (SIDE, 0))
+    for x in (118, 480, 16, 604, -92, 690, -190):
+        more.paste(tree, (x + DX + SIDE, 108), g)
+    more.save(OUT / "school.png")
 
 
 def rooms():

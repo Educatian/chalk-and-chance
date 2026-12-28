@@ -6,6 +6,7 @@ const BrandLogo = preload("res://scripts/BrandLogo.gd")
 const SchoolFront = preload("res://scenes/ui/SchoolFront.gd")
 const TitleLines = preload("res://scripts/TitleLines.gd")
 const Hands = preload("res://scripts/Hands.gd")
+const TitleDrafts = preload("res://scenes/ui/TitleDrafts.gd")
 const RealLines = preload("res://scripts/realclass/Lines.gd")
 ## Landing and learner sign-in. The demo path stays one click, while class sign-in remains
 ## available for saved course progress.
@@ -19,6 +20,7 @@ var _class_box: VBoxContainer
 var _logo: Control
 var _board: Panel
 var _front: Control
+var _draft: Control
 var _tagline: Label
 var _menu: VBoxContainer
 const PRESS := 64.0      # 44 px on the smallest phones (375 px high)
@@ -33,6 +35,12 @@ func _ready() -> void:
 	var is_course := COURSE_CODES.has(course_code)
 	var course_label: String = str(COURSE_CODES.get(course_code, ""))
 	var vp := get_viewport_rect().size
+	var draft := TitleDrafts.asked()
+	if draft != "":
+		_draft = TitleDrafts.new()
+		add_child(_draft)
+		_draft.build(draft, self)
+		return
 	_front = SchoolFront.new()
 	add_child(_front)
 	_front.build()

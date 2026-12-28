@@ -44,3 +44,6 @@ static func left_off() -> String:
 	if n > 0:
 		bits.append(_say("badge" if n == 1 else "badges").format({"n": n}))
 	return "  ·  ".join(bits)
+
+static func menu(key: String) -> String:
+	return _in_language(all()["menu"][key])

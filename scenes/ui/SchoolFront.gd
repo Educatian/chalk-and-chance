@@ -31,6 +31,12 @@ const VISITS := "user://title_visit.txt"
 static var _visit := -1
 static var same_visit := false            # switching the language is not a new visit
 
+## Where a layout puts the school and its people. "x" is the school's own left edge on screen.
+var stage := {"x": null, "pole": 306.0, "teacher": TEACHER_AT, "principal": Vector2(290, 238), "lanes": [238.0, 262.0], "side_only": false, "bubble": [474.0, 8.0]}
+static var _found := false                # someone has clicked a window: no more hints
+var _hint: Node2D
+var _hint_t := -3.2
+var _hint_i := 0
 var light: Dictionary
 var home: Control                         # what Enter should press: the Play button
 var windows: Array = []                   # {scene, lead, partner, t, ...}
@@ -91,11 +97,11 @@ func build(visit := -1) -> void:
 	light = LIGHTS[n % LIGHTS.size()]
 	_yard = Node2D.new()
 	_yard.scale = Vector2(Z, Z)
-	_yard.position = Vector2(floorf((vp.x - 960.0) * 0.5), 0)
+	_yard.position = Vector2(floorf((vp.x - 960.0) * 0.5) if stage["x"] == null else stage["x"], 0)
 	add_child(_yard)
-	_pic("sky", _yard, Vector2(-80, 0)).modulate = light["sky"]
-	for i in 4:
-		var c := _pic("clouds", _yard, Vector2([-30, 190, 404, 520][i], [26, 34, 44, 20][i]), Rect2(i * 56, 0, 56, 24))
+	_pic("sky", _yard, Vector2(-320, 0)).modulate = light["sky"]
+	for i in 6:
+		var c := _pic("clouds", _yard, Vector2([-30, 190, 404, 520, 640, -170][i], [26, 34, 44, 20, 38, 30][i]), Rect2(i % 4 * 56, 0, 56, 24))
 		c.modulate = Color(0.72, 0.75, 0.80) if light["id"] == "rain" else light["sky"]
 		_clouds.append(c)
 	var cast := parts_for(n)
@@ -110,8 +116,9 @@ func build(visit := -1) -> void:
 	path.polygon = PackedVector2Array([Vector2(235, 298), Vector2(467, 298), Vector2(1241, 1200), Vector2(-539, 1200)])
 	path.color = Color("ecd8ae") * light["school"]
 	_yard.add_child(path)
-	_pic("school", _yard, Vector2(-80, 0)).modulate = light["school"]
-	_flag = _pic("flag", _yard, Vector2(274, 14), Rect2(0, 0, 32, 24))
+	_pic("school", _yard, Vector2(-320, 0)).modulate = light["school"]
+	_pic("pole", _yard, Vector2(stage["pole"] - 10.0, 9)).modulate = light["school"]
+	_flag = _pic("flag", _yard, Vector2(stage["pole"] - 32.0, 14), Rect2(0, 0, 32, 24))
 	_flag.modulate = light["school"]
 	_hands = Node2D.new()
 	_hands.position = Vector2(351, 49.5)
@@ -123,14 +130,17 @@ func build(visit := -1) -> void:
 	_people.y_sort_enabled = true
 	_people.modulate = light["school"]
 	_yard.add_child(_people)
-	_principal = Walker.new().setup("principal_reyes", [Vector2(290, 238)])      # off everyone's way in
+	_principal = Walker.new().setup("principal_reyes", [stage["principal"]])      # off everyone's way in
 	_people.add_child(_principal)
-	_teacher = Walker.new().setup("teacher", [TEACHER_AT], 95.0)
+	_teacher = Walker.new().setup("teacher", [stage["teacher"]], 95.0)
 	_teacher.face(Vector2.UP)
 	_people.add_child(_teacher)
 	if light["id"] == "rain":
-		_rain = _pic("rain", _yard, Vector2(-80, 0), Rect2(0, 0, 640, 300))
+		_rain = _pic("rain", _yard, Vector2(-320, 0), Rect2(0, 0, 1120, 300))
 		_rain.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	_hint = Node2D.new()
+	_hint.draw.connect(_draw_hint)
+	_yard.add_child(_hint)
 	for w in windows:
 		_add_button(w)
 	for i in windows.size():
@@ -244,8 +254,8 @@ func _process(delta: float) -> void:
 			_pose(w)
 	for c in _clouds:
 		c.position.x += delta * 1.6
-		if c.position.x > 580.0:
-			c.position.x = -140.0
+		if c.position.x > 820.0:
+			c.position.x = -340.0
 	_flag.region_rect.position.x = (int(_t * 7.0) % 6) * 32
 	if _rain != null:
 		_rain.region_rect.position = Vector2(int(_t * 40.0) % 64, -(int(_t * 210.0) % 64))
@@ -254,6 +264,12 @@ func _process(delta: float) -> void:
 		if not _entering.is_valid():      # the grown-ups look about too
 			_teacher.face([Vector2.UP, Vector2.UP, Vector2.UP, Vector2.RIGHT, Vector2.UP, Vector2.UP, Vector2.LEFT][int(_t) % 7])
 			_principal.face([Vector2.DOWN, Vector2.DOWN, Vector2.RIGHT, Vector2.RIGHT, Vector2.DOWN][int(_t) % 5])
+	if not _found:                        # a brief gleam on one window after another: these can be clicked
+		_hint_t += delta
+		_hint.queue_redraw()
+		if _hint_t > 1.3:
+			_hint_t = -5.5
+			_hint_i += 1
 	_next_walk -= delta
 	if _next_walk <= 0.0 and not _entering.is_valid():
 		_next_walk = randf_range(5.5, 9.0)
@@ -362,6 +378,8 @@ func _show(w: Dictionary, part: String, frame: int, x: float, dip: float) -> voi
 func _ask(w: Dictionary) -> void:
 	if _entering.is_valid():
 		return
+	_found = true
+	_hint.hide()
 	var part := "lead" if not w.get("answered", false) else "partner"
 	w["answered"] = part == "lead"
 	if part == "lead":
@@ -394,7 +412,7 @@ func _say(w: Dictionary, part: String, words: String) -> void:
 	var hole: Rect2 = w["hole"]
 	var lower := hole.position.y > 100.0
 	var tip_x: float = _yard.position.x + (hole.position.x + (w[part + "_spr"] as Sprite2D).position.x + 20.0) * Z
-	var at := Vector2(clampf(tip_x - need.x * 0.5, 474.0, size.x - need.x - 8.0), hole.end.y * Z + 20.0 if lower else hole.position.y * Z - need.y - 12.0)
+	var at := Vector2(clampf(tip_x - need.x * 0.5, stage["bubble"][0], size.x - need.x - stage["bubble"][1]), hole.end.y * Z + 20.0 if lower else hole.position.y * Z - need.y - 12.0)
 	_bubble.position = at
 	var tail := Polygon2D.new()
 	var tx := clampf(tip_x - at.x, 24.0, need.x - 24.0)
@@ -407,6 +425,20 @@ func _say(w: Dictionary, part: String, words: String) -> void:
 	if _moving:
 		_bubble.modulate.a = 0.0
 		_bubble.create_tween().tween_property(_bubble, "modulate:a", 1.0, 0.08)
+
+## A light runs round the frame once, with a glint at the corner.
+func _draw_hint() -> void:
+	if _hint_t < 0.0 or _found:
+		return
+	var r: Rect2 = windows[_queue[_hint_i % _queue.size()]]["hole"].grow(3)
+	var a := sin(clampf(_hint_t / 1.3, 0.0, 1.0) * PI)
+	for b in [Rect2(r.position, Vector2(r.size.x, 2)), Rect2(r.position.x, r.end.y - 2, r.size.x, 2), Rect2(r.position + Vector2(0, 2), Vector2(2, r.size.y - 4)), Rect2(r.end.x - 2, r.position.y + 2, 2, r.size.y - 4)]:
+		_hint.draw_rect(b, Color(1.0, 0.83, 0.31, a))
+	var n := roundf(a * 5.0)
+	var c := Vector2(r.end.x - 1.0, r.position.y + 1.0)
+	_hint.draw_rect(Rect2(c - Vector2(n, 0), Vector2(n * 2.0 + 1.0, 1)), Color(1, 1, 1, a))
+	_hint.draw_rect(Rect2(c - Vector2(0, n), Vector2(1, n * 2.0 + 1.0)), Color(1, 1, 1, a))
+	_hint.draw_rect(Rect2(c - Vector2(1, 1), Vector2(3, 3)), Color(1, 1, 1, a))
 
 func _hush() -> void:
 	_bubble_left = 0.0
@@ -423,9 +455,11 @@ func _draw_clock() -> void:
 # --- the way in ------------------------------------------------------------------
 
 func _arrive() -> void:
-	var y := randf_range(238.0, 262.0)
-	var from := Vector2(600.0, y) if _walk_i % 3 != 2 else Vector2(396.0, 332.0)
-	var w: Node2D = Walker.new().setup(ARRIVING[_walk_i % ARRIVING.size()], [from, Vector2(372, y), Vector2(DOOR.x + 6.0, 208), DOOR], randf_range(36.0, 46.0))
+	var y := randf_range(stage["lanes"][0], stage["lanes"][1])
+	var from := Vector2(600.0, y) if _walk_i % 3 != 2 or stage["side_only"] else Vector2(396.0, 332.0)
+	if stage.has("from"):
+		from = Vector2(stage["from"], y)
+	var w: Node2D = Walker.new().setup(ARRIVING[_walk_i % ARRIVING.size()], [from, Vector2(372, y), Vector2(DOOR.x + 6.0, minf(208.0, y)), DOOR], randf_range(36.0, 46.0))
 	_walk_i += 1
 	w.done.connect(_through_the_door.bind(w, Callable()))
 	_people.add_child(w)
@@ -451,7 +485,7 @@ func enter(then: Callable) -> void:
 		return
 	_entering = then
 	_hush()
-	_teacher._route = [Vector2(DOOR.x, 232), DOOR]
+	_teacher._route = [Vector2(DOOR.x, minf(232.0, _teacher.position.y)), DOOR]
 	_teacher.done.connect(_through_the_door.bind(_teacher, skip))
 
 func skip() -> void:
