@@ -123,6 +123,17 @@ func _on_request_completed(result: int, response_code: int, _headers: PackedStri
 # fixed table in GAME_CONCEPT.md 7.4. understanding only rises on
 # targets_misconception moves (anti-sycophancy gate).
 
+const OTHER_WORDS := {
+	"elicit": ["So... first I looked at this part here.", "I don't know how to say it. I kind of pictured it.", "Um, I just tried it, and it looked right."],
+	"extend": ["Oh, would it still work then? Let me see.", "Huh. I never thought about that.", "Maybe? Let me try it."],
+	"revoice": ["Yeah, that.", "Right. That's how I see it.", "Uh-huh. Kind of like that."],
+	"tell": ["Okay.", "So I just write that down?", "If you say so."],
+	"praise": ["Oh. Cool.", "You noticed that?", "Heh. Thanks."],
+	"redirect": ["Right. Where were we?", "Okay, okay.", "Yeah. I'm on it."],
+	"wait": ["...hang on. Let me look at it again.", "...so if I look here... oh.", "...I think I see something."],
+}
+var _said := {}
+
 func _emit_stub(payload: Dictionary) -> void:
 	var move: Dictionary = payload.get("teacher_move", {})
 	var tag: String = str(move.get("menu_tag", ""))
@@ -183,6 +194,12 @@ func _emit_stub(payload: Dictionary) -> void:
 		_:
 			coach = "Pick a teaching move."
 
+	# Offline, two students must not answer with the same words.
+	if Edition.on() and OTHER_WORDS.has(tag) and (tag != "wait" or wait_ok):
+		var ways: Array = [text] + OTHER_WORDS[tag]
+		var who := str(payload.get("active_persona_id", ""))
+		_said[tag] = int(_said.get(tag, -1)) + 1
+		text = ways[posmod(hash(who) + int(_said[tag]), ways.size())]
 	# Resolution only advances on the move that works for THIS student (differentiated win).
 	deltas["understanding"] = 0.12 if targets else 0.0
 	coach = tr(coach)   # offline replies follow the game language

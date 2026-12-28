@@ -222,7 +222,7 @@ static func _next_open_scenario_title(scenarios: Array) -> String:
 			continue
 		var badge := str(cfg.get("badge", ""))
 		var req := str(cfg.get("requires", ""))
-		if badge != "" and GameState.has_badge(badge):
+		if GameState.mission_cleared(str(id), badge):
 			continue
 		if req == "" or GameState.has_badge(req):
 			return load("res://scripts/UiText.gd").mission_name(str(cfg.get("title", id)))

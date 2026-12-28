@@ -2,7 +2,7 @@ extends RefCounted
 
 ## One lesson, move by move: what you did, whether it helped, why, and what the student did.
 static func trace_detail_text(rec: Dictionary) -> String:
-	var lines: Array = [t("Grade %s, %d points: %s") % [str(rec.get("rank", "-")), int(rec.get("score", 0)), t(str(rec.get("title", "Lesson")))]]
+	var lines: Array = [t("Grade %s, %d points: %s") % [str(rec.get("rank", "-")), int(rec.get("score", 0)), load("res://scripts/UiText.gd").mission_name(str(rec.get("title", "Lesson")))]]
 	var focus := practice(rec)
 	if focus != "":
 		lines.append(focus)

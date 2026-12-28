@@ -453,6 +453,16 @@ func relationship_start_bonus() -> float:
 func has_badge(id: String) -> bool:
 	return id in badges
 
+## Has this mission itself been cleared? Two missions can share a badge, so in the new edition the badge
+## alone does not say it: a mission nobody played must not read "CLEARED".
+func mission_cleared(id: String, badge: String) -> bool:
+	return badge != "" and has_badge(badge) and (not Edition.on() or id in missions_cleared)
+
+func note_cleared(id: String) -> void:
+	if Edition.on() and id != "" and not id in missions_cleared:
+		missions_cleared.append(id)
+		save_game()
+
 ## Increment and return how many times this scenario has been started.
 func note_attempt(id: String) -> int:
 	attempts[id] = int(attempts.get(id, 0)) + 1
@@ -523,6 +533,7 @@ func save_game() -> void:
 		data["competency"] = Competency.snapshot()
 		data["talk_tries"] = talk_tries
 		data["replays"] = replays
+		data["missions_cleared"] = missions_cleared
 	var f := FileAccess.open(Edition.save_path(SAVE_PATH), FileAccess.WRITE)
 	if f == null:
 		push_error("GameState: could not open save file for writing")
@@ -533,6 +544,7 @@ func save_game() -> void:
 ## New edition only. "scenario:child" -> how many talks, and every moment played again beside its first try.
 var talk_tries: Dictionary = {}
 var replays: Array = []
+var missions_cleared: Array = []
 
 ## Back to a fresh start in memory; the save files are left alone.
 func start_over() -> void:
@@ -630,3 +642,11 @@ func load_game() -> void:
 					talk_tries[str(k)] = int(_tt[k])
 		var _rp = parsed.get("replays", [])
 		replays = _rp if typeof(_rp) == TYPE_ARRAY else []
+		var _mc = parsed.get("missions_cleared", null)
+		if typeof(_mc) == TYPE_ARRAY:
+			missions_cleared = _mc
+		else:                                # a save from before this list: the Board remembers the cleared runs
+			missions_cleared = []
+			for r in leaderboard_records:
+				if str(r.get("mode", "")) in ["Lecture", "Gym", "Classroom"] and Edition.clears(str(r.get("rank", "D"))) and not str(r.get("scenario_id", "")) in missions_cleared:
+					missions_cleared.append(str(r.get("scenario_id", "")))

@@ -266,6 +266,7 @@ func _build_ui() -> void:
 		_buttons[0].grab_focus.call_deferred()
 
 	_text_input = LineEdit.new()
+	_text_input.keep_editing_on_text_submit = true      # the next sentence can be typed at once
 	_text_input.position = Vector2(6, 229)
 	_text_input.size = Vector2(366, 32)
 	_text_input.placeholder_text = "Type what you'd say to this student."
@@ -317,7 +318,7 @@ func _build_item_row() -> void:
 		var item_id := str(id)
 		var b := Button.new()
 		b.position = Vector2(x, y)
-		b.size = Vector2(41, 32)
+		b.size = Vector2(36, 32)            # four fit before "Leave" at 390
 		b.set_meta("item_id", item_id)
 		b.tooltip_text = tr("%s x%d\n%s") % [Items.name_for(item_id), GameState.item_count(item_id), Items.desc_for(item_id)]
 		b.disabled = not GameState.can_use_item(item_id, "gym")
@@ -331,7 +332,7 @@ func _build_item_row() -> void:
 			CompactButtonStyle.apply(b, UiText.S_MICRO)
 		_layer.add_child(b)
 		_item_buttons.append(b)
-		x += 43.0
+		x += 37.0
 
 func _refresh_item_buttons() -> void:
 	for b in _item_buttons:
@@ -538,6 +539,10 @@ func _on_type_submit() -> void:
 		return
 	var line := _text_input.text.strip_edges()
 	if line == "":
+		return
+	if not load("res://scripts/TeacherTalk.gd").makes_sense(line, students.map(func(s): return str(s.get("name", "?")))):      # no turn is spent on it
+		_result.text = "They didn't catch that. Say it as you would in class."
+		Sfx.play("bump", -6.0)
 		return
 	_text_input.clear()
 	_next_input_mode = "free_text"
@@ -851,6 +856,7 @@ func _finish(won: bool) -> void:
 		var cleared := not Edition.on() or Edition.clears(GameState._rank_for_score(resolved * 60 + int(round(composure + order))))
 		if badge != "" and cleared:
 			reward = GameState.award_badge(badge)
+			GameState.note_cleared(str(Game.current_scenario_id))
 			if bool(reward.get("level_up", false)):
 				_result.text = "Level %d reached. Upgrade point earned." % int(reward.get("level_after", GameState.teacher_level))
 		if _practice_goal_active:

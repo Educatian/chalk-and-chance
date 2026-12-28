@@ -72,6 +72,7 @@ func _ready() -> void:
 	await _low_grade()
 	await _connect()
 	await _voice()
+	await _fair_play()
 	await _line()
 	await _room_modes()
 	await _real_class()
@@ -307,7 +308,8 @@ func _leave_and_return() -> void:
 	e = await _talk("discussion_fractions", "noah_g5_fractions", false)
 	_ok("and the turns already taken still count for the pace", e._turns == 2, e._turns)
 	Juice.skip_beats(e)
-	e._notice_panel.visible = false
+	if e._notice_panel != null:
+		e._notice_panel.visible = false
 	var eng: float = e.engagement
 	e._busy = false
 	e._thinking = false
@@ -400,7 +402,7 @@ func _connect() -> void:
 func _voice() -> void:
 	var e := await _talk("discussion_fractions")
 	Juice.skip_beats(e)
-	if e._notice_panel.visible:
+	if e._notice_panel != null and e._notice_panel.visible:
 		e._on_notice("confused")
 	e._toggle_input_mode()
 	await get_tree().process_frame
@@ -486,10 +488,65 @@ func _voice() -> void:
 	e.queue_free()
 	await get_tree().process_frame
 
+## Found by players who had never seen the game.
+func _fair_play() -> void:
+	var e := await _talk("discussion_fractions", "", true)
+	Juice.skip_beats(e)
+	e._notice_prompts = 0
+	e._noticed_cat = ""
+	e._shown_emotion = "neutral"
+	e._maybe_prompt_notice()
+	_ok("a calm face is not asked about: there is nothing to read yet", e._notice_panel == null or not e._notice_panel.visible)
+	e._shown_emotion = "confused"
+	e._maybe_prompt_notice()
+	_ok("a face that shows something is", e._notice_panel != null and e._notice_panel.visible)
+	e._on_notice("confused")
+	var turns: int = e._turns
+	e._on_type_submit("banana banana purple")
+	_ok("words that say nothing cost no turn in a talk", e._turns == turns and not e._busy)
+	e.queue_free()
+	await get_tree().process_frame
+	var talk := load("res://scripts/TeacherTalk.gd")
+	for good in ["Why?", "How did you get that?", "Diego", "3/4", "Say more.", "왜 그렇게 생각했어?", "Nice work"]:
+		_ok("a teacher could say: " + good, talk.makes_sense(good, ["Diego"]))
+	for odd in ["asdf qwerty zzz", "banana helicopter xyz", "ㅋㅋㅋ", "!!!"]:
+		_ok("nobody would say: " + odd, not talk.makes_sense(odd, ["Diego"]))
+	Game.current_scenario_id = "lecture_fractions"
+	var l: Control = load("res://scenes/encounter/LectureScene.tscn").instantiate()
+	add_child(l)
+	l.setup({"scenario": load("res://scripts/Content.gd").json("res://data/scenarios/lecture_fractions.json")})
+	await get_tree().process_frame
+	var who := str(l.students[3]["name"])
+	l._text_input.text = who + ", how did you get that?"
+	l._on_type_submit()
+	_ok("a question by name goes to that student", l.sel == 3 and bool(l.students[3]["called"]) and not bool(l.students[0]["called"]))
+	var n: int = l._move_history.size()
+	l._text_input.text = "banana banana purple"
+	l._on_type_submit()
+	_ok("words that say nothing cost no turn in a lecture", l._move_history.size() == n)
+	l._ready_ms = Time.get_ticks_msec()
+	l._on_move("wait")
+	_ok("a pause that was too short is not called done", l._result.text.begins_with("Too short"), l._result.text)
+	l.queue_free()
+	await get_tree().process_frame
+	var had := GameState.badges.duplicate()
+	var cleared := GameState.missions_cleared.duplicate()
+	GameState.badges = ["routine"]
+	GameState.missions_cleared = ["lecture_fractions"]
+	_ok("a mission is cleared by playing it, not by another one with the same badge",
+		GameState.mission_cleared("lecture_fractions", "routine") and not GameState.mission_cleared("independent_fractions", "routine"))
+	GameState.save_game()
+	GameState.missions_cleared = []
+	GameState.load_game()
+	_ok("and that is still known after a reload", GameState.missions_cleared == ["lecture_fractions"], GameState.missions_cleared)
+	GameState.badges = had
+	GameState.missions_cleared = cleared
+	GameState.save_game()
+
 func _line() -> void:
 	var e := await _talk("custom_comparing_decimals")
 	Juice.skip_beats(e)
-	if e._notice_panel.visible:
+	if e._notice_panel != null and e._notice_panel.visible:
 		e._on_notice("confused")
 	e._open_mat()
 	_ok("decimals get a number line", e._mat != null and str(e._mat.name) == "NumberLine")

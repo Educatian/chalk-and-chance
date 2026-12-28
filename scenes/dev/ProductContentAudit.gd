@@ -66,15 +66,14 @@ func _ready() -> void:
 	GameState.upgrade_points = 0
 	hub._open_upgrades_or_explain()
 	await _frames(2)
-	var upgrade_notice := hub.get_node_or_null("NoticeOverlay")
+	var upgrade_notice := hub.get_node_or_null("UpgradeOverlay")
 	if upgrade_notice == null:
 		_issue("No-upgrade notice did not open")
 	else:
 		_assert_text("No-upgrade notice", upgrade_notice, [
-			"NO UPGRADE POINTS YET",
-			"Level up",
-			"earn XP",
-			"spend the point",
+			"No points right now",
+			"Clear a mission",
+			"Rank 0/3",
 		])
 		upgrade_notice.queue_free()
 	await _frames(1)

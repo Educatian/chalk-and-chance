@@ -819,16 +819,16 @@ func _spawn_npc(tile: Vector2i, persona_id: String, display_name: String) -> voi
 
 	# Off-task bar above the head (green = attentive, red = drifting).
 	var barbg := ColorRect.new()
-	barbg.size = Vector2(24, 4)
-	barbg.position = Vector2(4, head_y - 8)
-	barbg.color = Color(0, 0, 0, 0.55)
-	barbg.z_index = 6
+	barbg.size = Vector2(6, 26)                 # upright beside them: over the head it hid behind the next row's names
+	barbg.position = Vector2(-7, DRIFT_FOOT - 25.0)
+	barbg.color = Color(0, 0, 0, 0.6)
+	barbg.z_index = 9
 	node.add_child(barbg)
 	var barfill := ColorRect.new()
-	barfill.size = Vector2(0, 4)
-	barfill.position = Vector2(4, head_y - 8)
+	barfill.size = Vector2(4, 0)
+	barfill.position = Vector2(-6, DRIFT_FOOT)
 	barfill.color = Color(0.3, 0.8, 0.4)
-	barfill.z_index = 7
+	barfill.z_index = 9
 	node.add_child(barfill)
 
 	node.z_index = 1
@@ -837,6 +837,8 @@ func _spawn_npc(tile: Vector2i, persona_id: String, display_name: String) -> voi
 		"persona_id": persona_id, "display_name": display_name, "node": node,
 		"offtask": 0.0, "fill": barfill, "anim": char_spr,
 	}
+
+const DRIFT_FOOT := 18.0      # where the upright drift bar stands, from the top of the tile
 
 ## A bobbing "!" bubble just above an NPC's head to invite interaction.
 func _add_talk_emote(node: Node2D, head_y: float) -> void:
@@ -994,7 +996,7 @@ func _build_hud() -> void:
 	_interact_label = _hud_text("", Vector2(80, bot + 3), UiText.HUD, Color("ffd34e"))
 	_interact_label.size = Vector2(580, 18)
 	_interact_label.clip_text = true
-	var keys := _hud_text("Tap a student to talk" if InputFeel.is_touch() else "Arrows walk | Z talk | O goals | Esc leave",
+	var keys := _hud_text("Tap a student to talk" if InputFeel.is_touch() else "Arrows or click | Z talk | O goals | Esc leave",
 		Vector2(DESIGN.x - 290, bot + 3), UiText.HUD, Color("b9b7a8"))
 	keys.size = Vector2(276, 18)
 	keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -1119,6 +1121,7 @@ func _process(delta: float) -> void:
 		_period_left = maxf(0.0, _period_left - dt)
 		if _clock_label != null:
 			_clock_label.text = "%d:%02d" % [int(_period_left) / 60, int(_period_left) % 60]
+	_show_reach()
 	if _lesson_over or input_locked:
 		return
 
@@ -1162,13 +1165,14 @@ func _process(delta: float) -> void:
 			if ot >= 100.0:
 				_disruptions += 1
 				if _disrupt_label != null:
-					_disrupt_label.text = str(_disruptions)
+					_disrupt_label.text = str(_disruptions) if _disruptions < 10 else "9+"
 				ot = 65.0                                # brief cooldown after a flare-up
 			info["offtask"] = ot
 			_room_feedback(info, ot, dist <= PROX_TILES, facing_up and st.y > ptile.y and dist > PROX_TILES)
 			var fill: ColorRect = info.get("fill", null)
 			if fill != null:
-				fill.size = Vector2(24.0 * ot / 100.0, 4)
+				fill.size = Vector2(4, 24.0 * ot / 100.0)
+				fill.position.y = DRIFT_FOOT - fill.size.y
 				fill.color = Color(0.3, 0.8, 0.4).lerp(Color(0.9, 0.3, 0.25), ot / 100.0)
 			total += ot
 			if ot > worst:
@@ -1192,9 +1196,9 @@ func _process(delta: float) -> void:
 		elif worst >= 45.0:
 			_room_cue = "%s is starting to drift (%d%%)." % [worst_name, int(worst)]
 		else:
-			_room_cue = "Room's settled. Green bar is focused, red is drifting."
+			_room_cue = "Room's settled. Green bar is focused, red is drifting." if worst < 35.0 else "Green bar is focused, red is drifting."
 
-		var faced: Vector2i = ptile + _player.facing
+		var faced: Vector2i = in_reach(ptile, _player.facing)
 		for st2 in _npcs.keys():
 			_set_student_state(_npcs[st2], st2 == faced)
 		if _interact_label != null:
@@ -1238,7 +1242,16 @@ func _process(delta: float) -> void:
 
 func _trigger_interrupt(idx: int = -1) -> void:
 	Sfx.play("interrupt")
-	var ev: Dictionary = INTERRUPTS[idx if idx >= 0 and idx < INTERRUPTS.size() else randi() % INTERRUPTS.size()]
+	var n := idx if idx >= 0 and idx < INTERRUPTS.size() else randi() % INTERRUPTS.size()
+	if Edition.on() and idx < 0:              # none comes twice before the others have come once
+		var seen: Array = Game.lesson.get("seen_events", [])
+		if seen.size() >= INTERRUPTS.size():
+			seen = []
+		while n in seen:
+			n = (n + 1) % INTERRUPTS.size()
+		seen.append(n)
+		Game.lesson["seen_events"] = seen
+	var ev: Dictionary = INTERRUPTS[n]
 	_interrupt_clock_left = Tuning.INTERRUPT_CLOCK_SECONDS
 	if bool(ev.get("ladder", false)):
 		_show_ladder_card(ev)
@@ -1403,7 +1416,7 @@ func _resolve_interrupt(opt: Dictionary) -> void:
 	_apply_noise(float(opt.get("dnoise", 0.0)))
 	_disruptions += int(opt.get("ddis", 0))
 	if _disrupt_label != null:
-		_disrupt_label.text = str(_disruptions)
+		_disrupt_label.text = str(_disruptions) if _disruptions < 10 else "9+"
 	if _composure_fill != null:
 		_composure_fill.size = Vector2(HUD_COMP_W * _composure / GameState.max_composure(), 8)
 	if _coach_hint != null:
@@ -1452,6 +1465,7 @@ func _end_lesson() -> void:
 		cleared = Edition.clears(str(_card_data(attention, stars, {})["rank"]))
 	if cleared and _badge != "":
 		var reward := GameState.award_badge(_badge)
+		GameState.note_cleared(str(Game.current_scenario_id))
 		reward_info = reward
 		Sfx.play("badge")
 		var moves: Array = Game.lesson.get("moves", [])
@@ -1712,12 +1726,12 @@ func _objective_met(o: Dictionary, attention: float) -> bool:
 
 ## A2: the teaching skill behind each objective metric.
 const OBJ_SKILL := {
-	"attention_min": "Withitness",
-	"disruptions_max": "Least-intrusive management",
+	"attention_min": "Watching the room",
+	"disruptions_max": "Small fixes first",
 	"composure_min": "Composure",
-	"engaged_min": "Equity of voice",
+	"engaged_min": "Hearing everyone",
 	"waittime_min": "Wait time",
-	"connect_min": "Funds of knowledge",
+	"connect_min": "What they already know",
 }
 
 func _objectives_status(attention: float) -> String:
@@ -1745,9 +1759,16 @@ func _objectives_status(attention: float) -> String:
 		var ok := _objective_met(o, attention)
 		# A2: each objective names the teaching skill it practises, then the rule and count.
 		var focus_tag := ("[color=#f2c14e]%s[/color]" % _bb(tr("RETRY FOCUS  "))) if bool(o.get("retry", false)) else ""
-		rows.append("[cell]%s[/cell][cell]%s%s  %d/%d\n[color=#b9b7a8]%s[/color][/cell]" % [
-			"[color=#7fd08a][lb]OK[rb][/color]" if ok else "[lb]    [rb]", focus_tag,
-			_bb(tr(str(OBJ_SKILL.get(metric, "Practice")))), current, target, _bb(tr(str(o.get("label", metric))))])
+		var goal := tr(str(o.get("label", metric)))
+		if metric == "waittime_min":          # any move counts once you have paused, and "Wait" is also a button
+			goal = tr("Pause 3 seconds before you speak (%d times)") % target
+		elif metric == "engaged_min":
+			goal = tr("Get %d students to show their thinking") % target
+		if metric in ["engaged_min", "waittime_min", "connect_min"]:
+			current = mini(current, target)
+		rows.append("[cell]%s [/cell][cell]%s%s  %s\n[color=#b9b7a8]%s[/color][/cell]" % [
+			"[color=#7fd08a]●[/color]" if ok else "[color=#b9b7a8]○[/color]", focus_tag,
+			_bb(tr(str(OBJ_SKILL.get(metric, "Practice")))), ("%d%%" % current if metric in ["attention_min", "composure_min"] else str(current) if metric == "disruptions_max" else "%d/%d" % [current, target]), _bb(goal)])
 	return "\n".join(lines) + "\n[table=2]" + "".join(rows) + "[/table]"
 
 ## Literal text inside the objectives BBCode ("[OK]", a "[" in a label) must not parse as tags.
@@ -1966,6 +1987,54 @@ func is_walkable(tile: Vector2i) -> bool:
 
 func npc_at(tile: Vector2i) -> Dictionary:
 	return _npcs.get(tile, {})
+
+## Who Z would talk to from here: the one you face, or else the nearest one beside you, also over the
+## front of their desk. Vector2i(-1, -1) when nobody is near, or when you face the board or a shelf.
+func in_reach(from: Vector2i, facing: Vector2i) -> Vector2i:
+	if _npcs.has(from + facing):
+		return from + facing
+	if not Edition.on():                 # the present edition keeps its rule: only the one you face
+		return Vector2i(-1, -1)
+	if _walls.has(from + facing) and Examine.line_for(from + facing, _seats, _walls, _room_style()) != "":
+		return Vector2i(-1, -1)
+	var best := Vector2i(-1, -1)
+	var least := 99.0
+	for d in [Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -2), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 1)]:
+		var cost := Vector2(d).length() - 0.6 * Vector2(d).dot(Vector2(facing))
+		if _npcs.has(from + d) and cost < least:
+			least = cost
+			best = from + d
+	return best
+
+## A small "Z" beside the student you would talk to, so nobody has to guess the distance.
+var _reach_tag: Label = null
+func _show_reach() -> void:
+	if InputFeel.is_touch() or _player == null:
+		return
+	if _reach_tag == null:
+		_reach_tag = Label.new()
+		_reach_tag.text = "Z"
+		_reach_tag.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		_reach_tag.size = Vector2(18, 18)
+		_reach_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_reach_tag.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_reach_tag.z_index = 10
+		_reach_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_reach_tag.add_theme_font_size_override("font_size", 12)
+		_reach_tag.add_theme_color_override("font_color", Color("221a2c"))
+		var key := StyleBoxFlat.new()
+		key.bg_color = Color("ffd34e")
+		key.border_color = Color("221a2c")
+		key.set_border_width_all(2)
+		key.content_margin_top = 0
+		key.content_margin_bottom = 0
+		_reach_tag.add_theme_stylebox_override("normal", key)
+		add_child(_reach_tag)
+	var at := in_reach(_player.current_tile(), _player.facing)
+	_reach_tag.visible = at.x >= 0 and not _lesson_over and not input_locked
+	if at.x >= 0:
+		_reach_tag.position = Vector2(at) * TILE + Vector2(-28, 0)
+		_reach_tag.size = Vector2(18, 18)
 
 ## Z on something that is not a student: a short look at the room. Flavour only.
 func examine(tile: Vector2i) -> void:

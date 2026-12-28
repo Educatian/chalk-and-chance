@@ -11,6 +11,7 @@ signal cell_done
 const Hands = preload("res://scripts/Hands.gd")
 const UiKit = preload("res://scripts/UiKit.gd")
 const UiText = preload("res://scripts/UiText.gd")
+const InputFeel = preload("res://scripts/InputFeel.gd")
 const SIZE := Vector2(928, 204)
 const BAR := Rect2(120, 34, 704, 136)
 const TW := 352                       # the drawing surface, 2 px a texel
@@ -97,7 +98,7 @@ func _ready() -> void:
 		t.size = Vector2(78, 62)
 		if _up == null:
 			_up = t
-			UiKit.style_primary(t, UiText.fs(13))
+			UiKit.style_primary(t, 13)      # "Put it up" does not fit larger
 			t.size = Vector2(78, 62)
 	_ready_up()
 
@@ -376,7 +377,7 @@ func _draw() -> void:
 		if stage == "line":
 			_draw_line_stage(f, line)
 		elif _left == _whole and _sweep < 0.0:
-			_text(f, tr("Drag"), Vector2(BAR.position.x + 90, BAR.get_center().y), 14, Color(line, 0.7))
+			_text(f, tr("Drag" if InputFeel.is_touch() else "Drag, or press Enter"), Vector2(BAR.position.x + (90 if InputFeel.is_touch() else 150), BAR.get_center().y), 14, Color(line, 0.7))
 		_draw_loose(line)
 		return
 	draw_rect(BAR, line, false, 4.0)

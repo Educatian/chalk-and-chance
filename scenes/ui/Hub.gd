@@ -83,7 +83,7 @@ func _build() -> void:
 	xp_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(xp_fill)
 	var xp_txt := Label.new()
-	xp_txt.text = "%d / %d XP" % [GameState.teacher_xp, GameState.xp_for_level(GameState.teacher_level + 1)]
+	xp_txt.text = "%d / %d XP" % [GameState.teacher_xp - GameState.xp_for_level(GameState.teacher_level), GameState.xp_for_level(GameState.teacher_level + 1) - GameState.xp_for_level(GameState.teacher_level)]      # this level, like the bar
 	if GameState.upgrade_points > 0:
 		var pts := tr("%d upgrade point") if GameState.upgrade_points == 1 else tr("%d upgrade points")
 		xp_txt.text = pts % GameState.upgrade_points
@@ -227,7 +227,7 @@ func _door_plan() -> Array:
 		var badge := str(cfg.get("badge", ""))
 		var requires := str(cfg.get("requires", ""))
 		var state := "open"
-		if badge != "" and GameState.has_badge(badge):
+		if GameState.mission_cleared(pick, badge):
 			state = "cleared"
 		elif requires != "" and not GameState.has_badge(requires):
 			state = "locked"
@@ -241,7 +241,7 @@ func _next_mission_id(ids: Array) -> String:
 		var cfg := _load(id)
 		var badge := str(cfg.get("badge", ""))
 		var requires := str(cfg.get("requires", ""))
-		if not (badge != "" and GameState.has_badge(badge)) and (requires == "" or GameState.has_badge(requires)):
+		if not GameState.mission_cleared(id, badge) and (requires == "" or GameState.has_badge(requires)):
 			return id
 	return ""
 
@@ -850,14 +850,7 @@ func _go_import() -> void:
 	SceneRouter.change_scene("res://scenes/ui/ImportLesson.tscn")
 
 func _open_upgrades_or_explain() -> void:
-	if GameState.upgrade_points > 0:
-		_open_upgrades()
-		return
-	_open_notice(
-		"NO UPGRADE POINTS YET",
-		"Level up by clearing missions. Each level gives you one point to put into presence, wait time, or how well you read a room.",
-		"Play the next mission to earn XP, then come back and spend the point."
-	)
+	_open_upgrades()           # also without a point: what you already have is on the shelves
 
 func _open_locked_mission_notice(id: String, cfg: Dictionary) -> void:
 	var required := str(cfg.get("requires", ""))
@@ -1107,7 +1100,7 @@ func _open_upgrades() -> void:
 	overlay.add_child(title)
 
 	var points := Label.new()
-	points.text = "Upgrade Points: %d" % GameState.upgrade_points
+	points.text = "Upgrade Points: %d" % GameState.upgrade_points if GameState.upgrade_points > 0 else "No points right now. Clear a mission to level up and earn one."
 	points.position = Vector2(196, 114)
 	points.size = Vector2(440, 22)
 	points.add_theme_font_size_override("font_size", UiText.fs(14))
@@ -1199,8 +1192,7 @@ func _choose_upgrade(id: String, overlay: Control) -> void:
 		for child in get_children():
 			child.queue_free()
 		_build()
-		if GameState.upgrade_points > 0:
-			_open_upgrades()
+		_open_upgrades()       # stay, so the new rank is seen
 
 func _open_evidence_journal() -> void:
 	var fd := GameState.ui_font_delta()
@@ -1484,7 +1476,7 @@ func _open_leaderboard() -> void:
 		overlay.add_child(empty)
 	else:
 		for i in range(rows.size()):
-			_add_leaderboard_row(overlay, rows[i], i + 1, y + int(i / 2.0) * 86.0)
+			_add_leaderboard_row(overlay, rows[i], i + 1, y + (i if rows.size() <= 4 else int(i / 2.0)) * 86.0, rows.size() <= 4)
 
 	# The class dashboard is for instructors only (learners and the public demo never see it).
 	if Auth.is_instructor():
@@ -1513,19 +1505,20 @@ func _footer_button(text: String, pos: Vector2, callback: Callable) -> Button:
 	b.pressed.connect(callback)
 	return b
 
-func _add_leaderboard_row(overlay: Control, rec: Dictionary, pos: int, y: float) -> void:
-	var x := 72.0 if pos % 2 == 1 else 486.0
-	_pin_paper(overlay, Rect2(x, y, 402, 80), Color("fdf8ea") if pos != 1 else Color("fff1bd"))
+func _add_leaderboard_row(overlay: Control, rec: Dictionary, pos: int, y: float, wide := false) -> void:
+	var x := 72.0 if pos % 2 == 1 or wide else 486.0
+	var w := 816.0 if wide else 402.0       # a few runs get the whole width
+	_pin_paper(overlay, Rect2(x, y, w, 80), Color("fdf8ea") if pos != 1 else Color("fff1bd"))
 
 	var label := Label.new()
 	label.text = tr("#%d  %s   %d points   %s") % [
 		pos,
 		str(rec.get("rank", "-")),
 		int(rec.get("score", 0)),
-		_truncate(str(rec.get("title", "Lesson")), 28),
+		_truncate(UiText.mission_name(str(rec.get("title", "Lesson"))), 60 if wide else 28),
 	]
 	label.position = Vector2(x + 14, y + 7)
-	label.size = Vector2(300, 24)
+	label.size = Vector2(w - 102, 24)
 	label.clip_text = true
 	label.add_theme_font_size_override("font_size", UiText.fs(12))
 	label.add_theme_color_override("font_color", Color(0.95, 0.96, 0.90))
@@ -1536,19 +1529,19 @@ func _add_leaderboard_row(overlay: Control, rec: Dictionary, pos: int, y: float)
 	var focus := HubTraceText.practice(rec)
 	detail.text = (tr("Leveled up.  ") if bool(rec.get("level_up", false)) else "") + (focus if focus != "" else str(rec.get("detail", "")))
 	detail.position = Vector2(x + 14, y + 31)
-	detail.custom_minimum_size = Vector2(300, 0)
+	detail.custom_minimum_size = Vector2(w - 102, 0)
 	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	detail.size = Vector2(300, 48)
+	detail.size = Vector2(w - 102, 48)
 	detail.clip_text = true
 	detail.add_theme_font_size_override("font_size", UiText.fs(11))
 	detail.add_theme_color_override("font_color", Color(0.72, 0.92, 0.78))
 	overlay.add_child(detail)
-	detail.size = Vector2(300, 48)
+	detail.size = Vector2(w - 102, 48)
 	var trace_steps = rec.get("evidence_trace_steps", [])
 	if trace != "" or (typeof(trace_steps) == TYPE_ARRAY and not trace_steps.is_empty()):
 		var trace_btn := Button.new()
 		trace_btn.text = "Trace"
-		trace_btn.position = Vector2(x + 322, y + 9)
+		trace_btn.position = Vector2(x + w - 80, y + 9)
 		trace_btn.size = Vector2(72, HubUi.TAP)
 		trace_btn.add_theme_font_size_override("font_size", UiText.fs(10))
 		trace_btn.pressed.connect(_open_trace_detail.bind(rec))

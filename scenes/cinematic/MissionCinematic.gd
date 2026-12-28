@@ -123,7 +123,7 @@ func _build() -> void:
 	add_child(_caption)
 
 	_hint = Label.new()
-	_hint.text = "Click / Space  »"
+	_hint.text = "Tap  »" if load("res://scripts/InputFeel.gd").is_touch() else "Click / Space  »"
 	_hint.position = Vector2(_vp.x - 190, _vp.y - 22)
 	_hint.size = Vector2(170, 18)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT

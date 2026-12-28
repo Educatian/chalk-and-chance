@@ -28,7 +28,7 @@ static func _title(id: String, fallback := "") -> String:
 ## Only what this device already saved: the lesson finished last, or the one lesson that was
 ## started, and the badges. Empty for someone new, and when the save cannot say which was last.
 ## `save`: another save to read instead of the one in play.
-static func left_off(save := {}) -> String:
+static func left_off(save := {}, fits := Callable()) -> String:
 	var records = save.get("leaderboard_records", []) if not save.is_empty() else GameState.leaderboard_records
 	var attempts = save.get("attempts", {}) if not save.is_empty() else GameState.attempts
 	var badges = save.get("badges", []) if not save.is_empty() else GameState.badges
@@ -47,6 +47,8 @@ static func left_off(save := {}) -> String:
 	var n: int = badges.size() if badges is Array else 0
 	if n > 0:
 		bits.append(_say("badge" if n == 1 else "badges").format({"n": n}))
+		if bits.size() == 2 and fits.is_valid() and not fits.call("  ·  ".join(bits)):
+			bits.pop_back()            # the lesson's whole name before a count cut in half
 	return "  ·  ".join(bits)
 
 static func menu(key: String) -> String:

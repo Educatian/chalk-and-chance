@@ -19,13 +19,13 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_caption = Label.new()
 	_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_caption.add_theme_font_size_override("font_size", 18)
+	_caption.add_theme_font_size_override("font_size", 16)
 	_caption.add_theme_color_override("font_color", Color.WHITE)
 	_caption.add_theme_color_override("font_outline_color", Color(0.03, 0.04, 0.08))
 	_caption.add_theme_constant_override("outline_size", 6)
 	_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_caption)
-	_caption.position = Vector2(262, 146)   # beside the ring, below the meters
+	_caption.position = Vector2(238, 146)   # beside the ring, below the meters
 	_caption.size = Vector2(180, 24)
 	_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 

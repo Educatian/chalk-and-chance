@@ -746,8 +746,8 @@
   "q_quiet": {
    "from": "added",
    "where": "Question, hint",
-   "en": "Nobody answers. Tap a student to call on them.",
-   "ko": "아무도 대답하지 않아요. 학생을 누르면 이름을 불러요."
+   "en": "\"Which is bigger, 1/8 or 1/4?\" Nobody answers. Tap a student.",
+   "ko": "\"1/8이랑 1/4 중에 뭐가 더 클까?\" 아무도 대답하지 않아요. 학생을 눌러요."
   },
   "q_tap": {
    "from": "added",
@@ -788,8 +788,8 @@
   "k_head": {
    "from": "added",
    "where": "Summary, the question",
-   "en": "When nobody answered",
-   "ko": "아무도 대답하지 않았을 때"
+   "en": "The question to the class",
+   "ko": "반 전체에게 한 질문"
   },
   "k_heard": {
    "from": "added",
@@ -989,6 +989,12 @@
    "en": "Work on your own for now. Hand up if you get stuck.",
    "ko": "이제 각자 풀어 보자. 막히면 손 들어."
   },
+  "work_walk_touch": {
+   "from": "added",
+   "where": "While they work",
+   "en": "Tap where you want to go. Stop beside a student to help.",
+   "ko": "가고 싶은 곳을 누르면 걸어가요. 학생 곁에 서면 도와줄 수 있어요."
+  },
   "work_walk": {
    "from": "added",
    "where": "While they work",
@@ -1100,13 +1106,13 @@
   "v_bell": {
    "from": "added",
    "where": "Ending",
-   "en": "{name} was still waiting when the bell rang.",
+   "en": "{name} still needed you when the bell rang.",
    "ko": "종이 울릴 때 {name}가 아직 기다리고 있었어요."
   },
   "v_bell_two": {
    "from": "added",
    "where": "Ending",
-   "en": "{name} were still waiting when the bell rang.",
+   "en": "{name} still needed you when the bell rang.",
    "ko": "종이 울릴 때 {name}가 아직 기다리고 있었어요."
   },
   "r_more": {
@@ -1282,6 +1288,12 @@
    "where": "While they work",
    "en": "Left and right choose, Enter does it. Up or down walks away.",
    "ko": "왼쪽, 오른쪽으로 고르고 엔터로 해요. 위, 아래를 누르면 자리를 떠요."
+  },
+  "v_nod_with": {
+   "from": "added",
+   "where": "Ending",
+   "en": "You helped with the page and ticked it, and {name} kept going.",
+   "ko": "종이를 도와주고 확인 표시를 하자 {name}가 이어서 했어요."
   },
   "v_nod_over": {
    "from": "added",

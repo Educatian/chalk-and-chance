@@ -7,6 +7,7 @@ const UiText = preload("res://scripts/UiText.gd")
 ##   CoachCard.open(parent, moves, scenario_id, on_rehearse, on_continue)
 
 const CoachFeedback = preload("res://scripts/CoachFeedback.gd")
+const ModeReview = preload("res://scripts/ModeReview.gd")
 const UiKit = preload("res://scripts/UiKit.gd")
 const Crisp = preload("res://scripts/Crisp.gd")
 const HubUi = preload("res://scenes/ui/HubUi.gd")
@@ -133,10 +134,16 @@ func _build(moves: Array, scenario_id: String, on_rehearse: Callable, on_continu
 			y += 86.0
 		var grow: Dictionary = fb.get("grow", {})
 		if not grow.is_empty():
-			var head := "%s  ·  %s  ->  try %s" % [grow["when"], grow["label"], grow.get("better_label", "")]
-			if str(grow.get("note", "")) != "":
-				head += "   (%s)" % str(grow["note"])
-			var body := str(grow["text"])
+			var head := tr("%s  ·  %s  ->  try %s") % [tr(str(grow["when"])), tr(str(grow["label"])), tr(str(grow.get("better_label", "")))]
+			if str(grow.get("better", "")) == str(grow.get("tag", "-")):      # "Wait -> try Wait" says nothing
+				head = "%s  ·  %s  ->  the same move, a little longer" % [grow["when"], grow["label"]] if str(grow["tag"]) == "wait" else "%s  ·  %s  ->  the same move, another way" % [grow["when"], grow["label"]]
+			var body := tr(str(grow["text"]))
+			var note := str(grow.get("note", ""))
+			for k in ModeReview.PLAIN:                  # the record's wording, in plain words
+				if note.begins_with(k):
+					note = ModeReview.PLAIN[k]
+			if note != "":
+				body += " (" + tr(note) + ")"
 			_sections.append(_section(Vector2(230, y), "TRY INSTEAD", head, body, str(grow.get("starter", "")), Color(0.98, 0.82, 0.30)))
 			y += 118.0
 		var ways: Array = fb.get("ways", [])

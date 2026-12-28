@@ -82,10 +82,11 @@ func _leaves(x: float, foot: float) -> void:
 		add_child(more)
 
 func _menu(x: float, y: float, large: bool) -> void:
-	var note := TitleLines.left_off()     # someone coming back sees where they were
+	var fits := func(s: String) -> bool: return Kit.width(s, false) <= 198.0
+	var note := TitleLines.left_off({}, fits)     # someone coming back sees where they were
 	var earlier := Edition.earlier_game() if Edition.offered() else {}
 	if note == "" and not earlier.is_empty():
-		note = TitleLines.left_off(earlier)
+		note = TitleLines.left_off(earlier, fits)
 	var ko := TranslationServer.get_locale().begins_with("ko")
 	var play := Kit.key(self, ("play_note" if note != "" else "play") + ("_ko" if ko else "_en"), x - 3.0, y, "Play", 0.0, 4.0, false)      # logged on arrival, below: the record reads as it always has
 	play.pressed.connect(func():

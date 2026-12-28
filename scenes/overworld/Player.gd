@@ -346,6 +346,9 @@ func _try_interact() -> void:
 	if overworld == null:
 		return
 	var target := current_tile() + facing
+	var near: Vector2i = overworld.in_reach(current_tile(), facing) if overworld.has_method("in_reach") else target
+	if near.x >= 0:
+		target = near
 	var npc: Dictionary = overworld.npc_at(target)
 	Telemetry.log_player_movement("interact", {
 		"from": _tile_dict(current_tile()),

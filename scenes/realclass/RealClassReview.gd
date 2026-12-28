@@ -216,6 +216,9 @@ func visits() -> Array:
 					key = "v_going" if e["going"] and not after.is_empty() and after[0]["what"] == "done" else "v_left"
 				elif e["what"] == "tick":
 					key = ("v_nod" if int(e["over"]) == 0 else "v_nod_over") if e["right"] else "v_tick"
+					var began: Array = _work.log.filter(func(d): return d["who"] == e["who"] and d["what"] in ["hand", "stuck"] and d["t"] <= e["t"])
+					if key == "v_nod" and not began.is_empty() and began[-1]["kind"] != "fine":      # it was not fine before you came
+						key = "v_nod_with"
 				elif int(e.get("over", 0)) > 0:
 					key = "v_over"
 				for i in range(said.size() - 1, -1, -1):
@@ -229,7 +232,7 @@ func visits() -> Array:
 				t = Lines.say("v_down").format({"name": name_, "s": int(e["wait"])})
 			_:
 				continue
-		said.append({"t": e["t"], "text": t, "noise": e["what"] == "down", "who": e["who"]})
+		said.append({"t": e["t"], "text": t, "noise": false, "hand": e["what"] == "down", "who": e["who"]})
 	return said
 
 func _sheet(head: String) -> void:
@@ -271,7 +274,9 @@ func _fill() -> void:
 			var mark := Control.new()                     # the same marks as on the strip above
 			mark.position = Vector2(LEFT, _y)
 			mark.draw.connect(func():
-				if d["noise"]:
+				if d.get("hand", false):
+					mark.draw_rect(Rect2(1, 6, 11, 11), Color("e3a833"))       # yellow, like the raised hands above
+				elif d["noise"]:
 					mark.draw_rect(Rect2(1, 6, 11, 11), NOISE)
 				else:
 					mark.draw_colored_polygon(PackedVector2Array([Vector2(1, 16), Vector2(12, 16), Vector2(6.5, 7)]), DID))

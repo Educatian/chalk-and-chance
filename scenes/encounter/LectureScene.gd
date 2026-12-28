@@ -22,6 +22,7 @@ const CompactButtonStyle = preload("res://scenes/encounter/CompactButtonStyle.gd
 const InputFeel = preload("res://scripts/InputFeel.gd")
 const Hands = preload("res://scripts/Hands.gd")
 const ChalkBar = preload("res://scenes/encounter/hands/ChalkBar.gd")
+const TeacherTalk = preload("res://scripts/TeacherTalk.gd")
 const TurnBeat = preload("res://scripts/TurnBeat.gd")
 const UI_SCALE := 2.0
 const ITEM_W := 33.0
@@ -211,6 +212,7 @@ func _read_persona(pid: String) -> Dictionary:
 func _build_ui() -> void:
 	_plate("plate", Rect2(4, 2, 472, 17))
 	_plate("plate", Rect2(4, 21, 472, 25))
+	_plate("plate", Rect2(387, 19, 89, 36))        # the two buttons are taller than the bar: their own piece of it
 	_plate("speech", Rect2(6, 164, 468, 42))
 	_plate("plate", Rect2(6, 207, 468, 20))
 	_title = _label(UiText.mission_name(str(scenario.get("title", "Lesson"))), Vector2(10, 4), UiText.S_TITLE, Color(0.97, 0.93, 0.85))
@@ -323,6 +325,7 @@ func _build_ui() -> void:
 		_buttons[0].grab_focus.call_deferred()
 
 	_text_input = LineEdit.new()
+	_text_input.keep_editing_on_text_submit = true      # the next sentence can be typed at once
 	_text_input.position = Vector2(6, 229)
 	_text_input.size = Vector2(room - 98.0, 32)
 	_text_input.placeholder_text = "Type what you'd say to the class."
@@ -341,6 +344,7 @@ func _build_ui() -> void:
 	_mic_btn.tooltip_text = "Speak teacher talk" if VoiceInput.is_supported() else "Voice input is not supported in this browser."
 	_mic_btn.pressed.connect(_start_voice_input)
 	_layer.add_child(_mic_btn)
+	_mic_btn.size = Vector2(46, 32)
 
 	_send_btn = Button.new()
 	_send_btn.text = "Say"
@@ -543,6 +547,10 @@ func _make_bar(key: String, name_txt: String, col: int, c: Color) -> void:
 	var l := _label(name_txt, Vector2(x, 24), UiText.S_CAPTION, Color("e6e2d2"))
 	l.size = Vector2(68, 10)
 	l.clip_text = true
+	var px: int = l.get_theme_font_size("font_size")
+	while px > 6 and l.get_theme_default_font().get_string_size(tr(name_txt), HORIZONTAL_ALIGNMENT_LEFT, -1, px * int(UI_SCALE)).x > 64.0 * UI_SCALE:
+		px -= 1                                    # a gap before the next label, also with large text
+	l.add_theme_font_size_override("font_size", px)
 	var trough := Panel.new()
 	trough.add_theme_stylebox_override("panel", UiKit.trough())
 	trough.position = Vector2(x - 1, 35); trough.size = Vector2(BAR_W + 2, BAR_H + 2)
@@ -579,8 +587,8 @@ func _process(_delta: float) -> void:
 		_wait_label.text = _wait_label_text(frac >= 1.0)
 
 func _wait_label_text(ready: bool) -> String:
-	var seconds := float(GameState.wait_threshold_ms()) / 1000.0
-	return ("Wait %.2fs: READY" if ready else "Wait %.2fs before Question") % seconds
+	var seconds := String.num(float(GameState.wait_threshold_ms()) / 1000.0, 2).trim_suffix(".0")
+	return ("Wait %ss: READY" if ready else "Wait %ss before Question") % seconds
 
 func _select(i: int) -> void:
 	sel = i
@@ -600,6 +608,7 @@ func _toggle_input_mode() -> void:
 		_mic_btn.visible = _type_mode
 	if _type_mode:
 		_result.text = "Type what you'd say. The game picks the closest lecture move."
+		_outcome_chip.visible = false          # the last verdict is not about these words
 		_text_input.grab_focus()
 	elif not _buttons.is_empty():
 		_buttons[0].grab_focus()
@@ -618,10 +627,39 @@ func _on_type_submit() -> void:
 	var line := _text_input.text.strip_edges()
 	if line == "":
 		return
+	var odd := not TeacherTalk.makes_sense(line, students.map(func(s): return s["name"]))
+	if odd or Edition.on() and TeacherTalk.settles(line) and not line.contains("?"):      # no turn is spent on it
+		_result.text = "They didn't catch that. Say it as you would in class." if odd else "This lesson has no move for that. Teach, ask, wait or check."
+		_outcome_chip.visible = false
+		Sfx.play("bump", -6.0)
+		_text_input.select_all()
+		return
 	_text_input.clear()
 	_next_input_mode = "free_text"
 	_next_free_text = line
+	var named := _named_in(line)
+	if named >= 0:
+		_select(named)
 	_on_move(_classify_lecture_text(line))
+
+## What a student who follows says about the figure that is on the board right now.
+func _answer(who: String) -> String:
+	if not _row.board.fractions or _row.board.parts == 0 or not Edition.on():
+		return "%s answers. They're with you." % who
+	var f: Array = _row.board.current()
+	var n := students.filter(func(s): return s.get("called", false)).size()
+	return [tr("%s: \"That's %d/%d. %d shaded, and %d parts in all.\"") % [who, f[0], f[1], f[0], f[1]],
+		tr("%s: \"%d/%d. The top number counts the shaded parts.\"") % [who, f[0], f[1]],
+		tr("%s: \"I think %d/%d. The parts are all the same size.\"") % [who, f[0], f[1]]][(n - 1) % 3]
+
+## "Diego, how did you get that?" asks Diego, whoever was highlighted before.
+func _named_in(line: String) -> int:
+	for i in range(students.size()):
+		var who := str(students[i]["name"])
+		var re := RegEx.create_from_string("(?i)(^|[^\\p{L}])" + who + ("" if who.unicode_at(0) > 0x7f else "($|[^\\p{L}])"))
+		if re != null and re.search(line) != null:
+			return i
+	return -1
 
 func _classify_lecture_text(text: String) -> String:
 	var t := text.to_lower()
@@ -691,6 +729,7 @@ func _on_move(tag: String) -> void:
 			var s: Dictionary = students[sel]
 			if s.get("called", false):
 				comprehension = clampf(comprehension + 2.0, 0.0, 100.0)
+				_dialogue.text = "%s answers again. The others just listen." % s["name"]
 				_result.text = "Question -> %s  |  Comprehension +2  |  repeated call" % s["name"]
 				_coach.text = "Coach Vee: you've already heard from %s. Spread it to the back rows." % s["name"]
 			else:
@@ -705,7 +744,7 @@ func _on_move(tag: String) -> void:
 					_coach.text = "Coach Vee: %s is behind. Re-explain before pressing on." % s["name"]
 					_react(sel, "confused", "question")
 				else:
-					_dialogue.text = "%s answers. They're with you." % s["name"]
+					_dialogue.text = _answer(str(s["name"]))
 					_coach.text = "Coach Vee: nice check%s." % (" (and you waited)" if wait_ok else "")
 					_react(sel, "excited", "exclaim")
 		"wait":
@@ -713,6 +752,10 @@ func _on_move(tag: String) -> void:
 			_dialogue.text = "You pause and give them a few seconds."
 			_result.text = "Pause done. Ask your question."
 			_coach.text = "Coach Vee: more of them are thinking now. Ask."
+			if not wait_ok:      # it is marked "not yet", so the words must not say it is done
+				_dialogue.text = "You pause, but not for long."
+				_result.text = "Too short. Let the wait bar fill, then press Wait."
+				_coach.text = "Coach Vee: give them the whole pause. The bar shows when."
 		"reexplain":
 			var old_comp2 := comprehension
 			consec_present = 0
@@ -722,6 +765,9 @@ func _on_move(tag: String) -> void:
 			_dialogue.text = "You re-explain the tricky step a different way."
 			_result.text = "Comprehension %s  |  you caught it" % _signed(int(round(comprehension - old_comp2)))
 			_coach.text = "Coach Vee: you saw they were lost and fixed it."
+			if Edition.on() and not _lecture_move_productive(tag, wait_ok, gap):      # marked "not yet": say why
+				_result.text = "Comprehension %s  |  most of them had it already" % _signed(int(round(comprehension - old_comp2)))
+				_coach.text = "Coach Vee: most of them had it. Keep this for when they look lost."
 			_react_many("excited", "exclaim", 3)
 		"poll":
 			var old_comp3 := comprehension
@@ -777,6 +823,8 @@ func _on_move(tag: String) -> void:
 	}
 	ev.merge(_last_evidence)
 	Telemetry.log_event(ev)
+	if free_text != "" and tag != "ask":      # shown only: what you typed stays out of the record's reaction line
+		_dialogue.text = tr("You say: \"%s\"") % free_text
 	_refresh()
 	_check_end()
 	if not _over:
@@ -1017,6 +1065,7 @@ func _finish(won: bool) -> void:
 		var cleared := not Edition.on() or Edition.clears(GameState._rank_for_score(int(round(comprehension + attention + composure * 0.5 + progress * 0.5))))
 		if badge != "" and cleared:
 			reward = GameState.award_badge(badge)
+			GameState.note_cleared(str(Game.current_scenario_id))
 			if bool(reward.get("level_up", false)):
 				_result.text = "Level %d reached. Upgrade point earned." % int(reward.get("level_after", GameState.teacher_level))
 		if _practice_goal_active:
@@ -1091,7 +1140,7 @@ func _refresh() -> void:
 	if sel >= 0 and sel < students.size():
 		var s: Dictionary = students[sel]
 		_row.select(sel)
-		_title.text = tr("%s   Next question: %s") % [UiText.mission_name(str(scenario.get("title", "Lesson"))), s["name"]]
+		_title.text = tr("%s   Already asked: %s" if s.get("called", false) else "%s   Next question: %s") % [UiText.mission_name(str(scenario.get("title", "Lesson"))), s["name"]]
 
 func _set_fill(key: String, frac: float) -> void:
 	var fill: ColorRect = _bars.get(key, null)

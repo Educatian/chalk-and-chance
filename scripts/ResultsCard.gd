@@ -154,7 +154,10 @@ static func build(parent: Node, data: Dictionary) -> Control:
 	var items = rw.get("items", {})
 	if typeof(items) == TYPE_DICTIONARY:
 		for id in items.keys():
-			if int(items[id]) > 0 and rx < r.end.x - 120:
+			if int(items[id]) > 0:
+				if rx > r.end.x - 120:                  # no room left on this line
+					rx = x0 + 156.0
+					y += 32.0
 				rx = _icon_chip(root, Items.icon_for(str(id)), TranslationServer.translate("%s x%d") % [Items.short_name_for(str(id)), int(items[id])], Vector2(rx, y))
 	for e in rw.get("extra", []):
 		rx = _icon_chip(root, ICONS["right"], str(e), Vector2(rx, y))
@@ -279,7 +282,7 @@ static func _icon_chip(root: Control, icon: String, text: String, pos: Vector2) 
 
 static func _label(root: Control, text: String, pos: Vector2, size: Vector2, fs: int, color: Color, wrap := false) -> Label:
 	var l := Label.new()
-	l.text = text
+	l.text = str(TranslationServer.translate(text)).replace("->", "→") if text.contains("->") else text
 	l.position = pos
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if wrap:

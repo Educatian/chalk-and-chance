@@ -95,6 +95,7 @@ func _ask() -> void:
 		if i == 0:
 			b.grab_focus()
 	_line = LineEdit.new()
+	_line.keep_editing_on_text_submit = true
 	_line.placeholder_text = "Or type what you'd say now..."
 	_line.add_theme_font_size_override("font_size", UiText.fs(14))
 	_line.position = Vector2(24, 312)

@@ -3,6 +3,7 @@ extends "res://scenes/realclass/RealClass.gd"
 ## needs a hand, somebody else starts talking, and while you bend over one page the rest carries on.
 ## What you cannot see shows as a mark at the edge of the picture, and you hear it from that side.
 ## Same mode, same rules for the talker, same agreements; no score, no fail, nothing sent anywhere.
+const InputFeel = preload("res://scripts/InputFeel.gd")
 const WorkModel = preload("res://scripts/realclass/WorkModel.gd")
 const WorkRoom = preload("res://scenes/realclass/WorkRoom.gd")
 const PageSheet = preload("res://scenes/realclass/PageSheet.gd")
@@ -100,7 +101,7 @@ func _agreed(what: Array) -> void:
 	while _bubbles.has("teacher"):                 # one thing at a time
 		await _wait(0.2)
 	if not over and helping == "" and not _moved:
-		_tell_hint(Lines.say("work_walk"))
+		_tell_hint(Lines.say("work_walk" if not InputFeel.is_touch() else "work_walk_touch"))
 
 func _show_ledge(on: bool) -> void:
 	for c in _ledge:
@@ -162,7 +163,7 @@ func _process(dt: float) -> void:
 		(_tray[id] as Button).disabled = busy != "" or target == "" or _room.out != "" and (id == "job" or target == _room.out)
 	if _signal_b != null:
 		_signal_b.disabled = _signal_off > 0.0 or not model.phase in ["calm", "loud", "stopping"]
-	if _hint.visible and _hint.text == Lines.say("work_walk") and _moved and model.t > 5.0:
+	if _hint.visible and _hint.text == Lines.say("work_walk" if not InputFeel.is_touch() else "work_walk_touch") and _moved and model.t > 5.0:
 		_tell_hint("")
 	_place_bubbles()
 	_look_round()

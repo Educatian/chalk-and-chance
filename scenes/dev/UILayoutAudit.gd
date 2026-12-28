@@ -87,6 +87,9 @@ func _run_suite(prefix: String, large_text: bool) -> void:
 	GameState.teacher_xp = 260
 	GameState.teacher_level = 2
 	GameState.upgrade_points = 1
+	for it in ["breathing_reset", "quiet_signal", "noticing_lens", "wait_meter_pin"]:   # a full bag: the item row once lay on "Leave"
+		GameState.inventory[it] = 2
+		GameState.equip_item(it)
 	GameState.leaderboard_records = [
 		{"rank": "A", "score": 236, "title": "Intro to Fractions", "detail": "Comp 85%  Attention 91%  Progress 100%", "level_up": true,
 			"coach_focus": "Formative check 46%", "coach_next": "Practice: Formative 46% -> Check before presenting again",

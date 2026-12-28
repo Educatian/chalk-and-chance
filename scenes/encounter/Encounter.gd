@@ -334,8 +334,11 @@ func _refresh_intro() -> void:
 	if _student_name_label != null:
 		_student_name_label.text = display_name
 	if opening_line != "":
-		_set_dialogue("%s: \"%s\"" % [display_name, opening_line])
-		TTSClient.speak(persona_id, opening_line, "neutral")
+		if opening_line.begins_with("("):                # what you see, not what they say
+			_set_dialogue("%s: %s" % [display_name, tr(opening_line)])
+		else:
+			_set_dialogue("%s: \"%s\"" % [display_name, opening_line])
+			TTSClient.speak(persona_id, opening_line, "neutral")
 	_update_portrait("neutral")
 
 func _refresh_backdrop() -> void:
@@ -496,6 +499,7 @@ func _build_ui() -> void:
 
 	# Free-text input (hidden until the player toggles to Type mode), sharing the move row.
 	_text_input = LineEdit.new()
+	_text_input.keep_editing_on_text_submit = true      # the next sentence can be typed at once
 	_text_input.position = Vector2(8, 228)
 	_text_input.size = Vector2(270, 31)
 	_text_input.placeholder_text = "Type what you'd say..."
@@ -941,6 +945,10 @@ func _on_type_submit(text: String = "") -> void:
 	var line := (text if text != "" else (_text_input.text if _text_input != null else "")).strip_edges()
 	if line == "":
 		return
+	if not load("res://scripts/TeacherTalk.gd").makes_sense(line, [display_name]):      # no turn is spent on it
+		_result.text = "They didn't catch that. Say it as you would in class."
+		Sfx.play("bump", -6.0)
+		return
 	if _text_input != null:
 		_text_input.clear()
 	_dispatch_move("", line)
@@ -1002,6 +1010,8 @@ func _maybe_prompt_notice() -> void:
 		return
 	if _notice_panel != null and _notice_panel.visible:
 		(_notice_panel.get_node("Q") as Label).text = tr("Read %s first: what do you notice?") % display_name
+		return
+	if _ed != null and _shown_emotion == "neutral":      # a calm face shows nothing yet: no fair question
 		return
 	var truth: Array = Tuning.NOTICE_TRUTH.get(_shown_emotion, ["distracted"])
 	var cat := str(truth[0])
@@ -1133,7 +1143,8 @@ func _on_reply(resp: Dictionary) -> void:
 		deltas["understanding"] = credit
 		_refresh_meters()
 		if str(fit["fit"]) == "early":
-			resp["coach_tip"] = "%s is the right idea for %s, just not yet: %s." % [tag0.capitalize(), display_name, str(fit["note"]).trim_prefix("right idea, too early: ")]
+			resp["coach_tip"] = tr("%s is the right idea for %s, just not yet: first %s.") % [tr(tag0.capitalize()), display_name,
+				tr(" or ").join(Array(str(fit["note"]).get_slice("first ", 1).split(" or ")).map(func(s): return tr(str(s))))]
 			_set_coach("Coach Vee: " + str(resp["coach_tip"]))
 	_last_fit = fit
 	_update_contingency(targets, tag0)
@@ -1552,7 +1563,7 @@ func _result_text(tag: String, targets: bool, wait_ok: bool, deltas: Dictionary)
 	elif fit_kind == "early":
 		parts.append("Right idea, too early")
 	elif tag != "":
-		parts.append("Not the move %s needs yet" % display_name)
+		parts.append("Good pause. Now ask %s something" % display_name if tag == "wait" else "Not the move %s needs yet" % display_name)
 	if _last_input_mode == "free_text":
 		parts.append("read as %s" % tag.capitalize())
 	# Each part is its own catalogue key; the joined line would match none.
@@ -1893,7 +1904,7 @@ func _float_meter_deltas(before: Dictionary) -> void:
 ## readers are never stuck watching text trickle in. Handled in _input so the same press
 ## does not also fire the focused move button. Typing in the free-text box is left alone.
 func _input(event: InputEvent) -> void:
-	if not InputFeel.is_skip_press(event):
+	if not InputFeel.is_skip_press(event) or _ed != null and event is InputEventKey and event.keycode == KEY_ESCAPE:
 		return
 	if event is InputEventKey and _text_input != null and _text_input.has_focus():
 		return
@@ -1915,6 +1926,13 @@ func _input(event: InputEvent) -> void:
 
 ## Number keys 1-8 choose a move directly (menu mode only).
 func _unhandled_key_input(event: InputEvent) -> void:
+	if _ed != null and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+		if _type_mode:
+			_toggle_input_mode()
+		else:
+			_ed.leave()               # the same as its Leave button
+		get_viewport().set_input_as_handled()
+		return
 	if _notice_panel != null and _notice_panel.visible:
 		if InputFeel.press_hotkey(_notice_btns, event):
 			get_viewport().set_input_as_handled()
