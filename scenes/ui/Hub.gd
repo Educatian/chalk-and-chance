@@ -95,18 +95,18 @@ func _build() -> void:
 	add_child(xp_txt)
 
 	var earned_n := 0
-	for b0 in ["routine", "echo", "balance", "mirror", "insight"]:
+	for b0 in BadgeMoment.ORDER:
 		if GameState.has_badge(b0):
 			earned_n += 1
 	var bcap := Label.new()
-	bcap.text = "Badges %d/5" % earned_n
+	bcap.text = "Badges %d/%d" % [earned_n, BadgeMoment.ORDER.size()]
 	bcap.position = Vector2(16, 28)
 	bcap.size = Vector2(100, 18)
 	bcap.add_theme_font_size_override("font_size", UiText.fs(12))
 	bcap.add_theme_color_override("font_color", Color("d5dedb"))
 	add_child(bcap)
 	var bx := 188.0
-	for bid in ["routine", "echo", "balance", "mirror", "insight"]:
+	for bid in BadgeMoment.ORDER:
 		var got := GameState.has_badge(bid)
 		var icon := TextureRect.new()
 		icon.texture = Art.tex("res://assets/ui/badge_%s.png" % bid)
@@ -119,7 +119,7 @@ func _build() -> void:
 		icon.mouse_filter = Control.MOUSE_FILTER_PASS
 		add_child(icon)
 		icon.size = Vector2(20, 20)
-		bx += 27.0
+		bx += 22.4
 
 	var commands := [
 		["Schedule", _open_schedule, "Every mission on one page."],
@@ -684,8 +684,10 @@ func _scenario_adaptive_text(cfg: Dictionary) -> String:
 	var d := Game.adaptive_difficulty(_scenario_skill_focus(cfg))
 	var p := int(round(float(d.get("prob", 0.5)) * 100.0))
 	var evidence := int(d.get("evidence", 0))
-	return "%s, from %d past moves. You're at %d%%." % [
-		Game.adaptive_difficulty_label(d),
+	if evidence < 3:                                     # the 50% it starts from says nothing about the player
+		return tr("%s. It adjusts once you've tried moves like these.") % tr(Game.adaptive_difficulty_label(d))
+	return tr("%s. It's set from the %d moves like these you've made: about %d%% should land.") % [
+		tr(Game.adaptive_difficulty_label(d)),
 		evidence,
 		p,
 	]

@@ -43,7 +43,7 @@
         {"speaker": "you", "text": "Three seconds. It's going to feel like forever."}
       ],
       "outro_win": {"speaker": "vee", "mood": "proud", "text": "You waited long enough for the quiet ideas to come out. Did you see {sam_withdrawn}'s face?", "fallback": "You waited long enough for the quiet ideas to come out. Did you see their faces?"},
-      "outro_retry": {"speaker": "vee", "mood": "thinking", "text": "{talia_dominator} steered the whole thing today. Wait longer, and you decide who talks.", "fallback": "One loud voice steered the whole thing today. Wait longer, and you decide who talks."}
+      "outro_retry": {"speaker": "vee", "mood": "thinking", "text": "{talia_dominator} will take every silence you don't hold. Wait longer, and you decide who talks.", "fallback": "The loudest voice takes every silence you don't hold. Wait longer, and you decide who talks."}
     },
     "reading_main_idea": {
       "chapter": 4, "month": "LATE OCTOBER", "region": "Questioning Forest", "title": "The Whole Point",
@@ -54,7 +54,7 @@
         {"speaker": "vee", "mood": "neutral", "text": "Don't hand them the main idea. Ask how they got theirs, then build on it."}
       ],
       "outro_win": {"speaker": "vee", "mood": "proud", "text": "They got to the main idea on their own. You just kept asking."},
-      "outro_retry": {"speaker": "vee", "mood": "thinking", "text": "You told them the main idea. Next time, ask them how they got theirs first."}
+      "outro_retry": {"speaker": "vee", "mood": "thinking", "text": "Not quite there yet. Next time, ask them how they got their main idea before you say anything about it."}
     },
     "culturally_responsive_intro": {
       "chapter": 5, "month": "NOVEMBER", "region": "Questioning Forest", "title": "Know Them First",

@@ -1,4 +1,5 @@
 extends Node2D
+const BadgeMoment = preload("res://scenes/ui/BadgeMoment.gd")
 const Content = preload("res://scripts/Content.gd")
 const Cast = preload("res://scripts/Cast.gd")
 const Edition = preload("res://scripts/Edition.gd")
@@ -650,7 +651,7 @@ func _add_rect(pos: Vector2, size: Vector2, color: Color, z: int) -> void:
 
 ## Shows earned badges as icons in the top-right (GAME_CONCEPT.md gym-badge progression).
 func _add_badge_strip() -> void:
-	var order := ["routine", "echo", "balance", "mirror", "insight"]
+	var order := BadgeMoment.ORDER
 	var got := order.filter(func(b): return GameState.has_badge(b)).size()
 	if got > 0:
 		_hud_plate(Vector2(DESIGN.x - 14.0 - got * 23.0, 3), Vector2(got * 23.0 + 10.0, 34), Color.WHITE, "plate")

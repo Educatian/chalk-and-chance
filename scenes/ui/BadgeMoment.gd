@@ -5,7 +5,9 @@ const Art = preload("res://scripts/Art.gd")
 const UiKit = preload("res://scripts/UiKit.gd")
 const UiText = preload("res://scripts/UiText.gd")
 const PIXEL := "res://ui/fonts/Galmuri11-Bold.ttf"
-const RIM := {"routine": "46a5a4", "echo": "4b64c4", "balance": "57a052", "mirror": "a072b5", "insight": "f0bd4a"}
+const RIM := {"routine": "46a5a4", "echo": "4b64c4", "balance": "57a052", "mirror": "a072b5", "bridge": "c2453c", "insight": "f0bd4a"}
+## Every badge a lesson or a talk can give, in the order they are shown.
+const ORDER := ["routine", "echo", "balance", "mirror", "bridge", "insight"]
 
 static var _badges_seen = null       # what this visit has already celebrated (never saved)
 static var _level_seen := 0

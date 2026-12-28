@@ -116,7 +116,7 @@ func _on_sample() -> void:
 	if FileAccess.file_exists(path):
 		var f := FileAccess.open(path, FileAccess.READ)
 		if f != null:
-			_text.text = f.get_as_text()
+			_text.text = f.get_as_text().replace("**", "").replace("## ", "").replace("# ", "")
 			f.close()
 			_status.text = "Loaded the sample plan."
 
@@ -167,6 +167,11 @@ func _on_ai_completed(result: int, code: int, _headers: PackedStringArray, body:
 
 func _go_preview(scenario: Dictionary) -> void:
 	SceneRouter.change_scene("res://scenes/ui/PreviewScenario.tscn", {"scenario": scenario})
+
+func _unhandled_input(e: InputEvent) -> void:
+	if e.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		_on_back()
 
 func _on_back() -> void:
 	SceneRouter.change_scene("res://scenes/ui/Hub.tscn")

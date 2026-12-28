@@ -79,6 +79,9 @@ func _scan_scenario(path: String, cfg: Dictionary) -> void:
 		_issue("%s unknown badge: %s" % [id, badge])
 	else:
 		_badges_defined[badge] = true
+		_check_asset(id, "badge picture", "res://assets/ui/badge_%s.png" % badge)
+		if not (badge in load("res://scenes/ui/BadgeMoment.gd").ORDER):
+			_issue("%s badge has no place in the badge row: %s" % [id, badge])
 	var requires := str(cfg.get("requires", ""))
 	if requires != "" and not (requires in BADGES):
 		_issue("%s requires unknown badge: %s" % [id, requires])
