@@ -1,0 +1,422 @@
+{
+ "misconception": {
+  "elicit": [
+   [
+    "I just looked at the bigger number and went with that.",
+    "그냥 더 큰 숫자를 보고 골랐어요."
+   ],
+   [
+    "That's the rule, isn't it? That's what I used.",
+    "그게 규칙 아니에요? 저는 그걸 썼는데요."
+   ]
+  ],
+  "extend": [
+   [
+    "It works for this one. Doesn't it work for all of them?",
+    "이건 되는데요. 다른 것도 다 되는 거 아니에요?"
+   ],
+   [
+    "Huh. If I draw it, it doesn't look like what I wrote.",
+    "어, 그려 보니까 제가 쓴 거랑 달라 보여요."
+   ]
+  ],
+  "revoice": [
+   [
+    "Yeah. When you say it, it sounds a little weird, though.",
+    "네. 근데 선생님이 말하니까 좀 이상하게 들려요."
+   ],
+   [
+    "Right, that's my rule.",
+    "맞아요, 그게 제 규칙이에요."
+   ]
+  ],
+  "wait": [
+   [
+    "...so the bigger number... hmm.",
+    "...그러니까 더 큰 숫자가... 음."
+   ],
+   [
+    "...wait, that can't be right, can it?",
+    "...잠깐, 이게 맞을 리가 없는데요?"
+   ]
+  ]
+ },
+ "dominator": {
+  "elicit": [
+   [
+    "Easy. I did it in my head. Want me to tell everybody?",
+    "쉬워요. 머릿속으로 했어요. 다 같이 듣게 말할까요?"
+   ],
+   [
+    "I already told them. It's what I said first.",
+    "벌써 말해 줬는데요. 제가 처음에 말한 거예요."
+   ]
+  ],
+  "extend": [
+   [
+    "I know that one too. ...Okay, give me a second.",
+    "그것도 알아요. ...음, 잠깐만요."
+   ],
+   [
+    "Can I just show it on the board?",
+    "그냥 칠판에 보여 주면 안 돼요?"
+   ]
+  ],
+  "revoice": [
+   [
+    "Exactly. That's what I've been saying.",
+    "그거예요. 아까부터 그 말 했잖아요."
+   ],
+   [
+    "Yes! See, you get it.",
+    "네! 거봐요, 선생님은 알아듣잖아요."
+   ]
+  ],
+  "wait": [
+   [
+    "...what? Is somebody else going to answer?",
+    "...왜요? 다른 애가 대답해요?"
+   ],
+   [
+    "...okay. I'll let them go first.",
+    "...알았어요. 먼저 하라고 할게요."
+   ]
+  ]
+ },
+ "off_task": {
+  "elicit": [
+   [
+    "Which one are we on? Oh. That one.",
+    "지금 몇 번 해요? 아, 그거요."
+   ],
+   [
+    "I did the first part, and then I sort of stopped.",
+    "앞부분은 했는데요, 그다음엔 좀 멈췄어요."
+   ]
+  ],
+  "extend": [
+   [
+    "Is this the last one? Okay, let me look.",
+    "이게 마지막이에요? 네, 볼게요."
+   ],
+   [
+    "Hm. I'd have to go back and read it again.",
+    "음. 다시 읽어 봐야 할 것 같아요."
+   ]
+  ],
+  "revoice": [
+   [
+    "I said that? Yeah, I guess I did.",
+    "제가 그렇게 말했어요? 네, 그런 것 같아요."
+   ],
+   [
+    "Yeah. That's as far as I got.",
+    "네. 거기까지 했어요."
+   ]
+  ],
+  "wait": [
+   [
+    "...oh. You're waiting for me.",
+    "...아. 저 기다리시는 거예요?"
+   ],
+   [
+    "...okay, I'm looking at it.",
+    "...네, 보고 있어요."
+   ]
+  ]
+ },
+ "explodes": {
+  "elicit": [
+   [
+    "I did it the way you're supposed to and it's still wrong!",
+    "하라는 대로 했는데 그래도 틀리잖아요!"
+   ],
+   [
+    "Here. This line. This is where it gets stupid.",
+    "여기요. 이 줄이요. 여기서부터 이상해져요."
+   ]
+  ],
+  "extend": [
+   [
+    "One more thing? ...Fine. What?",
+    "또 있어요? ...네. 뭔데요?"
+   ],
+   [
+    "I can't do another one until this one works.",
+    "이게 안 되는데 다음 걸 어떻게 해요."
+   ]
+  ],
+  "revoice": [
+   [
+    "Yes. That. Thank you.",
+    "네. 그거요. 이제야 알아듣네요."
+   ],
+   [
+    "Yeah. That's the part that makes me mad.",
+    "네. 거기가 짜증 나는 데예요."
+   ]
+  ],
+  "wait": [
+   [
+    "...(lets out a long breath) okay.",
+    "...(숨을 길게 내쉰다) 됐어요."
+   ],
+   [
+    "...I'm okay. Just give me a second.",
+    "...괜찮아요. 잠깐만요."
+   ]
+  ]
+ },
+ "withdrawn": {
+  "elicit": [
+   [
+    "...I started it. It's probably wrong.",
+    "...하긴 했는데요. 아마 틀렸을 거예요."
+   ],
+   [
+    "...this bit. I did this bit.",
+    "...여기요. 여기까지 했어요."
+   ]
+  ],
+  "extend": [
+   [
+    "...maybe. I'm not sure.",
+    "...그럴 수도요. 잘 모르겠어요."
+   ],
+   [
+    "...can I write it instead?",
+    "...말 말고 써도 돼요?"
+   ]
+  ],
+  "revoice": [
+   [
+    "(nods) ...yeah.",
+    "(고개를 끄덕인다) ...네."
+   ],
+   [
+    "...you heard that?",
+    "...들으셨어요?"
+   ]
+  ],
+  "wait": [
+   [
+    "...(looks up) I think it's this one.",
+    "...(고개를 든다) 이거 같아요."
+   ],
+   [
+    "...um. I had an idea before.",
+    "...저, 아까 생각한 게 있긴 한데요."
+   ]
+  ]
+ },
+ "quiet_knower": {
+  "elicit": [
+   [
+    "I got it already. I just didn't want to say it out loud.",
+    "벌써 풀었어요. 그냥 크게 말하기가 싫어서요."
+   ],
+   [
+    "I drew it on the back. It's faster that way.",
+    "뒤에 그려 봤어요. 그게 더 빨라요."
+   ]
+  ],
+  "extend": [
+   [
+    "I tried a harder one too. Is that okay?",
+    "더 어려운 것도 해 봤는데, 괜찮아요?"
+   ],
+   [
+    "I think it always works. I could show why.",
+    "항상 되는 것 같아요. 왜 그런지 보여 드릴 수 있어요."
+   ]
+  ],
+  "revoice": [
+   [
+    "Yes. That's what I meant, only shorter.",
+    "네. 제 말이 그건데 더 짧네요."
+   ],
+   [
+    "Yeah. You can tell them I said it.",
+    "네. 제가 말했다고 해도 돼요."
+   ]
+  ],
+  "wait": [
+   [
+    "...okay. I'll say it.",
+    "...네. 제가 말할게요."
+   ],
+   [
+    "...I know it. I was just checking.",
+    "...알아요. 확인하고 있었어요."
+   ]
+  ]
+ },
+ "needs_time": {
+  "elicit": [
+   [
+    "Um. Can I start from the beginning? I looked at this first.",
+    "음, 처음부터 말해도 돼요? 이걸 먼저 봤어요."
+   ],
+   [
+    "I'm on the second step. I'm not done yet.",
+    "두 번째 단계예요. 아직 다 못 했어요."
+   ]
+  ],
+  "extend": [
+   [
+    "Hold on, I'm still on the last question.",
+    "잠깐만요, 아직 아까 질문 생각하고 있어요."
+   ],
+   [
+    "Maybe. I need to draw it to know.",
+    "그럴지도요. 그려 봐야 알 것 같아요."
+   ]
+  ],
+  "revoice": [
+   [
+    "Yeah... and then there's one more part.",
+    "네... 근데 하나 더 있어요."
+   ],
+   [
+    "Yes. That's where I am.",
+    "네. 지금 거기 하고 있어요."
+   ]
+  ],
+  "wait": [
+   [
+    "...okay, now I've got the first part.",
+    "...네, 이제 앞부분은 됐어요."
+   ],
+   [
+    "...almost. ...yeah.",
+    "...거의요. ...네."
+   ]
+  ]
+ },
+ "anxious": {
+  "elicit": [
+   [
+    "Is it wrong? I can erase it.",
+    "틀렸어요? 지울까요?"
+   ],
+   [
+    "I did it, but I checked it four times, and now I'm not sure.",
+    "했는데요, 네 번 확인했더니 이제 잘 모르겠어요."
+   ]
+  ],
+  "extend": [
+   [
+    "Is this for a grade?",
+    "이거 점수 들어가요?"
+   ],
+   [
+    "I think so... unless I messed up here.",
+    "그런 것 같아요... 여기서 실수 안 했으면요."
+   ]
+  ],
+  "revoice": [
+   [
+    "Yes. So that part's okay?",
+    "네. 그럼 그건 괜찮은 거예요?"
+   ],
+   [
+    "Yeah. I wasn't sure I was allowed to do it like that.",
+    "네. 그렇게 해도 되는지 몰랐어요."
+   ]
+  ],
+  "wait": [
+   [
+    "...okay. ...okay, I can look at it.",
+    "...네. ...네, 볼 수 있어요."
+   ],
+   [
+    "...you're not mad? Okay.",
+    "...화난 거 아니죠? 네."
+   ]
+  ]
+ },
+ "skeptic": {
+  "elicit": [
+   [
+    "I can tell you how. I just don't see what it's for.",
+    "어떻게 했는지는 말할 수 있는데요, 왜 하는지는 모르겠어요."
+   ],
+   [
+    "Same as the book. Why, is there another way?",
+    "책이랑 똑같이요. 왜요, 다른 방법도 있어요?"
+   ]
+  ],
+  "extend": [
+   [
+    "Okay, but when would that ever happen?",
+    "네, 근데 그런 일이 언제 있어요?"
+   ],
+   [
+    "Prove it, then. ...Fine, I'll try it.",
+    "그럼 증명해 보세요. ...네, 제가 해 볼게요."
+   ]
+  ],
+  "revoice": [
+   [
+    "Pretty much. I'm still not convinced.",
+    "대충 그래요. 아직 납득은 안 돼요."
+   ],
+   [
+    "Yeah, that's my question.",
+    "네, 그게 제 질문이에요."
+   ]
+  ],
+  "wait": [
+   [
+    "...fine. I'm thinking about it.",
+    "...네. 생각하고 있어요."
+   ],
+   [
+    "...okay, that one's a fair question.",
+    "...음, 그건 물어볼 만하네요."
+   ]
+  ]
+ },
+ "refuses": {
+  "elicit": [
+   [
+    "I didn't do it. ...I read it, though.",
+    "안 했어요. ...읽긴 했어요."
+   ],
+   [
+    "What does it matter how?",
+    "어떻게 했는지가 뭐가 중요해요."
+   ]
+  ],
+  "extend": [
+   [
+    "Nope. ...What was the question again?",
+    "싫어요. ...질문이 뭐였는데요?"
+   ],
+   [
+    "I'll do one. That's it.",
+    "하나만 할게요. 그게 끝이에요."
+   ]
+  ],
+  "revoice": [
+   [
+    "I didn't say that. ...Kind of.",
+    "그렇게 말 안 했는데요. ...비슷하긴 해요."
+   ],
+   [
+    "Yeah. So you were listening.",
+    "네. 듣고는 계셨네요."
+   ]
+  ],
+  "wait": [
+   [
+    "...you're just going to stand there?",
+    "...그냥 거기 서 계실 거예요?"
+   ],
+   [
+    "...give me the pencil.",
+    "...연필 줘 보세요."
+   ]
+  ]
+ }
+}

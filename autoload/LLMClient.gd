@@ -1,6 +1,7 @@
 extends Node
 const NetGuard = preload("res://scripts/NetGuard.gd")
 const Edition = preload("res://scripts/Edition.gd")
+const RoleTalk = preload("res://scripts/RoleTalk.gd")
 ## Wraps the Godot <-> LLM /turn contract (GAME_CONCEPT.md section 7.6).
 ## In M1 it runs a local STUB whose judge deltas follow the literature-tagged
 ## rubric of section 7.4. Set use_stub=false (and run tools/llm_backend) for the
@@ -199,10 +200,15 @@ func _emit_stub(payload: Dictionary) -> void:
 	# Offline, two students must not answer with the same words.
 	if Edition.on() and OTHER_WORDS.has(tag) and (tag != "wait" or wait_ok):
 		# Only a student with the mistake can have had it backwards.
-		var ways: Array = ([] if tag == "wait" and str(payload.get("role_id", "")) != "misconception" else [text]) + OTHER_WORDS[tag]
+		var role := str(payload.get("role_id", ""))
+		var plain: Array = ([] if tag == "wait" and role != "misconception" else [text]) + OTHER_WORDS[tag]
 		var who := str(payload.get("active_persona_id", ""))
-		_said[tag] = int(_said.get(tag, -1)) + 1
-		text = ways[posmod(hash(who) + int(_said[tag]), ways.size())]
+		var n := int(_said.get(who + tag, 0))
+		_said[who + tag] = n + 1
+		# First what this kind of student would say, then the plain ones.
+		var own: Array = RoleTalk.lines(role, tag)
+		n = n % (own.size() + plain.size())
+		text = own[n] if n < own.size() else plain[posmod(hash(who) + n, plain.size())]
 	# Resolution only advances on the move that works for THIS student (differentiated win).
 	deltas["understanding"] = 0.12 if targets else 0.0
 	coach = tr(coach)   # offline replies follow the game language
@@ -244,6 +250,8 @@ func _classify_stub_text(text: String) -> String:
 		return "redirect"
 	if t.find("wait") >= 0 or t.find("take your time") >= 0 or t.find("think") >= 0:
 		return "wait"
+	if Edition.on() and t.contains("?"):
+		return "elicit"                # a question asks; "show" or "because" in it explains nothing
 	if t.find("because") >= 0 or t.find("show") >= 0 or t.find("answer is") >= 0:
 		return "tell"
 	return "elicit"

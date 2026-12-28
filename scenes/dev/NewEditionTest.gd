@@ -76,6 +76,7 @@ func _ready() -> void:
 	await _line()
 	await _room_modes()
 	await _real_class()
+	await _third_round()
 	_skill_record()
 	_damaged()
 	await _sign_in(old)
@@ -678,6 +679,63 @@ func _skill_record() -> void:
 	GameState.load_game()
 	_ok("the skill record is there after a reload", JSON.stringify(Competency.snapshot()) == was and was.length() > 40, [was, JSON.stringify(Competency.snapshot())])
 	_ok("so are the talk counts and the second tries", GameState.talk_tries.size() > 0 and GameState.replays.size() > 0)
+
+## What the third round of playing found: counts that disagree, a table or a place forgotten, stock lines.
+func _third_round() -> void:
+	for t in [["Can you show me why that works?", "elicit"], ["Can you show where it goes?", "elicit"], ["That can wait. Try number two.", "redirect"]]:
+		_ok("typed: %s" % t[0], LLMClient._classify_stub_text(t[0]) == t[1], LLMClient._classify_stub_text(t[0]))
+	var roles: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/new_edition/role_talk.json"))
+	_ok("every role has its own words for four moves", roles.size() == 10 and roles.values().all(func(r): return ["elicit", "extend", "revoice", "wait"].all(func(m): return r[m].size() >= 2 and r[m].all(func(l): return l.size() == 2))))
+	# The hallway follows the story.
+	var hub = load("res://scenes/ui/Hub.gd").new()
+	var order: Array = hub._scenario_ids().map(func(id): return int(load("res://scripts/Narrative.gd").chapter(id).get("chapter", 99)))
+	hub.free()
+	var sorted := order.duplicate()
+	sorted.sort()
+	_ok("doors stand in chapter order", order == sorted, order)
+	# A table is where you left it.
+	Game.current_scenario_id = "science_force_motion"
+	Game.start_lesson("science_force_motion", 200.0)
+	var trio := {"members": [{"persona_id": "a", "name": "A"}, {"persona_id": "b", "name": "B"}], "shared_concept": "Ramps"}
+	var g = load("res://scenes/encounter/GroupCheckIn.tscn").instantiate()
+	add_child(g)
+	g.setup(trio)
+	_ok("the table screen names this lesson", "Ramps" in g._title.text, g._title.text)
+	g.understanding = 0.5
+	g.participation = 0.6
+	g.revealed = true
+	g._keep_table()
+	g.free()
+	g = load("res://scenes/encounter/GroupCheckIn.tscn").instantiate()
+	add_child(g)
+	g.setup(trio)
+	_ok("coming back finds the table where it was", is_equal_approx(g.understanding, 0.5) and is_equal_approx(g.participation, 0.6) and g.revealed, [g.understanding, g.participation, g.revealed])
+	_ok("the plate says they are on their way out", "way out" in g._status_lbl.text, g._status_lbl.text)
+	g.free()
+	# The room: flare-ups come one at a time, you come back to where you stood, closed goals stay closed.
+	Game.clear_lesson()
+	Game.current_scenario_id = "discussion_fractions"
+	var room = load("res://scenes/overworld/Overworld.tscn").instantiate()
+	add_child(room)
+	await get_tree().process_frame
+	room.set_process(false)
+	room._next_interrupt = 999.0
+	for st in room._npcs:
+		room._npcs[st]["offtask"] = 100.0
+	room._player.position = Vector2.ZERO
+	for i in 3:
+		room._process(0.02)
+	_ok("a whole room at once is one flare-up", room._disruptions == 1, room._disruptions)
+	room._player.position = Vector2(4, 5) * room.TILE
+	room._save_lesson_state()
+	room.free()
+	room = load("res://scenes/overworld/Overworld.tscn").instantiate()
+	add_child(room)
+	await get_tree().process_frame
+	_ok("you come back to where you stood", room._player.current_tile() == Vector2i(4, 5), room._player.current_tile())
+	room.queue_free()
+	await get_tree().process_frame
+	Game.clear_lesson()
 
 ## A tiny server on this computer: answers every request with {} after a while.
 var _srv := TCPServer.new()

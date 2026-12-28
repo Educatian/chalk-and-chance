@@ -30,11 +30,15 @@ static func lecture(host: Control, won: bool, run: Dictionary, reward: Dictionar
 		_part("Attention", s["attention"], "you talked %d times in a row" % most if most > 2 else "you never talked for long"),
 		_part("Progress", s["progress"], "you got to the end" if float(s["progress"]) >= 100.0 else "the lesson stopped partway"),
 	]
+	# A goal on the board that was missed is named before any praise.
+	var goal := float(s.get("attention_goal", 0.0))
+	if float(s["attention"]) < goal:
+		s["verdict"] = tr_("They learned it, but too few kept listening: attention %d%%, and the goal was %d%%." if won else "Attention ended at %d%%. The goal was %d%%.") % [int(s["attention"]), int(goal)]
 	return _open(host, "LectureComplete", str(s["title"]) + "  ·  lecture review", won, run, reward, str(s["badge"]), s["score"], parts, moves, {
 		"Understanding": "Check the whole class before you add anything new, and use Repair when they fall behind.",
 		"Attention": "Keep each Present short. Then wait, and ask or check before the next one.",
 		"Progress": "Go in small steps, but do keep going. Present again as soon as they are with you.",
-	}, "Want more? Ask a different student each time.", buttons)
+	}, "Want more? Ask a different student each time.", buttons, str(s.get("verdict", "")))
 
 static func crisis(host: Control, won: bool, run: Dictionary, reward: Dictionary, s: Dictionary, moves: Array, buttons: Array) -> Control:
 	var told := moves.filter(func(m): return str(m["tag"]) == "tell").size()
@@ -67,7 +71,7 @@ static func _part(label: String, pct, cause: String) -> Dictionary:
 	return {"label": label, "frac": float(pct) / 100.0, "value": "%d%%" % int(pct), "cause": cause}
 
 static func _open(host: Control, name: String, title: String, won: bool, run: Dictionary, reward: Dictionary, badge: String, score: int,
-		parts: Array, moves: Array, tips: Dictionary, best: String, buttons: Array) -> Control:
+		parts: Array, moves: Array, tips: Dictionary, best: String, buttons: Array, said := "") -> Control:
 	var page := Control.new()
 	page.name = name
 	page.size = UiText.DESIGN
@@ -81,7 +85,7 @@ static func _open(host: Control, name: String, title: String, won: bool, run: Di
 	var weak := ResultsCard.weakest(parts)
 	var badge_name := tr_(badge.capitalize())
 	page.set_meta("card", ResultsCard.build(page, {
-		"title": title, "rank": rank, "verdict": ResultsCard.verdict(rank, str(parts[weak]["label"])), "parts": parts,
+		"title": title, "rank": rank, "verdict": said if said != "" else ResultsCard.verdict(rank, str(parts[weak]["label"])), "parts": parts,
 		"rewards": {"badge": badge if bool(reward.get("badge_new", false)) else "",
 			"caption": "First clear" if bool(reward.get("badge_new", false)) else "Mission badge",
 			"level_up": bool(reward.get("level_up", false)), "level_after": int(reward.get("level_after", 0)), "items": reward.get("items_awarded", {}),

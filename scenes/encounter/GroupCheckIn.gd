@@ -33,6 +33,7 @@ var _layer: Control
 var _u_bar: ColorRect
 var _p_bar: ColorRect
 var _status_lbl: Label
+var _title: Label
 var _dialogue: Label
 var _coach: Label
 var _member_box: HBoxContainer
@@ -53,9 +54,39 @@ func setup(data: Dictionary) -> void:
 	scenario_context = data.get("scenario_context", {})
 	target_badge = str(data.get("badge", scenario_context.get("badge", target_badge)))
 	_apply_adaptive_difficulty()
+	_recall_table()
 	if is_inside_tree() and _member_box != null:
+		if _title != null:
+			_title.text = GroupCheckInUi.title_text(shared_concept)
 		_populate_members()
 		_refresh()
+
+## New edition: a table you come back to in the same lesson is where you left it.
+func _recall_table() -> void:
+	var kept: Dictionary = Game.lesson.get("tables", {})
+	if not Edition.on() or members.is_empty() or not members.any(func(m): return kept.has(str(m.get("persona_id", "")))):
+		return
+	var sum := [0.0, 0.0]
+	revealed = true
+	for m in members:
+		var k: Array = kept.get(str(m.get("persona_id", "")), [understanding, participation, false])
+		sum[0] += float(k[0])
+		sum[1] += float(k[1])
+		revealed = revealed and bool(k[2])
+	understanding = sum[0] / members.size()
+	participation = sum[1] / members.size()
+
+func _keep_table() -> void:
+	if not Edition.on() or not Game.lesson.get("active", false):
+		return
+	var kept: Dictionary = Game.lesson.get("tables", {})
+	for m in members:
+		var id := str(m.get("persona_id", ""))
+		if _done:
+			kept.erase(id)
+		else:
+			kept[id] = [understanding, participation, revealed]
+	Game.lesson["tables"] = kept
 
 func _ready() -> void:
 	if members.is_empty():
@@ -88,6 +119,7 @@ func _build_ui() -> void:
 	var refs := GroupCheckInUi.build(self, shared_concept, members, understanding, participation, revealed, Callable(self, "_on_move"))
 	_layer = refs["layer"]
 	_member_box = refs["member_box"]
+	_title = refs["title"]
 	_status_lbl = refs["status_lbl"]
 	_reaction_cue = refs["reaction_cue"]
 	_u_bar = refs["u_bar"]
@@ -247,6 +279,8 @@ func _group_button_hint(tag: String, productive: bool) -> String:
 	if not revealed:
 		return "Next: Observe or Probe before you Press."
 	if tag == "press" and productive:
+		if Edition.on():                      # the same move twice in a row does nothing here
+			return "Next: Probe or Redistribute, then Press again." if understanding < 0.7 else "Next: Redistribute so someone else talks." if participation < 0.6 else "Next: Move On."
 		return "Next: Redistribute if one kid is doing the talking. If not, Press again."
 	if participation < 0.6:
 		return "Next: Redistribute so someone else talks."
@@ -310,6 +344,7 @@ func _scenario_title() -> String:
 	return str(scenario_context.get("title", shared_concept))
 
 func _leave() -> void:
+	_keep_table()
 	SceneRouter.change_scene("res://scenes/overworld/Overworld.tscn")
 
 func _refresh() -> void:
@@ -319,6 +354,8 @@ func _refresh() -> void:
 		_p_bar.size.x = 220.0 * participation
 	if _status_lbl != null:
 		_status_lbl.text = "They share a mistake, or one voice does all the talking.  |  Next: Press or Redistribute" if revealed else "Status: can't tell yet  |  Next: Observe or Probe"
+		if Edition.on() and revealed and understanding >= TableTalk.LATE:
+			_status_lbl.text = "They're working their way out of the mistake.  |  " + ("Next: Press" if participation >= 0.6 else "Next: Press or Redistribute")
 	if _layer != null:
 		_reaction_cue = ReactionCue.show_group_cue(_layer, _reaction_cue, GroupCheckInUi.CUE_POS, understanding, participation, revealed)
 

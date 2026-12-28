@@ -166,6 +166,7 @@ var _objective_toggle: Button = null
 var _hud: Node2D = null
 var _objective_plate: Panel = null
 var _objectives_open := false
+var _objectives_shut := false     # the player closed them, so they stay closed
 var _objective_toast_left := 0.0
 var _objective_quiet_left := 0.0
 var _coach_hold_left := 0.0       # an interrupt's coaching line stays up this long before room hints resume   # after the player toggles the panel, no auto-open toasts
@@ -239,7 +240,7 @@ func _ready() -> void:
 	for st in _npcs.keys():
 		_npcs[st]["offtask"] = float(ot_saved.get(_npcs[st]["persona_id"], 0.0))
 	_build_seating(occupied)
-	_spawn_player(Vector2i(11, 2))
+	_spawn_player(Game.lesson.get("teacher_at", Vector2i(11, 2)))
 	_add_badge_strip()
 	_build_hud()
 	UiText.keep_centered(self, DESIGN, ROOM_ORIGIN)
@@ -536,6 +537,9 @@ func _room_feedback(info: Dictionary, ot: float, near: bool, unseen: bool) -> vo
 		info["q"] = q
 	if q != null:
 		q.visible = unseen
+
+const FLARE_GAP := 6.0            # seconds between two flare-ups that count (new edition)
+var _flare_wait := 0.0
 
 ## The plate has room for two digits.
 func _count_shown() -> String:
@@ -1109,6 +1113,7 @@ func _fit_objective_plate() -> void:
 
 func _toggle_objectives_by_player() -> void:
 	_set_objectives_open(not _objectives_open, false)
+	_objectives_shut = Edition.on() and not _objectives_open
 	_objective_quiet_left = OBJ_PLAYER_QUIET_SECONDS
 
 func _set_objectives_open(open: bool, toast: bool) -> void:
@@ -1178,6 +1183,7 @@ func _process(delta: float) -> void:
 		_trigger_interrupt()
 		return
 
+	_flare_wait -= delta
 	if not _npcs.is_empty():
 		var ptile: Vector2i = _player.current_tile()
 		var facing_up: bool = _player.facing == Vector2i(0, -1)   # writing at the board, back to class
@@ -1202,11 +1208,13 @@ func _process(delta: float) -> void:
 				ot += rise * delta
 			ot = clampf(ot, 0.0, 100.0)
 			if ot >= 100.0:
-				_disruptions += 1
-				if _disrupt_label != null:
-					_disrupt_label.text = _count_shown()
 				ot = 65.0                                # brief cooldown after a flare-up
-				_show_flare(info)
+				if not Edition.on() or _flare_wait <= 0.0:   # one at a time: a room left alone is one problem, not ten a second
+					_flare_wait = FLARE_GAP
+					_disruptions += 1
+					if _disrupt_label != null:
+						_disrupt_label.text = _count_shown()
+					_show_flare(info)
 			info["offtask"] = ot
 			_room_feedback(info, ot, dist <= PROX_TILES, facing_up and st.y > ptile.y and dist > PROX_TILES)
 			var fill: ColorRect = info.get("fill", null)
@@ -1256,7 +1264,7 @@ func _process(delta: float) -> void:
 			if met != _last_objectives_met:
 				var first := _last_objectives_met < 0
 				_last_objectives_met = met
-				if not first and not _objectives_open and _objective_quiet_left <= 0.0:
+				if not first and not _objectives_open and not _objectives_shut and _objective_quiet_left <= 0.0:
 					_set_objectives_open(true, true)
 				_refresh_objective_toggle()
 			_objective_quiet_left = maxf(0.0, _objective_quiet_left - delta)
@@ -1796,7 +1804,7 @@ func _objectives_status(attention: float) -> String:
 			"disruptions_max":
 				current = _disruptions
 			"composure_min":
-				current = int(_composure)
+				current = mini(100, int(_composure))      # an upgrade holds more than the bar shows
 			"engaged_min":
 				current = _engaged_count()
 			"waittime_min":
@@ -1830,7 +1838,7 @@ func _objectives_met_count(attention: float) -> int:
 	return n
 
 ## The record keeps the short names; the card says two of them in plain words.
-const ON_CARD := {"asset connect": "using Connect", "wait-time": "waiting after you ask"}
+const ON_CARD := {"asset connect": "Connect with enough students", "wait-time": "waiting after you ask"}
 
 func _objective_short_label(o: Dictionary) -> String:
 	match str(o.get("metric", "")):
@@ -2182,6 +2190,8 @@ func _save_lesson_state() -> void:
 	Game.lesson["period_left"] = _period_left
 	Game.lesson["composure"] = _composure
 	Game.lesson["disruptions"] = _disruptions
+	if Edition.on():
+		Game.lesson["teacher_at"] = _player.current_tile()    # after a talk you still stand beside them
 	var ot: Dictionary = {}
 	for st in _npcs.keys():
 		ot[_npcs[st]["persona_id"]] = _npcs[st].get("offtask", 0.0)

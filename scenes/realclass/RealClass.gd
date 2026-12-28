@@ -37,6 +37,7 @@ var _start: Control
 var _opening: Control
 var _signal_b: Button
 var _question: Control
+var _title: Label
 var _fig := 0
 var _turned := 0.0                      # keeps facing the board this long after the last stroke
 var _said_at := {}
@@ -218,7 +219,7 @@ func _build_top() -> void:
 	p.position = Vector2(106, 6)
 	p.size = Vector2(190, 40)
 	_page.add_child(p)
-	_label(Lines.say("title"), Rect2(116, 10, 176, 20), 13, Color("f2eedd"))
+	_title = _label(Lines.say("title"), Rect2(116, 10, 176, 20), 13, Color("f2eedd"))
 	var t := ColorRect.new()                             # the period running out: a bar, no countdown to beat
 	t.color = Color("14201d")
 	t.position = Vector2(116, 34)
@@ -417,6 +418,7 @@ func _go_on() -> void:
 	_tell_hint("")
 	for b in _tray.values() + [_board] + ([_signal_b] if _signal_b != null else []):
 		(b as Control).hide()
+	_title.text = Lines.say("q_title")          # what they are arguing about stays in view
 	_question = Question.new()
 	_page.add_child(_question)
 	_page.move_child(_page.get_node("Leave"), -1)

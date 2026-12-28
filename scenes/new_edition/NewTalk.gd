@@ -28,7 +28,9 @@ var turns: Array = []            # {n, tag, said, via, edited, sure, also, reply
 var paper: Control
 var clock: Node
 var voice: Node                  # VoiceRow
+var numbers := {}                # which turn of the review a move in enc._move_history is
 var tries := 1
+var _earlier := 0                # turns of earlier visits to this talk
 var _leave_btn: Button
 var _before := {}
 var _bridged := false
@@ -87,6 +89,7 @@ func begin() -> void:
 		enc._pj.progress = (kept["progress"] as Dictionary).duplicate()
 		enc._pj._landed = str(kept["landed"])
 		_bridged = bool(kept["bridged"])
+		_earlier = int(kept.get("count", 0))
 		enc._turns = int(kept["turns"])          # the pace counts the whole talk, not the last visit
 		paper.turn_over()
 		enc._set_coach("Coach Vee: you're back. %s still has what you two worked out before." % enc.display_name)
@@ -147,6 +150,7 @@ func after(resp: Dictionary, tag: String, fit: Dictionary) -> void:
 		"sure": how["sure"], "also": how["also"], "reply": str((resp.get("student_utterance", {}) as Dictionary).get("text", "")),
 		"mood": enc._shown_emotion, "fit": str(fit.get("fit", "")), "spent": bool(fit.get("spent", false)), "cut": bool(resp.get("cut", false)),
 		"note": str(fit.get("note", "")), "wait_ok": bool(judge.get("wait_time_ok", false)), "credit": float(fit.get("credit", 0.0)), "before": _before})
+	numbers[enc._move_history.size() - 1] = turns[-1]["n"]
 	if turns[-1]["fit"] == "advance":
 		_bridged = false
 	if paper.face_down:
@@ -158,6 +162,10 @@ func _add(t: Dictionary) -> void:
 	_log("turn_detail", {"n": t["n"], "turn": enc._turns, "try": tries, "move": t["tag"], "input": t["via"], "edited": t["edited"], "label_sure": t["sure"],
 		"label_also": t["also"], "fit": t["fit"], "spent": t["spent"], "cut": t["cut"], "wait_ok": t["wait_ok"], "credit": t["credit"], "class_time_left": int(Game.lesson.get("period_left", 0.0))})
 	_keep()
+
+## Every turn of this talk as the review counts them, Connect too.
+func count() -> int:
+	return _earlier + turns.size()
 
 func _landed_moves() -> int:
 	return turns.filter(func(t): return t["fit"] == "advance" and t["tag"] != "connect").size()
@@ -187,6 +195,7 @@ func connected(noticed: bool) -> void:
 		return
 	_bridged = true
 	_add(_connect_turn("advance" if grew > 0.0 or enc.connect_resolves else "", "it built trust", false, grew))
+	numbers[enc._move_history.size() - 1] = turns[-1]["n"]
 
 func _connect_turn(fit: String, note: String, spent: bool, credit: float) -> Dictionary:
 	return {"tag": "connect", "said": tr(enc._move_gloss("connect")), "via": "menu", "edited": false, "sure": true, "also": "",
@@ -221,6 +230,8 @@ func card(data: Dictionary) -> Dictionary:
 		data["rewards"]["none"] = tr("A D does not earn the badge. Talk with them again to earn it.")
 	if data["next"] == tr(str(enc.NEXT_TARGET[1])):
 		data["next"] = tr("Start from what is on their paper, and answer that. You'll get there in fewer turns.")
+	if data["next"] == tr(str(enc.NEXT_TARGET[2])) and turns.any(func(t): return t["tag"] == "connect"):
+		data["next"] = tr("Trust grows from one lesson to the next. Come back to them, stay warm and keep the bar high.")
 	data["buttons"].push_front({"label": "See it turn by turn", "cb": func(): open_review(false)})
 	return data
 
@@ -228,7 +239,7 @@ func _keep() -> void:
 	if Game.lesson.get("active", false) and not enc._resolved:
 		var talks: Dictionary = Game.lesson.get("talks", {})
 		talks[enc.persona_id] = {"understanding": enc.understanding, "progress": enc._pj.progress.duplicate(), "landed": enc._pj._landed,
-			"asset": enc._asset_learned, "bridged": _bridged, "turns": enc._turns}
+			"asset": enc._asset_learned, "bridged": _bridged, "turns": enc._turns, "count": count()}
 		Game.lesson["talks"] = talks
 	GameState.save_game()
 

@@ -157,7 +157,7 @@ func _check_korean_catalogue() -> void:
 	var keep := TranslationServer.get_locale()
 	TranslationServer.set_locale("ko")
 	_ok("exact key", tr("Play") == "시작")
-	_ok("formatted line keeps its numbers in Korean order", tr("Turn 3  Elicit  ->  \"Hi\"  ->  why.").begins_with("3턴"))
+	_ok("formatted line keeps its numbers in Korean order", tr("Turn 3  Elicit  ->  \"Hi\"  ->  why.").begins_with("3번째"))
 	_ok("coach prefix + formatted tip both translate", tr("Coach Vee:  Start with X. Wait longer than feels normal, and get everyone talking.").contains("부터 시작해요"))
 	_ok("unknown text passes through unchanged", tr("Zzqx unknown line.") == "Zzqx unknown line.")
 	TranslationServer.set_locale(keep)

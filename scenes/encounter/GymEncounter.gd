@@ -590,6 +590,8 @@ func _on_move(tag: String) -> void:
 	_turns += 1
 	var s: Dictionary = students[sel]
 	if s.get("resolved", false):
+		if Edition.on():
+			_turns -= 1                       # nothing was said, so it is no turn
 		_result.text = "%s is already with you. Pick someone else." % s["name"]
 		_coach.text = "Coach Vee: %s is fine. Who else needs you?" % s["name"]
 		return
@@ -616,7 +618,8 @@ func _on_move(tag: String) -> void:
 		s["u"] = clampf(float(s["u"]) + float(fit["credit"]) * 1.5, 0.0, 1.0)
 		s["restless"] = maxf(0.0, float(s["restless"]) - 0.35)
 		composure = clampf(composure + 1.0, 0.0, GameState.max_composure())
-		_dialogue.text = ("%s: " + ["\"...okay, that helps.\"", "\"Oh. So that's how it goes.\"", "\"Wait, I can do that part.\"", "\"Okay. Let me try it that way.\""][_turns % 4 if Edition.on() else 0]) % s["name"]
+		_dialogue.text = ("%s: " + ["\"...okay, that helps.\"", "\"Oh. So that's how it goes.\"", "\"Wait, I can do that part.\"", "\"Okay. Let me try it that way.\"",
+			"\"Yeah... I see what you mean.\"", "\"Oh, I skipped that. Hang on.\"", "\"That makes more sense.\"", "\"Okay. I'm still with you.\""][_turns % 8 if Edition.on() else 0]) % s["name"]
 		_result.text = "%s +%d understanding  |  %s" % [s["name"], int(round((float(s["u"]) - old_u) * 100.0)), str(fit["path_label"])]
 		if str(fit["note"]) != "":
 			_result.text += "  |  " + str(fit["note"])

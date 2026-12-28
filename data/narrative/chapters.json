@@ -66,7 +66,7 @@
         {"speaker": "vee", "mood": "serious", "text": "Find out what they know before you correct anything."}
       ],
       "outro_win": {"speaker": "vee", "mood": "proud", "text": "You taught fractions with an orange and a bike chain. They'll remember that one."},
-      "outro_retry": {"speaker": "vee", "mood": "thinking", "text": "You went straight to correcting. Next time, start with what each of them already knows."}
+      "outro_retry": {"speaker": "vee", "mood": "thinking", "text": "Not everything got done this time. Next time, start with what each of them already knows."}
     },
     "custom_comparing_decimals": {
       "chapter": 6, "month": "DECEMBER", "region": "Questioning Forest", "title": "Longer Isn't Bigger",
@@ -77,7 +77,7 @@
         {"speaker": "vee", "mood": "neutral", "text": "Get an idea out of everyone. You'll learn the most from the wrong ones."}
       ],
       "outro_win": {"speaker": "vee", "mood": "proud", "text": "You let a wrong idea come out in public and the class took it apart. That's hard to do."},
-      "outro_retry": {"speaker": "vee", "mood": "thinking", "text": "You fixed the answer, but the wrong idea is still there. Ask about it next time."}
+      "outro_retry": {"speaker": "vee", "mood": "thinking", "text": "A right answer can still hide the wrong idea. Ask about the idea next time."}
     },
     "group_work_fractions": {
       "chapter": 7, "month": "JANUARY", "region": "Equity Caverns", "title": "The Plateau",
@@ -100,7 +100,7 @@
         {"speaker": "vee", "mood": "warm", "text": "Don't tell {marcus_volatile} he's wrong. Let the cart show him. Just get them looking at the results together.", "fallback": "Don't tell anybody they're wrong. Let the cart show them. Just get them looking at the results together."}
       ],
       "outro_win": {"speaker": "vee", "mood": "proud", "text": "Their own results changed their minds. Hollis asked to borrow your ramps."},
-      "outro_retry": {"speaker": "vee", "mood": "thinking", "text": "They ran the experiment but kept their old ideas. Get them talking about the results together."}
+      "outro_retry": {"speaker": "vee", "mood": "thinking", "text": "The experiment alone won't change their minds. Get them talking about the results together."}
     },
     "gym_capstone": {
       "chapter": 9, "month": "MAY", "region": "The Capstone", "title": "The Lesson That Went Sideways",

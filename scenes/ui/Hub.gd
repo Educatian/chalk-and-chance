@@ -14,6 +14,7 @@ const InputFeel = preload("res://scripts/InputFeel.gd")
 const HubUi = preload("res://scenes/ui/HubUi.gd")
 const RealLines = preload("res://scripts/realclass/Lines.gd")
 const Narrative = preload("res://scripts/Narrative.gd")
+const Edition = preload("res://scripts/Edition.gd")
 
 const BadgeMoment = preload("res://scenes/ui/BadgeMoment.gd")
 const Hallway = preload("res://scenes/ui/Hallway.gd")
@@ -456,6 +457,11 @@ func _scenario_ids() -> Array:
 			found.erase(b)
 	found.sort()
 	ordered.append_array(found)
+	if Edition.on():                       # the doors follow the story, so "next" is the next chapter
+		var place := func(id): return int(Narrative.chapter(id).get("chapter", 99)) * 100 + ordered.find(id)
+		var by_story := ordered.duplicate()
+		by_story.sort_custom(func(a, b): return place.call(a) < place.call(b))
+		return by_story
 	return ordered
 
 func _load(id: String) -> Dictionary:

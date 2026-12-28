@@ -155,6 +155,7 @@ var _mic_btn: Button = null
 var _continue_btn: Button = null
 var _type_mode: bool = false
 var _item_buttons: Array = []
+var _quiet_focus := false
 var _wait_item_ready := false
 var _practice_goal_active := false
 # Turn-resolution beat: while a beat plays, result/coach text is held and revealed in order.
@@ -495,7 +496,9 @@ func _build_ui() -> void:
 		b.size = Vector2(bw, 35)   # re-apply once themed fonts resolve in the tree
 		_buttons.append(b)
 	if not _buttons.is_empty():
+		_quiet_focus = Edition.on()      # the first button only holds the focus; its help would read as advice
 		_buttons[0].grab_focus()
+		_quiet_focus = false
 
 	# Free-text input (hidden until the player toggles to Type mode), sharing the move row.
 	_text_input = LineEdit.new()
@@ -661,6 +664,8 @@ func _build_item_row() -> void:
 	var y := 76.0
 	for id in GameState.equipped_item_ids():
 		var item_id := str(id)
+		if Edition.on() and not GameState.can_use_item(item_id, "encounter"):
+			continue                             # a grey box that never works here says nothing
 		var b := Button.new()
 		b.position = Vector2(x, y)
 		b.size = Vector2(32, 32)
@@ -767,7 +772,7 @@ func _start_voice_input() -> void:
 		_set_result("This browser can't use the mic.")
 
 func _preview_move(tag: String) -> void:
-	if _busy or _resolved or _support_level() < Scaffold.PARTIAL:
+	if _busy or _resolved or _quiet_focus or _support_level() < Scaffold.PARTIAL:
 		return
 	_set_result(str(MOVE_HELP.get(tag, "")))
 
@@ -1462,12 +1467,13 @@ func _result_parts() -> Array:
 			landed += 1
 	var u := int(round(understanding * 100.0))
 	var pace := maxi(0, 42 - _turns * 4)
+	var shown: int = _turns if _ed == null else _ed.count()
 	var bond_pts := int(round(GameState.bond(persona_id) * 30.0))
 	return [
 		{"label": "Understanding", "frac": u / 100.0, "value": "%d" % u,
 			"cause": tr("{landed} of {total} moves landed on their path").format({"landed": landed, "total": _move_history.size()})},
 		{"label": "Pace", "frac": pace / 42.0, "value": "%d" % pace,
-			"cause": (tr("reached it in %d turn") if _turns == 1 else tr("reached it in %d turns")) % _turns},
+			"cause": (tr("reached it in %d turn") if shown == 1 else tr("reached it in %d turns")) % shown},
 		{"label": "Bond", "frac": bond_pts / 30.0, "value": "%d" % bond_pts,
 			"cause": "they trust you more now" if bond_pts >= 10 else "not much connection yet"},
 	]
@@ -1490,10 +1496,10 @@ func _pivotal_moments() -> Array:
 	picks.sort()
 	var out: Array = []
 	for i in picks:
-		out.append(_moment_line(_move_history[i]))
+		out.append(_moment_line(_move_history[i], i))
 	return out
 
-func _moment_line(m: Dictionary) -> Dictionary:
+func _moment_line(m: Dictionary, i: int = -1) -> Dictionary:
 	var fit := str(m.get("fit", ""))
 	var tag := str(m.get("tag", ""))
 	var said := str(m.get("reaction", ""))
@@ -1510,12 +1516,14 @@ func _moment_line(m: Dictionary) -> Dictionary:
 		"early":
 			kind = "early"
 			why = str(m.get("note", "")) if str(m.get("note", "")) != "" else "right idea, too early"
+		"miss" when _ed != null and tag == "connect":
+			why = "it built trust"
 		"miss":
 			kind = "wrong"
 			why = str(m.get("note", "")) if str(m.get("note", "")) != "" else "it wasn't what they needed"
 		_:
 			why = "it kept the conversation open"
-	return {"kind": kind, "text": "Turn %d  %s  ->  \"%s\"  ->  %s." % [int(m.get("turn", 0)), tr(tag.capitalize()), said, _tr_reason(why)]}
+	return {"kind": kind, "text": "Turn %d  %s  ->  \"%s\"  ->  %s." % [int(m.get("turn", 0)) if _ed == null else _ed.numbers.get(i, int(m.get("turn", 0))), tr(tag.capitalize()), said, _tr_reason(why)]}
 
 ## A reason built from a PathJudge note or path label, translated piece by piece.
 func _tr_reason(why: String) -> String:
@@ -1700,7 +1708,13 @@ func _move_gloss(tag: String) -> String:
 		"extend": return "Okay. And what if you take that one step further?"
 		"revoice": return "So what you're saying is..."
 		"tell": return "Here, let me just show you how it works."
-		"praise": return "You walked me through how you got that. That's what I want to see." if _praise_specific() else "Good job!"
+		"praise":
+			if not _praise_specific():
+				return "Good job!"
+			# new edition: only thank them for explaining when they did
+			if _ed != null and not _move_history.any(func(m): return bool(m["targets"]) and str(m["tag"]) in ["elicit", "extend", "wait"]):
+				return "You stayed with this problem. That's what I want to see."
+			return "You walked me through how you got that. That's what I want to see."
 		"redirect": return "Hey, eyes back on the problem."
 		"wait": return "(waits quietly)"
 		"connect": return "What are you really good at outside of school?"

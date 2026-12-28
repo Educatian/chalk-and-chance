@@ -1124,9 +1124,14 @@ func _show_complete_panel(won: bool, reward: Dictionary, run_record: Dictionary)
 		_coach.visible = false
 	(_layer.get_node("Leave") as Button).visible = false
 	var hub := func(): Narrative.go_hub_with_outro(scenario, won)
+	var goal := 0.0
+	if Edition.on():
+		for o in scenario.get("objectives", []):
+			if str(o.get("metric", "")) == "attention_min":
+				goal = float(o["target"])
 	ModeReview.lecture(self, won, run_record, reward, {"title": UiText.mission_name(str(scenario.get("title", "Lecture"))), "badge": str(scenario.get("badge", "")),
 		"score": int(round(comprehension + attention + composure * 0.5 + progress * 0.5)),
-		"comprehension": comprehension, "attention": attention, "progress": progress}, _move_history, [
+		"comprehension": comprehension, "attention": attention, "progress": progress, "attention_goal": goal}, _move_history, [
 		{"label": "Return to hub", "cb": hub},
 		# Coached rehearsal loop: talk it through with Coach Vee, then re-run immediately.
 		{"label": "Coach Vee  >", "primary": true, "cb": func():

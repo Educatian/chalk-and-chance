@@ -35,7 +35,7 @@ static func build(host: Node, shared_concept: String, members: Array, understand
 	UiText.keep_centered(row)
 	row.enter()
 	plate(layer, "plate", Rect2(8, 4, 944, 34))
-	var title := label(layer, "Group check-in  -  %s" % shared_concept, Vector2(20, 9), 18, Color("ffd34e"))
+	var title := label(layer, title_text(shared_concept), Vector2(20, 9), 18, Color("ffd34e"))
 	title.size = Vector2(900, 24)
 	title.clip_text = true
 	var member_box := HBoxContainer.new()     # name cards standing on the table
@@ -119,10 +119,13 @@ static func build(host: Node, shared_concept: String, members: Array, understand
 		piece.passed.connect(func(_who): on_move.call("redistribute"))
 		layer.add_child(piece)
 	return {
-		"piece": piece, "layer": layer, "member_box": member_box, "status_lbl": status_lbl,
+		"title": title, "piece": piece, "layer": layer, "member_box": member_box, "status_lbl": status_lbl,
 		"reaction_cue": reaction_cue, "u_bar": u_bar, "p_bar": p_bar,
 		"dialogue": dialogue, "coach": coach, "buttons": buttons,
 	}
+
+static func title_text(shared_concept: String) -> String:
+	return "Group check-in  -  %s" % shared_concept
 
 const ROOM := Rect2(20, 44, 920, 238)
 const CUE_POS := Vector2(540, 384)

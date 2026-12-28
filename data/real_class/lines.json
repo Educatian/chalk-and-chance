@@ -743,6 +743,12 @@
    "en": "Who knows?",
    "ko": "아는 사람?"
   },
+  "q_title": {
+   "from": "added",
+   "where": "Question, top left",
+   "en": "Which is bigger, 1/8 or 1/4?",
+   "ko": "1/8이랑 1/4 중 더 큰 건?"
+  },
   "q_quiet": {
    "from": "added",
    "where": "Question, hint",
