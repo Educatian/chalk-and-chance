@@ -1104,6 +1104,8 @@ func _on_notice(chip: String) -> void:
 		_release_result()
 	else:
 		Sfx.play("turn_neutral")
+		if _ed != null:
+			_outcome_chip.visible = false        # "Landed" was about the move, not about this reading
 		# One whole sentence per reading (a label dropped into a sentence reads badly in Korean).
 		if _ed != null and str(truth[0]) == "gets_it":
 			_set_coach("Coach Vee: " + tr("Look again. They're still with you and working on it. Answer that."))
@@ -1125,7 +1127,7 @@ func _praise_specific() -> bool:
 	return _pj != null and _pj.fits_now("praise")
 
 const STILL := {
-	"elicit": ["Um... give me a second.", "Um... I'm not sure how to say it.", "Can I look at it a bit more first?"],
+	"elicit": ["Um... give me a second.", "Um... where do I start?", "Can I look at it a bit more first?"],
 	"extend": ["Hm. I'd have to think about that.", "Um... can you say that again?", "I'm still stuck on this part."],
 	"revoice": ["I guess.", "Kind of.", "Um... maybe?"],
 	"wait": ["...um.", "...(looks at the paper again)", "...I'm still thinking."],

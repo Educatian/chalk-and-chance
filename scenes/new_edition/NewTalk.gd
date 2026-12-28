@@ -97,9 +97,9 @@ func begin() -> void:
 		paper.turn_over()
 		if str(kept.get("line", "")) != "" and str(kept["line"]) != enc.opening_line:      # not the first answer all over again
 			enc._set_dialogue("%s: \"%s\"" % [enc.display_name, str(kept["line"])])
-		enc._set_coach("Coach Vee: you're back. %s still has what you two worked out before." % enc.display_name)
+		enc._set_coach(("Coach Vee: you're back. %s still has what you two worked out before." if str(kept["landed"]) != "" else "Coach Vee: you're back. %s is still where you left them. Try something else.") % enc.display_name)
 	else:
-		enc._set_coach(("Coach Vee: %s's paper is face down. Start with them, not with the answer." if paper.face_down else "Coach Vee: read %s's paper first. Ask about something you can see on it.") % enc.display_name)
+		enc._set_coach(("Coach Vee: %s's paper is face down. Start with them, not with the answer." if paper.face_down else "Coach Vee: read %s's paper first. Then pick the move that fits.") % enc.display_name)
 	# The face goes with the first words; nobody is asked to read it yet.
 	if kept.is_empty() and AT_FIRST.has(enc.role_id):
 		enc._update_portrait(AT_FIRST[enc.role_id])

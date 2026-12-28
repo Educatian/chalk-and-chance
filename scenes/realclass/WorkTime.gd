@@ -686,6 +686,8 @@ func _end() -> void:
 	_marks.queue_redraw()
 	_ptr = Vector2.INF
 	Sfx.play("bell", -6.0)
+	if _signal_b != null:
+		_signal_b.hide()
 	for who in _bubbles.keys():
 		_unsay(who)
 	_tell_hint("")

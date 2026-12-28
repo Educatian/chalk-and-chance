@@ -7,7 +7,7 @@ const DEFS := {
 	"lesson_map": {
 		"name": "Lesson Map",
 		"short": "Map",
-		"desc": "Check your plan. Small lift for understanding and composure.",
+		"desc": "Check your plan. A small lift.",
 		"icon": "res://assets/ui/items/item_lesson_map.png",
 		"scopes": ["encounter", "lecture", "gym", "preview"],
 	},

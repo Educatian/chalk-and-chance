@@ -317,7 +317,7 @@ func _build_ui() -> void:
 			UiKit.name_only(b)
 		InputFeel.add_hotkey_badge(b, i, UiText.S_TINY)
 		b.set_meta("sfx_press", "commit")
-		b.pressed.connect(_on_move.bind(str(MOVES[i][1])))
+		b.pressed.connect(_pressed.bind(str(MOVES[i][1])))
 		_layer.add_child(b)
 		b.size = Vector2(move_w, 32)   # re-apply once themed fonts resolve in the tree
 		_buttons.append(b)
@@ -675,6 +675,10 @@ func _on_type_submit() -> void:
 		_select(named)
 	_on_move(_classify_lecture_text(line))
 
+var _pauses := 0                   # moves made after a full pause
+var _checked_all := false          # one Check hears everybody
+var _drew := false                 # the last move was drawn by hand
+var _why_said := false
 var _asked := ""                   # what you typed, so the answer fits it
 
 ## What a student who follows says about the figure that is on the board right now.
@@ -691,7 +695,10 @@ func _answer(who: String) -> String:
 	var other := _other_fraction(asked, f)
 	if not other.is_empty():
 		return tr("%s: \"%d/%d? Cut it in %d equal parts and take %d.\"") % [who, other[0], other[1], other[1], other[0]]
-	if asked.contains("why") or asked.contains("왜"):
+	if asked.contains("why") or asked.contains("왜") or asked.contains("explain"):
+		_why_said = not _why_said
+		if not _why_said:
+			return tr("%s: \"All %d parts are the same size, and %d of them count. So %d/%d.\"") % [who, f[1], f[0], f[0], f[1]]
 		return tr("%s: \"I think %d/%d. The parts are all the same size.\"") % [who, f[0], f[1]]
 	for m in RegEx.create_from_string("[0-9]+").search_all(asked):      # numbers that are not on the board: a question of your own
 		if not int(m.get_string()) in f:
@@ -760,11 +767,18 @@ func _classify_lecture_text(text: String) -> String:
 		return "reexplain"
 	return "present"
 
+## One tap too many on the story is no move.
+func _pressed(tag: String) -> void:
+	if not (Edition.on() and _move_history.is_empty() and Time.get_ticks_msec() - _ready_ms < 500):
+		_on_move(tag)
+
 func _on_move(tag: String) -> void:
 	Juice.skip_beats(self)   # a new move lands the previous beat first
 	if _over:
 		return
 	_close_chalk()
+	if Edition.on():
+		_outcome_chip.visible = false            # until this move has its own verdict
 	var before := [progress, comprehension, attention, composure]
 	var input_mode := _next_input_mode
 	var free_text := _next_free_text
@@ -778,6 +792,11 @@ func _on_move(tag: String) -> void:
 		wait_ms = max(wait_ms, GameState.wait_threshold_ms())
 		wait_ok = true
 		_wait_item_ready = false
+	if wait_ok:
+		_pauses += 1
+	if tag == "poll":
+		_checked_all = true
+	var drawn: bool = _row.board.by_hand.size() > 0
 	var gap := progress - comprehension
 	var heard: bool = tag == "ask" and sel >= 0 and sel < students.size() and bool(students[sel].get("called", false))
 	var state_before := _lecture_state()
@@ -829,7 +848,7 @@ func _on_move(tag: String) -> void:
 				if wait_ok:
 					bonus = 4.0
 				comprehension = clampf(comprehension + 6.0 + bonus, 0.0, 100.0)
-				_result.text = "Question, %s  |  Comprehension %s  |  Attention %s" % [s["name"], _signed(int(round(comprehension - old_comp))), _signed(int(round(attention - old_attn)))]
+				_result.text = "Question, %s  |  Comprehension %s  |  Attention %s" % [s["name"], _gain(old_comp), _signed(int(round(attention - old_attn)))]
 				if gap > 25.0:
 					_dialogue.text = "%s: \"Wait... I'm not sure I followed that part.\"" % s["name"]
 					_coach.text = "Coach Vee: %s is behind. Re-explain before pressing on." % s["name"]
@@ -854,10 +873,10 @@ func _on_move(tag: String) -> void:
 			attention = clampf(attention + 6.0, 0.0, 100.0)
 			composure = clampf(composure + 2.0, 0.0, GameState.max_composure())
 			_dialogue.text = "You re-explain the tricky step a different way."
-			_result.text = "Comprehension %s  |  you caught it" % _signed(int(round(comprehension - old_comp2)))
+			_result.text = "Comprehension %s  |  you caught it" % _gain(old_comp2)
 			_coach.text = "Coach Vee: you saw they were lost and fixed it."
 			if Edition.on() and not _lecture_move_productive(tag, wait_ok, gap):      # marked "not yet": say why
-				_result.text = "Comprehension %s  |  most of them had it already" % _signed(int(round(comprehension - old_comp2)))
+				_result.text = "Comprehension %s  |  most of them had it already" % _gain(old_comp2)
 				_coach.text = "Coach Vee: most of them had it. Keep this for when they look lost."
 			_react_many("excited", "exclaim", 3)
 		"poll":
@@ -866,12 +885,14 @@ func _on_move(tag: String) -> void:
 			comprehension = clampf(comprehension + 16.0, 0.0, 100.0)
 			attention = clampf(attention + 20.0, 0.0, 100.0)
 			_dialogue.text = "Whole-class check: everyone shows their answer."
-			_result.text = "Whole-class check  |  Comprehension %s  |  everyone answers" % _signed(int(round(comprehension - old_comp3)))
+			_result.text = "Whole-class check  |  Comprehension %s  |  everyone answers" % _gain(old_comp3)
 			_coach.text = "Coach Vee: everybody answered. Now you know where the room is."
 			_react_many("thinking", "exclaim", students.size())
 	# New edition: the same check or pause twice in a row finds out nothing new.
 	var spent := Edition.on() and tag in ["wait", "poll", "reexplain"] and not _move_history.is_empty() and str(_move_history[-1]["tag"]) == tag \
-		and (tag != "wait" or bool(_move_history[-1]["targets"]))      # a pause cut short may be done again, properly
+		and (tag != "wait" or bool(_move_history[-1]["targets"])) \
+		and not (drawn and not _drew)      # a pause cut short may be done again, properly; words, then a drawing, are two ways
+	_drew = drawn
 	if spent:
 		comprehension = before[1]
 		attention = before[2]
@@ -1172,7 +1193,7 @@ func _finish(won: bool) -> void:
 			"badge": badge,
 			"score": score,
 			"detail": "Comp %d%%  Attention %d%%  Progress %d%%" % [int(comprehension), int(attention), int(progress)],
-			"cap": "B" if attention < _attention_goal() else "",
+			"cap": "B" if attention < _attention_goal() else "A" if not _short_of().is_empty() else "",
 			"level_up": bool(reward.get("level_up", false)),
 			"trace": Game.evidence_trace_from_moves(_move_history),
 			"trace_steps": Game.evidence_trace_steps_from_moves(_move_history),
@@ -1191,6 +1212,25 @@ func _finish(won: bool) -> void:
 		else:
 			_coach.text = "Coach Vee: you finished, but comprehension was only %d%%. Check in as you go." % int(comprehension)
 		_show_complete_panel(false, {}, {})
+
+## New edition: the other goals on this lesson's list that were not met. An S needs them all.
+func _short_of() -> Array:
+	var out: Array = []
+	if not Edition.on():
+		return out
+	for o in scenario.get("objectives", []):
+		var need := int(o.get("target", 0))
+		match str(o.get("metric", "")):
+			"composure_min":
+				if composure < need:
+					out.append(tr("composure"))
+			"engaged_min":
+				if not _checked_all and students.filter(func(s): return s.get("called", false)).size() < mini(need, students.size()):
+					out.append(tr("hear or check every student"))
+			"waittime_min":
+				if _pauses < need:
+					out.append(tr("pause 3 seconds, %d times") % need)
+	return out
 
 ## New edition: the attention this lesson asks for on its own list of goals.
 func _attention_goal() -> float:
@@ -1223,7 +1263,7 @@ func _show_complete_panel(won: bool, reward: Dictionary, run_record: Dictionary)
 	var hub := func(): Narrative.go_hub_with_outro(scenario, won)
 	ModeReview.lecture(self, won, run_record, reward, {"title": UiText.mission_name(str(scenario.get("title", "Lecture"))), "badge": str(scenario.get("badge", "")),
 		"score": int(round(comprehension + attention + composure * 0.5 + progress * 0.5)),
-		"comprehension": comprehension, "attention": attention, "progress": progress, "attention_goal": _attention_goal()}, _move_history, [
+		"comprehension": comprehension, "attention": attention, "progress": progress, "attention_goal": _attention_goal(), "short_of": _short_of()}, _move_history, [
 		{"label": "Return to hub", "cb": hub},
 		# Coached rehearsal loop: talk it through with Coach Vee, then re-run immediately.
 		{"label": "Coach Vee  >", "primary": true, "cb": func():
@@ -1294,6 +1334,13 @@ func _input(event: InputEvent) -> void:
 
 func _signed(n: int) -> String:
 	return "+%d" % n if n > 0 else str(n)
+
+## "Comprehension 0" reads like a failure when there is nothing left to gain.
+func _gain(old: float) -> String:
+	var n := int(round(comprehension - old))
+	if Edition.on() and n == 0 and comprehension >= 99.5:
+		return tr("full")
+	return _signed(n)
 
 ## Number keys choose a move directly (menu mode only).
 func _unhandled_key_input(event: InputEvent) -> void:

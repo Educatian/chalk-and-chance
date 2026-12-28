@@ -41,7 +41,7 @@ static func practice_recommendation(scenarios: Array) -> String:
 	var weakest := _weakest_with_evidence()
 	if weakest.is_empty():
 		return "Start with %s. Wait longer than feels normal, and get everyone talking." % next
-	return "Try %s next. Work on %s: you're at %d%% (moves tried: %d)." % [
+	return ("Next up: %s. Your weakest skill so far: %s, %d%% (moves tried: %d)." if load("res://scripts/Edition.gd").on() else "Try %s next. Work on %s: you're at %d%% (moves tried: %d).") % [
 		next,
 		str(weakest.get("label", weakest.get("skill", "your weak spot"))),
 		int(round(float(weakest.get("prob", 0.5)) * 100.0)),

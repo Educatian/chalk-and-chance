@@ -89,6 +89,9 @@ static func analyze(moves: Array) -> Dictionary:
 				misses_by_tag[tag] = int(misses_by_tag.get(tag, 0)) + 1
 			if grow.is_empty():
 				grow = _line(m, false)
+				var at := clean.find(m)
+				if Edition.on() and tag in ["observe", "probe", "press", "redistribute"] and at > 0 and str(clean[at - 1]["tag"]) == tag:
+					grow["text"] = "You had just made the same move. Twice in a row does nothing new."
 	# Prefer the LAST productive move as the glow (most recent success is most memorable).
 	for i in range(clean.size() - 1, -1, -1):
 		if bool(clean[i].get("targets", false)):
@@ -203,6 +206,8 @@ static func _line(m: Dictionary, ok: bool) -> Dictionary:
 	}
 	if ok and tag == "present" and Edition.on():
 		d["text"] = "That step landed, and they could follow it."
+	if tag == "wait" and Edition.on():
+		d["note"] = ""                       # the sentence above says it already
 	if not ok and str(m.get("fit", "")) == "early":
 		var nxt := str(m.get("note", "")).get_slice("first ", 1).get_slice(" ", 0).to_lower()
 		d["text"] = "That move works for %s, just not yet. Set it up first." % (who if who != "" else "this student")

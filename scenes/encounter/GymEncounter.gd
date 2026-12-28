@@ -593,6 +593,8 @@ func _on_move(tag: String) -> void:
 	Juice.skip_beats(self)   # a new move lands the previous beat first
 	if _over:
 		return
+	if Edition.on() and _outcome_chip != null:
+		_outcome_chip.visible = false            # until this move has its own verdict
 	var input_mode := _next_input_mode
 	var free_text := _next_free_text
 	_next_input_mode = "menu"

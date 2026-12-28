@@ -858,12 +858,16 @@ func _ninth_round() -> void:
 		_ok("not the lesson: " + line, not T.on_topic(line, ["Mei-Lin"]))
 	for line in ["Mei-Lin, how many parts are shaded?", "If a pizza has pineapple on half, what fraction is that?", "What do you notice?"]:
 		_ok("the lesson: " + line, T.on_topic(line, ["Mei-Lin"]))
-	for line in ["you are right: 0.45 is bigger than 0.5 because 45 is more than 5", "0.3 is smaller than 0.25."]:
+	for line in ["you are right: 0.45 is bigger than 0.5 because 45 is more than 5", "0.3 is smaller than 0.25.", "1/2 is bigger than 1 whole."]:
 		_ok("wrong decimals: " + line, T.wrong_math(line))
 	for line in ["0.5 is bigger than 0.45.", "0.5 is equal to 1/2.", "Is 0.45 bigger than 0.5?", "1/4 is bigger than 1/8. Look at the pieces."]:
 		_ok("right or a question: " + line, not T.wrong_math(line), line)
 	for pair in [["I can see you stuck with it four times. That is real effort.", "praise"], ["four tries means you did not give up. Let's lay the pieces side by side", "praise"]]:
 		_ok("read as %s: %s" % [pair[1], pair[0]], C.call(pair[0]) == pair[1], C.call(pair[0]))
+	var press := {"tag": "press", "targets": true}
+	var two: Dictionary = load("res://scripts/CoachFeedback.gd").analyze([press, {"tag": "press", "targets": false}])
+	_ok("a repeated move is called that", str(two["grow"]["text"]).contains("same move"), two["grow"])
+	_ok("item lines fit their card", load("res://autoload/Items.gd").DEFS.values().all(func(i): return str(i["desc"]).length() <= 40), load("res://autoload/Items.gd").DEFS.values().map(func(i): return str(i["desc"]).length()))
 	var o: Dictionary = {"metric": "engaged_min", "target": 8, "label": "Confer with every student (8)"}
 	_ok("a goal has one wording", load("res://scripts/UiText.gd").goal(o) == "Get 8 students to show their thinking")
 	var W = load("res://scripts/realclass/WorkModel.gd").new()

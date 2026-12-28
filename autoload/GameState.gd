@@ -364,6 +364,8 @@ func record_leaderboard(entry: Dictionary) -> Dictionary:
 			rec["rank"] = str(entry["rank"])     # the grade that was on the review
 		if str(entry.get("cap", "")) == "B" and str(rec["rank"]) in ["S", "A"]:
 			rec["rank"] = "B"                # a goal of the lesson was missed: no top grade
+		if str(entry.get("cap", "")) == "A" and str(rec["rank"]) == "S":
+			rec["rank"] = "A"
 	leaderboard_records.append(rec)
 	leaderboard_records.sort_custom(func(a, b): return int(a.get("score", 0)) > int(b.get("score", 0)))
 	while leaderboard_records.size() > 30:

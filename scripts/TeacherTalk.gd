@@ -87,7 +87,7 @@ static func wrong_math(line: String) -> bool:
 		var worth: Array = []
 		var out := ""
 		var at := 0
-		for m in RegEx.create_from_string("\\b([0-9]+) */ *([0-9]+)|([0-9]+) *분의 *([0-9]+)|\\b(a|an|" + "|".join(NUMBERS) + ")[ -](" + "|".join(PARTS.keys()) + ")s?\\b|\\bhalf\\b|([0-9]+\\.[0-9]+)").search_all(s):
+		for m in RegEx.create_from_string("\\b([0-9]+) */ *([0-9]+)|([0-9]+) *분의 *([0-9]+)|\\b(a|an|" + "|".join(NUMBERS) + ")[ -](" + "|".join(PARTS.keys()) + ")s?\\b|\\bhalf\\b|([0-9]+\\.[0-9]+)|\\b(?:one|1|a) whole\\b").search_all(s):
 			var top := 1.0
 			var bottom := 2.0
 			if m.get_string(1) != "":
@@ -99,6 +99,8 @@ static func wrong_math(line: String) -> bool:
 			elif m.get_string(6) != "":
 				top = float(maxi(1, NUMBERS.find(m.get_string(5))))
 				bottom = float(PARTS[m.get_string(6)])
+			elif m.get_string().ends_with("whole"):
+				bottom = 1.0
 			elif m.get_string(7) != "":
 				top = float(m.get_string(7))
 				bottom = 1.0

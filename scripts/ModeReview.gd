@@ -34,6 +34,8 @@ static func lecture(host: Control, won: bool, run: Dictionary, reward: Dictionar
 	var goal := float(s.get("attention_goal", 0.0))
 	if float(s["attention"]) < goal:
 		s["verdict"] = tr_("Cleared: they learned it. For an A, keep them listening too: attention was %d%%, the goal is %d%%." if won else "Attention ended at %d%%. The goal was %d%%.") % [int(s["attention"]), int(goal)]
+	elif won and not (s.get("short_of", []) as Array).is_empty():
+		s["verdict"] = tr_("Cleared. For an S, one thing is missing: %s.") % str(s["short_of"][0])
 	var more: Array = []
 	if float(s["attention"]) < goal:
 		var low := 0

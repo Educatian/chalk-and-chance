@@ -630,7 +630,8 @@ func _offer_end() -> void:
 		_done_btn.position = Vector2(DESIGN.x - 184, DESIGN.y - 116)
 		_done_btn.size = Vector2(174, 62)
 		_done_btn.focus_mode = Control.FOCUS_NONE
-		UiKit.style_button(_done_btn, UiText.fs(13))
+		_done_btn.add_theme_font_size_override("font_size", UiText.fs(14))
+		load("res://scenes/ui/HubUi.gd").apply_button_style(_done_btn, true)
 		_done_btn.z_index = 60
 		_done_btn.pressed.connect(func():
 			if not input_locked and not _lesson_over:
@@ -1776,7 +1777,7 @@ func _card_data(attention: float, stars: int, reward: Dictionary) -> Dictionary:
 		{"label": "Attention", "frac": attention / 100.0, "value": "%d%%" % int(attention),
 			"cause": ("%ds with your back to the room" % back) if back >= 10 else "they drifted while you were busy elsewhere" if attention < 60.0 else "some of them drifted now and then" if _disruptions > 3 or missed.any(func(o): return str(o.get("metric", "")) == "attention_min") else "you kept moving and kept facing them"},
 		{"label": "Reach", "frac": float(reached) / maxi(1, _npcs.size()), "value": "%d/%d" % [reached, _npcs.size()],
-			"cause": tr("you heard {reached} of {total} students explain their thinking").format({"reached": reached, "total": _npcs.size()})},
+			"cause": tr("their tables talked it out: {reached} of {total} students" if Edition.on() and _format == "group_work" else "you heard {reached} of {total} students explain their thinking").format({"reached": reached, "total": _npcs.size()})},
 	]
 	var score := stars * 80 + int(round(attention)) + int(round(_composure)) + reached * 10 - _disruptions * 12
 	var best := _objectives.size() * 80 + 200 + _npcs.size() * 10
@@ -2077,7 +2078,10 @@ func _show_overlay(text: String, options: Array) -> void:
 			b.pressed.connect(_on_reflect.bind(opt))
 		elif opt.has("_action"):
 			var act := str(opt["_action"])
-			if act == "hub":
+			if act == "end":
+				_close_overlay()
+				_end_lesson(true)
+			elif act == "hub":
 				b.pressed.connect(_go_hub)
 			elif act == "close":
 				b.pressed.connect(_close_overlay)
@@ -2200,11 +2204,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 func _confirm_leave() -> void:
+	var ways := [{"label": "Stay in the lesson", "_action": "close"}, {"label": "Back to the mission hub", "_action": "hub"}]
+	if _done_btn != null and _done_btn.visible:
+		ways.insert(1, {"label": "End the lesson and see how it went", "_action": "end"})
 	_show_overlay("Leave this lesson?
-The period ends now and this try won't count.", [
-		{"label": "Stay in the lesson", "_action": "close"},
-		{"label": "Back to the mission hub", "_action": "hub"},
-	])
+The period ends now and this try won't count.", ways)
 	if _overlay != null:
 		_overlay.set_meta("leave_prompt", true)
 

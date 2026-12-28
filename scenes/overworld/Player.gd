@@ -186,6 +186,8 @@ func _process(delta: float) -> void:
 		var step := nxt - current_tile()
 		if absi(step.x) + absi(step.y) == 1 and overworld != null and overworld.is_walkable(nxt):
 			facing = step
+			if _path.is_empty() and _path_face == Vector2i.ZERO and step == Vector2i(0, -1) and load("res://scripts/Edition.gd").on():
+				_path_face = Vector2i(0, 1)      # you pressed where to stand, not where to look: you turn to the room
 			_walking = true
 			_start_walk()
 			_try_move(step)

@@ -380,8 +380,6 @@ func _draw() -> void:
 	_text(f, str(a), Vector2(66, 72), 46, line)
 	draw_rect(Rect2(42, 99, 48, 5), line)
 	_text(f, str(b), Vector2(66, 136), 46, line)
-	if _is_it():
-		draw_rect(Rect2(34, 170, 64, 5), _chalk)
 	draw_texture_rect(_tex, BAR, false)
 	if stage != "bar":
 		if stage == "line":
