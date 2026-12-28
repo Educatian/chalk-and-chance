@@ -136,7 +136,7 @@ static func populate_members(member_box: HBoxContainer, members: Array) -> void:
 	for child in member_box.get_children():
 		child.queue_free()
 	var row: Node2D = member_box.get_meta("row", null)
-	var slot := minf(210.0, 920.0 / maxf(1.0, members.size()))
+	var slot := minf(210.0 if members.size() < 4 else 190.0, 920.0 / maxf(1.0, members.size()))
 	if row != null and row.spots.size() == members.size():
 		for i in members.size():
 			row.spots[i]["pid"] = str(members[i].get("persona_id", ""))

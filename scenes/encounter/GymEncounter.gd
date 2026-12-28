@@ -603,6 +603,8 @@ func _on_move(tag: String) -> void:
 		if Edition.on():
 			_turns -= 1                       # nothing was said, so it is no turn
 		_result.text = "%s is already with you. Pick someone else." % s["name"]
+		if Edition.on():
+			_outcome_chip.visible = false
 		_coach.text = "Coach Vee: %s is fine. Who else needs you?" % s["name"]
 		return
 	var raw_wait_ms := Time.get_ticks_msec() - _ready_ms

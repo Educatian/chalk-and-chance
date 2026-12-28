@@ -230,12 +230,22 @@ func _emit_stub(payload: Dictionary) -> void:
 	last_offline = true
 	reply_ready.emit(resp)
 
+const SAID := [
+	["elicit", ["show me", "how you know", "how do you know", "tell me", "what do you", "can you", "could you", "which one", "보여 줘", "보여줘", "말해 줘", "말해줘", "어떻게 알"]],
+	["revoice", ["sounds", "frustrat", "i can see that", "i hear you", "you feel", "you seem", "you look", "that's hard", "that is hard", "속상", "힘들", "답답"]],
+	["praise", ["you tried", "did not give up", "didn't give up", "you kept", "you stayed", "you worked", "포기하지 않"]],
+	["elicit", ["let's look", "let us look", "let's try", "work on it together", "같이 보", "같이 해"]],
+]
+
 func _classify_stub_text(text: String) -> String:
 	var t := text.to_lower()
 	if Edition.on():
 		var cues: Array = preload("res://scripts/MoveLabel.gd").hits(text).filter(func(c): return c != "connect")
 		if not cues.is_empty():
 			return cues[0]
+		for look in SAID:                      # nobody explains anything in these
+			if look[1].any(func(w): return t.contains(w)):
+				return look[0]
 		if not t.contains("?") and not t.contains("show me") and not t.contains("so you"):       # a hint or an explanation, not a question
 			return "tell" if t.length() > 24 else "elicit"
 	if t.find("walk me through") >= 0 or t.find("how did") >= 0 or t.find("how you got") >= 0 or t.find("explain your thinking") >= 0:

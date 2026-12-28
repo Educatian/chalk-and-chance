@@ -22,7 +22,11 @@
   ],
   "redistribute": [
    ["Um... I put mine side by side. The eighth is the short one.", "음… 저는 나란히 놔 봤어요. 8분의 1이 짧은 쪽이에요."],
-   ["Can I show you? Same bar, cut in four, cut in eight.", "보여 줘도 돼요? 같은 띠를 넷으로, 여덟으로 잘랐어요."]
+   ["Can I show you? Same bar, cut in four, cut in eight.", "보여 줘도 돼요? 같은 띠를 넷으로, 여덟으로 잘랐어요."],
+   ["I cut mine into eight. Each one got really small.", "저는 여덟로 잘랐는데요. 하나하나가 엄청 작아졌어요."],
+   ["If eight people share it, you get less. Right?", "여덟 명이 나누면 더 적게 먹잖아요. 맞죠?"],
+   ["I wasn't sure, so I folded the paper and looked.", "잘 몰라서 종이를 접어 봤어요."],
+   ["I think the one fourth is longer. Look, here.", "4분의 1이 더 긴 것 같아요. 여기 봐요."]
   ],
   "again": [
    ["We just told you that.", "그건 방금 말했는데요."],
@@ -52,7 +56,11 @@
   ],
   "redistribute": [
    ["Um... I wrote all the times down. The heavy one was slower.", "음… 제가 시간을 다 적었어요. 무거운 게 더 느렸어요."],
-   ["Can I say something? We never pushed them the same.", "저 말해도 돼요? 우리 똑같이 민 적이 없어요."]
+   ["Can I say something? We never pushed them the same.", "저 말해도 돼요? 우리 똑같이 민 적이 없어요."],
+   ["I had the stopwatch. The light one got there first.", "제가 시간을 쟀는데요. 가벼운 게 먼저 갔어요."],
+   ["We pushed harder on the second run, I think.", "두 번째에 더 세게 민 것 같아요."],
+   ["Can we do it again, but with the same push?", "똑같이 밀어서 다시 해 보면 안 돼요?"],
+   ["I wrote it down, but nobody looked at it.", "제가 적어 놨는데 아무도 안 봤어요."]
   ],
   "again": [
    ["We just told you that.", "그건 방금 말했는데요."],
@@ -81,7 +89,11 @@
   ],
   "redistribute": [
    ["Um... I got something different. Can I show you?", "음… 저는 좀 다르게 나왔어요. 보여 줘도 돼요?"],
-   ["I was going to say that, too. But I had a reason.", "저도 그 말 하려고 했어요. 근데 이유가 있어요."]
+   ["I was going to say that, too. But I had a reason.", "저도 그 말 하려고 했어요. 근데 이유가 있어요."],
+   ["I didn't say anything, but I wasn't sure about it.", "말은 안 했는데 저는 좀 이상했어요."],
+   ["Um, I'd start from the other end.", "음, 저는 반대쪽부터 해 볼 것 같아요."],
+   ["I think we skipped a part.", "우리 하나 빼먹은 것 같아요."],
+   ["Mine's not finished. But I got this far.", "저는 다 못 했는데 여기까지는 했어요."]
   ],
   "again": [
    ["We just told you that.", "그건 방금 말했는데요."],

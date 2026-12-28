@@ -369,6 +369,8 @@ func _build_ui() -> void:
 
 	_build_item_row()
 	PixelUi.scale_tree(_layer, UI_SCALE)
+	for tool in ([[_chalk_btn, "Draw"], [_wipe_btn, "Redraw"]] if _chalk_btn != null else []):
+		_name_tool(tool[0], tool[1])
 	UiText.keep_centered(_layer)
 
 # --- hands on: draw it yourself (optional, unscored) ---------------------------------------------
@@ -395,6 +397,23 @@ func _board_tool(what: String, x: float, icon: String, key: int) -> Button:
 	InputFeel.add_hotkey_badge(b, key, UiText.S_TINY)
 	_follow.add_child(b)
 	return b
+
+## What a board tool does, on a small plate under it (final pixels: made after the page is scaled).
+func _name_tool(b: Button, what: String) -> void:
+	var l := Label.new()
+	l.text = what
+	l.clip_text = true
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_font_size_override("font_size", 13)
+	l.add_theme_color_override("font_color", Color("fdf8ea"))
+	var plate := StyleBoxFlat.new()
+	plate.bg_color = Color("221a2c")
+	l.add_theme_stylebox_override("normal", plate)
+	b.add_child(l)
+	l.position = Vector2(-2, b.size.y - 2)
+	l.size = Vector2(b.size.x + 4, 18)
 
 func _open_chalk(again: bool) -> void:
 	if _over or _chalk != null or _type_mode or _chalk_btn == null or (again and _row.board.parts == 0):
@@ -666,6 +685,9 @@ func _answer(who: String) -> String:
 	var asked := _asked.to_lower()
 	if asked.contains("bottom") or asked.contains("denominator") or asked.contains("분모") or asked.contains("아래"):
 		return tr("%s: \"The bottom number? That's how many equal parts there are: %d.\"") % [who, f[1]]
+	var other := _other_fraction(asked, f)
+	if not other.is_empty():
+		return tr("%s: \"%d/%d? Cut it in %d equal parts and take %d.\"") % [who, other[0], other[1], other[1], other[0]]
 	if asked.contains("why") or asked.contains("왜"):
 		return tr("%s: \"I think %d/%d. The parts are all the same size.\"") % [who, f[0], f[1]]
 	var form: String = _row.board.form()
@@ -676,6 +698,20 @@ func _answer(who: String) -> String:
 	return [tr("%s: \"That's %d/%d. %d shaded, and %d parts in all.\"") % [who, f[0], f[1], f[0], f[1]],
 		tr("%s: \"%d/%d. The top number counts the shaded parts.\"") % [who, f[0], f[1]],
 		tr("%s: \"I think %d/%d. The parts are all the same size.\"") % [who, f[0], f[1]]][(n - 1) % 3]
+
+## You asked about a fraction that is not the one on the board: [top, bottom], or nothing.
+func _other_fraction(asked: String, on_board: Array) -> Array:
+	var m := RegEx.create_from_string("([1-9]) ?/ ?([1-9][0-2]?)").search(asked)
+	var got: Array = [int(m.get_string(1)), int(m.get_string(2))] if m != null else []
+	if got.is_empty():
+		m = RegEx.create_from_string("(one|two|three|four|five|six|seven|a) (half|third|fourth|quarter|fifth|sixth|eighth)").search(asked)
+		if m != null:
+			got = [{"a": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7}[m.get_string(1)],
+				{"half": 2, "third": 3, "fourth": 4, "quarter": 4, "fifth": 5, "sixth": 6, "eighth": 8}[m.get_string(2)]]
+	if got.is_empty():
+		m = RegEx.create_from_string("([1-9][0-2]?) ?분의 ?([1-9])").search(asked)
+		got = [int(m.get_string(2)), int(m.get_string(1))] if m != null else []
+	return got if not got.is_empty() and got != on_board and got[0] <= got[1] else []
 
 ## "Diego, how did you get that?" asks Diego, whoever was highlighted before.
 func _named_in(line: String) -> int:
@@ -777,6 +813,8 @@ func _on_move(tag: String) -> void:
 			if s.get("called", false):
 				comprehension = clampf(comprehension + 2.0, 0.0, 100.0)
 				_dialogue.text = "%s answers again. The others just listen." % s["name"]
+				if Edition.on() and gap <= 25.0 and _row.board.fractions and _row.board.parts > 0:
+					_dialogue.text = _answer(str(s["name"]))
 				_result.text = "Question, %s  |  Comprehension +2  |  asked again" % s["name"]
 				_coach.text = "Coach Vee: you've already heard from %s. Spread it to the back rows." % s["name"]
 			else:

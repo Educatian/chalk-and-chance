@@ -99,7 +99,7 @@ func _ready() -> void:
 		t.size = Vector2(78, 62)
 		if _up == null:
 			_up = t
-			UiKit.style_primary(t, 13)      # "Put it up" does not fit larger
+			UiKit.style_primary(t, 12)      # "Put it up" does not fit larger
 			t.size = Vector2(78, 62)
 	_how = Label.new()
 	_how.position = Vector2(BAR.position.x, BAR.end.y + 4)
@@ -387,7 +387,7 @@ func _draw() -> void:
 		if stage == "line":
 			_draw_line_stage(f, line)
 		elif _left == _whole and _sweep < 0.0:
-			_text(f, tr("Drag" if InputFeel.is_touch() else "Drag, or press Enter"), Vector2(BAR.position.x + (90 if InputFeel.is_touch() else 150), BAR.get_center().y), 14, Color(line, 0.7))
+			_text(f, tr("Drag to wipe it off" if InputFeel.is_touch() else "Drag to wipe it off, or press Enter"), Vector2(BAR.position.x + (90 if InputFeel.is_touch() else 150), BAR.get_center().y), 14, Color(line, 0.7))
 		_draw_loose(line)
 		return
 	draw_rect(BAR, line, false, 4.0)
@@ -411,7 +411,7 @@ func _draw_line_stage(f: Font, line: Color) -> void:
 	_text(f, "0", Vector2(_tick_x(0), y + 40), 22, line)
 	_text(f, "1", Vector2(_tick_x(b), y + 40), 22, line)
 	if _mark < 0:
-		_text(f, tr("Drag"), Vector2(_tick_x(0) + 60, y - 34), 14, Color(line, 0.7))
+		_text(f, tr("Drag the point along the line"), Vector2(_tick_x(0) + 150, y - 34), 14, Color(line, 0.7))
 		return
 	var x := _tick_x(_mark)
 	draw_rect(Rect2(_tick_x(0), y - 6, x - _tick_x(0), 12), _chalk)     # how far from 0

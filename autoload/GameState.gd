@@ -356,6 +356,8 @@ func record_leaderboard(entry: Dictionary) -> Dictionary:
 	}
 	if Edition.on():
 		rec["edition"] = Edition.ID
+		if str(entry.get("rank", "")) != "":
+			rec["rank"] = str(entry["rank"])     # the grade that was on the review
 		if str(entry.get("cap", "")) == "B" and str(rec["rank"]) in ["S", "A"]:
 			rec["rank"] = "B"                # a goal of the lesson was missed: no top grade
 	leaderboard_records.append(rec)

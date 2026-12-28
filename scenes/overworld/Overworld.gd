@@ -576,8 +576,32 @@ func _show_flare(info: Dictionary) -> void:
 		Juice.float_text(_hud_node(), "+1", _disrupt_label.position + Vector2(34, 4), Color("ff8a70"), UiText.fs(14))
 	Sfx.play("turn_wrong")
 	if _coach_hint != null:
-		_coach_hint.text = tr("Coach Vee: %s is acting up. Go stand near them.") % str(info.get("display_name", "")) if _room_names_shown() else tr("Coach Vee: someone is acting up. Look for the red sign.")
+		_coach_hint.text = "Coach Vee: %s is acting up. Go stand near them." % str(info.get("display_name", "")) if _room_names_shown() else tr("Coach Vee: someone is acting up. Look for the red sign.")
 		_coach_hold_left = 4.0
+
+## New edition: everyone heard and half the period gone: from here on, waiting for the bell teaches nothing. You may end it.
+var _done_btn: Button = null
+func _offer_end() -> void:
+	var on: bool = Edition.on() and not input_locked and not _lesson_over and _npcs.size() > 0 and _engaged_count() >= _npcs.size() and _period_left > 8.0 and _period_left <= 0.5 * float(_scenario_cfg.get("period_seconds", PERIOD_SECONDS))
+	if on and _done_btn == null:
+		_done_btn = Hands.unlogged(Button.new())
+		_done_btn.name = "EndLesson"
+		_done_btn.text = "End the lesson"
+		_done_btn.position = Vector2(DESIGN.x - 184, DESIGN.y - 116)
+		_done_btn.size = Vector2(174, 62)
+		_done_btn.focus_mode = Control.FOCUS_NONE
+		UiKit.style_button(_done_btn, UiText.fs(13))
+		_done_btn.z_index = 60
+		_done_btn.pressed.connect(func():
+			if not input_locked and not _lesson_over:
+				_end_lesson())
+		_hud_node().add_child(_done_btn)
+		Juice.pop_in(_done_btn)
+		if _coach_hint != null:
+			_coach_hint.text = "Coach Vee: you've heard everyone. Settle the room, then end the lesson when you like."
+			_coach_hold_left = 6.0
+	if _done_btn != null:
+		_done_btn.visible = on
 
 ## B5: name the drifting student in HUD text only while room support is Partial/Full.
 func _room_names_shown() -> bool:
@@ -1187,6 +1211,7 @@ func _process(delta: float) -> void:
 		return
 
 	_flare_wait -= delta
+	_offer_end()
 	if not _npcs.is_empty():
 		var ptile: Vector2i = _player.current_tile()
 		var facing_up: bool = _player.facing == Vector2i(0, -1)   # writing at the board, back to class
@@ -1242,7 +1267,9 @@ func _process(delta: float) -> void:
 
 		# Room cue shares the bottom line with the talk prompt (talk prompt wins when facing a student).
 		# B5: at Light/Off support the HUD stops doing the noticing; read the postures.
-		if worst >= 45.0 and not _room_names_shown():
+		if Edition.on() and _flare_wait > FLARE_GAP - 4.0:
+			_room_cue = ""                           # the coach line names one student: not a second one above it
+		elif worst >= 45.0 and not _room_names_shown():
 			_room_cue = tr("Watch how they're sitting. That tells you who's drifting.")
 		elif worst >= 70.0:
 			_room_cue = "%s is drifting (%d%%). Get over there now." % [worst_name, int(worst)]
@@ -1525,19 +1552,11 @@ func _end_lesson() -> void:
 		GameState.note_cleared(str(Game.current_scenario_id))
 		reward_info = reward
 		Sfx.play("badge")
-		var moves: Array = Game.lesson.get("moves", [])
-		GameState.record_leaderboard({
-			"scenario_id": str(Game.current_scenario_id),
-			"title": _scenario_title,
-			"mode": "Classroom",
-			"badge": _badge,
-			"score": stars * 80 + int(round(attention)) + int(round(_composure)) + _engaged_count() * 10 - _disruptions * 12,
-			"detail": "Objectives %d/%d  Attention %d%%  Engaged %d/%d" % [stars, _objectives.size(), int(attention), _engaged_count(), _npcs.size()],
-			"level_up": bool(reward.get("level_up", false)),
-			"trace": Game.evidence_trace_from_moves(moves),
-			"trace_steps": Game.evidence_trace_steps_from_moves(moves),
-		})
+		if not Edition.on():
+			_note_run(attention, stars, bool(reward.get("level_up", false)))
 	_pending_card = _card_data(attention, stars, reward_info)
+	if Edition.on():                       # every lesson you finished is on the Board, with the grade of its review
+		_note_run(attention, stars, bool(reward_info.get("level_up", false)))
 	if bool(retry_info.get("met", false)):
 		var rw: Dictionary = _pending_card["rewards"]
 		rw["extra"] = [tr("+%d XP, retry goal met") % Tuning.RETRY_XP_BONUS]
@@ -1619,6 +1638,21 @@ func _settle_retry_focus(attention: float) -> Dictionary:
 			break
 	return info
 
+func _note_run(attention: float, stars: int, level_up: bool) -> void:
+	var moves: Array = Game.lesson.get("moves", [])
+	GameState.record_leaderboard({
+		"scenario_id": str(Game.current_scenario_id),
+		"title": _scenario_title,
+		"mode": "Classroom",
+		"badge": _badge,
+		"score": stars * 80 + int(round(attention)) + int(round(_composure)) + _engaged_count() * 10 - _disruptions * 12,
+		"rank": str(_pending_card.get("rank", "")),
+		"detail": "Objectives %d/%d  Attention %d%%  Engaged %d/%d" % [stars, _objectives.size(), int(attention), _engaged_count(), _npcs.size()],
+		"level_up": level_up,
+		"trace": Game.evidence_trace_from_moves(moves),
+		"trace_steps": Game.evidence_trace_steps_from_moves(moves),
+	})
+
 func _show_results_card() -> void:
 	input_locked = true
 	# Own canvas layer: the card is taller than the room and must sit over the HUD bands.
@@ -1666,7 +1700,7 @@ func _card_data(attention: float, stars: int, reward: Dictionary) -> Dictionary:
 		{"label": "Objectives", "frac": float(stars) / n, "value": "%d/%d" % [stars, _objectives.size()],
 			"cause": tr("all cleared") if missed.is_empty() else tr("missed: ") + ", ".join(miss_names.slice(0, 3)) + ("" if miss_names.size() <= 3 else " +%d" % (miss_names.size() - 3))},
 		{"label": "Attention", "frac": attention / 100.0, "value": "%d%%" % int(attention),
-			"cause": ("%ds with your back to the room" % back) if back >= 10 else "they drifted while you were busy elsewhere" if attention < 60.0 else "some of them drifted now and then" if missed.any(func(o): return str(o.get("metric", "")) == "attention_min") else "you kept moving and kept facing them"},
+			"cause": ("%ds with your back to the room" % back) if back >= 10 else "they drifted while you were busy elsewhere" if attention < 60.0 else "some of them drifted now and then" if _disruptions > 3 or missed.any(func(o): return str(o.get("metric", "")) == "attention_min") else "you kept moving and kept facing them"},
 		{"label": "Reach", "frac": float(reached) / maxi(1, _npcs.size()), "value": "%d/%d" % [reached, _npcs.size()],
 			"cause": tr("you heard {reached} of {total} students explain their thinking").format({"reached": reached, "total": _npcs.size()})},
 	]
@@ -1865,7 +1899,7 @@ func _objectives_met_count(attention: float) -> int:
 	return n
 
 ## The record keeps the short names; the card says two of them in plain words.
-const ON_CARD := {"asset connect": "Connect with enough students", "wait-time": "waiting after you ask"}
+const ON_CARD := {"on-task": "attention", "asset connect": "Connect with enough students", "wait-time": "waiting after you ask"}
 
 func _objective_short_label(o: Dictionary) -> String:
 	match str(o.get("metric", "")):
@@ -1888,6 +1922,8 @@ func _show_overlay(text: String, options: Array) -> void:
 	_set_objectives_open(false, false)   # a modal never sits under the open objectives panel
 	if _objective_toggle != null:
 		_objective_toggle.hide()         # nor under its button
+	if _done_btn != null:
+		_done_btn.hide()
 	if _leave_btn != null:
 		_leave_btn.hide()
 	_overlay = Control.new()
@@ -2168,7 +2204,7 @@ func _build_pod(npc: Dictionary) -> Array:
 			tapped_tile = t
 	entries.sort_custom(func(a, b): return tapped_tile.distance_squared_to(a["tile"]) < tapped_tile.distance_squared_to(b["tile"]))
 	var pod: Array = []
-	for e in entries.slice(0, 3):
+	for e in entries.slice(0, 4 if Edition.on() else 3):      # a table has four seats
 		pod.append({"persona_id": e["pid"], "name": e["name"], "talkativeness": _persona_talk(str(e["pid"])),
 			"role_id": Cast.role_id(_scenario_cfg, str(e["pid"]))})
 	return pod

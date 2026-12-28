@@ -290,7 +290,7 @@ func _next_move() -> String:
 	if participation < 0.6 and _last_good != "redistribute":
 		return "Next: Redistribute so someone else talks."
 	if understanding < 0.7 and _last_good != "press":
-		return "Next: Press on the mistake they share."
+		return "Next: Press on the mistake."
 	return "Next: Probe once more, then Press." if understanding < 0.7 else "Next: Probe once more, then Redistribute."
 
 func _group_button_hint(tag: String, productive: bool) -> String:
@@ -373,8 +373,8 @@ func _refresh() -> void:
 	if _status_lbl != null:
 		_status_lbl.text = "They share a mistake, or one voice does all the talking.  |  Next: Press or Redistribute" if revealed else "Status: can't tell yet  |  Next: Observe or Probe"
 		if Edition.on():                      # one place says how the table is, one says what to do next
-			_status_lbl.text = "You can't tell what they think yet." if not revealed else "One voice does most of the talking." if participation < 0.6 \
-				else "They share a mistake." if understanding < TableTalk.LATE else "They're working their way out of the mistake."
+			_status_lbl.text = "You can't tell what they think yet." if not revealed else "One voice does most of the talking." if participation < 0.4 else "More of them are talking now, but not everyone." if participation < 0.6 \
+				else "Not all of them see the mistake yet." if understanding < TableTalk.LATE else "They're working their way out of the mistake."
 	if _layer != null and not Edition.on():
 		_reaction_cue = ReactionCue.show_group_cue(_layer, _reaction_cue, GroupCheckInUi.CUE_POS, understanding, participation, revealed)
 

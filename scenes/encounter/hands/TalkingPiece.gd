@@ -228,7 +228,7 @@ func _draw() -> void:
 	var mid := _at - position
 	var f := UiKit.pixel_font()
 	if not _held and _at.distance_to(HOME + BOX * 0.5) < 2.0:
-		var t := tr("Pass it")
+		var t := tr("Pass it" if not _by_key else "To whom?")
 		var w := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
 		draw_rect(Rect2(38 - w * 0.5 - 5, 58, w + 10, 18), Color("221a2c"))
 		draw_string(f, Vector2(roundf(38 - w * 0.5), 72), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("fdf8ea"))

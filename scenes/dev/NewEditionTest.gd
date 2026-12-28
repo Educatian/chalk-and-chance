@@ -78,6 +78,7 @@ func _ready() -> void:
 	await _real_class()
 	await _third_round()
 	_fifth_round()
+	_sixth_round()
 	_skill_record()
 	_damaged()
 	await _sign_in(old)
@@ -777,6 +778,26 @@ func _fifth_round() -> void:
 	var asked := {"tag": "ask", "targets": true, "meter": "Question, Noah  |  Comprehension +2  |  asked again"}
 	var first := {"tag": "present", "targets": true, "meter": "Progress +12"}
 	_ok("asking the same one again is not counted as landed", str(F.analyze([first, asked, first])["summary"]).begins_with("2 of 3"), F.analyze([first, asked, first])["summary"])
+
+## And the sixth: words read as what they are, one talk is not a lesson, a question about a third is not answered with a half.
+func _sixth_round() -> void:
+	var C: Callable = LLMClient._classify_stub_text
+	for pair in [["That sounds really frustrating. You tried four times and did not give up. Let's look at it together.", "revoice"],
+			["I love that you're excited. Show me with your bars how you know which one is bigger.", "elicit"], ["You tried four times and did not give up.", "praise"],
+			["The bottom number is how many equal parts there are in the whole.", "tell"], ["Let's look at the paper together, you and me.", "elicit"], ["How did you get that?", "elicit"], ["정말 속상했겠다. 여기 같이 보자.", "revoice"]]:
+		_ok("typed words are read as %s: %s" % [pair[1], pair[0]], C.call(pair[0]) == pair[1], C.call(pair[0]))
+	var P = load("res://scripts/TalkPattern.gd")
+	var got: Dictionary = P.find([{"n": 1, "tag": "elicit", "fit": "advance"}, {"n": 2, "tag": "elicit", "fit": "miss", "spent": true}, {"n": 3, "tag": "extend", "fit": "advance"}, {"n": 4, "tag": "extend", "fit": "miss", "spent": true}], "Noah")
+	_ok("the turns named are turns of that move", got["turns"] == [2], got)
+	var L = load("res://scenes/encounter/LectureScene.gd").new()
+	_ok("one third is not one half", L._other_fraction("what does one third look like?", [1, 2]) == [1, 3])
+	_ok("three fourths by number", L._other_fraction("is 3/4 more?", [1, 2]) == [3, 4])
+	_ok("the one on the board is answered as before", L._other_fraction("what is 1/2?", [1, 2]).is_empty())
+	_ok("in Korean the bottom number comes first", L._other_fraction("3분의 1은 어때?", [1, 2]) == [1, 3])
+	L.free()
+	var keep: Array = GameState.leaderboard_records.duplicate()
+	_ok("a run keeps the grade of its review", str(GameState.record_leaderboard({"scenario_id": "x", "title": "x", "mode": "Classroom", "score": 300, "rank": "C"})["rank"]) == "C")
+	GameState.leaderboard_records = keep
 
 ## A tiny server on this computer: answers every request with {} after a while.
 var _srv := TCPServer.new()

@@ -115,6 +115,8 @@ func _build() -> void:
 	_caption.size = Vector2(_vp.x - 240, 60)
 	_caption.add_theme_font_size_override("normal_font_size", UiText.fs(17))
 	_caption.add_theme_font_size_override("italics_font_size", UiText.fs(17))
+	if TranslationServer.get_locale().begins_with("ko"):      # Hangul has no slant here: slanted digits among it look broken
+		_caption.add_theme_font_override("italics_font", _caption.get_theme_font("normal_font"))
 	_caption.add_theme_color_override("default_color", Color(0.93, 0.94, 0.90))
 	_caption.add_theme_constant_override("outline_size", 6)
 	_caption.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
@@ -202,6 +204,8 @@ func _build_dialogue_box() -> Control:
 	_text.size = Vector2(_vp.x - 230, 70)
 	_text.add_theme_font_size_override("normal_font_size", UiText.fs(15))
 	_text.add_theme_font_size_override("italics_font_size", UiText.fs(15))
+	if TranslationServer.get_locale().begins_with("ko"):      # Hangul has no slant here: slanted digits among it look broken
+		_text.add_theme_font_override("italics_font", _text.get_theme_font("normal_font"))
 	_text.add_theme_color_override("default_color", Color("221a2c"))
 	_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(_text)

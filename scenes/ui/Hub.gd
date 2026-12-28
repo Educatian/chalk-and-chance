@@ -1264,8 +1264,8 @@ func _open_evidence_journal() -> void:
 	var recent_count := GameState.leaderboard_top(30).size()
 	recent.text = (tr("RECENT RUNS: %d saved run. Open Board for more.") if recent_count == 1 else tr("RECENT RUNS: %d saved runs. Open Board for more.")) % recent_count
 	recent.position = Vector2(112, 334)
-	recent.custom_minimum_size = Vector2(284, 0)
-	recent.size = Vector2(284, 48)
+	recent.custom_minimum_size = Vector2(264, 0)
+	recent.size = Vector2(264, 48)
 	recent.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	recent.add_theme_font_size_override("font_size", UiText.fs(11))
 	recent.add_theme_color_override("font_color", Color(0.72, 0.92, 0.78))
@@ -1341,7 +1341,7 @@ func _add_evidence_row(overlay: Control, row: Dictionary, anchor: String, y: flo
 	overlay.add_child(fill)
 
 	var stat := Label.new()
-	stat.text = tr("%d%%  ·  %d moves") % [pct, n] if n > 0 else tr("not tried yet")
+	stat.text = tr("%d%%  ·  %d moves" if n != 1 else "%d%%  ·  %d move") % [pct, n] if n > 0 else tr("not tried yet")
 	stat.tooltip_text = tr("%d%%  ·  %d moves  ·  ±%.2f") % [pct, n, unc]
 	stat.mouse_filter = Control.MOUSE_FILTER_PASS
 	stat.position = Vector2(692, y)
@@ -1526,8 +1526,8 @@ func _add_leaderboard_row(overlay: Control, rec: Dictionary, pos: int, y: float,
 		int(rec.get("score", 0)),
 		_truncate(UiText.mission_name(str(rec.get("title", "Lesson"))), 60 if wide else 28),
 	]
-	if str(rec.get("mode", "")) == "Group":      # one table of a lesson, not the lesson
-		label.text = tr("#%d  %s   %d points   One table: %s") % [pos, str(rec.get("rank", "-")), int(rec.get("score", 0)),
+	if str(rec.get("mode", "")) in ["Group", "1:1 Encounter"]:      # one table or one talk of a lesson, not the lesson
+		label.text = tr("#%d  %s   %d points   One table: %s" if str(rec["mode"]) == "Group" else "#%d  %s   %d points   One talk: %s") % [pos, str(rec.get("rank", "-")), int(rec.get("score", 0)),
 			_truncate(UiText.mission_name(str(rec.get("title", "Lesson"))), 50 if wide else 20)]
 	label.position = Vector2(x + 14, y + 7)
 	label.size = Vector2(w - 102, 24)

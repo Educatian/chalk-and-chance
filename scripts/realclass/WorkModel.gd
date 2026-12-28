@@ -11,6 +11,7 @@ var t := 0.0
 var plan: Array = []           # {at, who, kind, parts, look, quiet}, still to come
 var desks := {}                # pid -> what is going on at that desk, while something is
 var log: Array = []            # {t, what, who, ...} kept on this device only
+var stood: Array = []          # {who, t, to}: where you stood, for the picture in the review
 var _rested := {}              # when each one was last helped to the end
 var able := {}                 # who finished a page with their own hand and has not passed it on yet
 var news: Array = []           # [what, pid] for the room to show, emptied by it

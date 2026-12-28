@@ -220,8 +220,11 @@ func connected(noticed: bool) -> void:
 	numbers[enc._move_history.size() - 1] = turns[-1]["n"]
 	_for_the_room("connect", {"fit": "advance" if grew > 0.0 or enc.connect_resolves else ""})
 
+func on_leave(at: Vector2) -> bool:
+	return _leave_btn != null and _leave_btn.is_visible_in_tree() and Rect2(Vector2.ZERO, _leave_btn.size).has_point(_leave_btn.get_global_transform_with_canvas().affine_inverse() * at)
+
 func _connect_turn(fit: String, note: String, spent: bool, credit: float) -> Dictionary:
-	return {"tag": "connect", "said": tr(enc._move_gloss("connect")), "via": "menu", "edited": false, "sure": true, "also": "",
+	return {"tag": "connect", "said": tr("Think of what you told me about. Where would this come up there?" if turns.any(func(x): return x["tag"] == "connect") else enc._move_gloss("connect")), "via": "menu", "edited": false, "sure": true, "also": "",
 		"reply": "" if spent else enc._dialogue.text, "mood": enc._shown_emotion, "fit": fit, "spent": spent, "cut": false, "note": note, "wait_ok": false, "credit": credit, "before": _before}
 
 # --- the end of a talk -------------------------------------------------------------------------

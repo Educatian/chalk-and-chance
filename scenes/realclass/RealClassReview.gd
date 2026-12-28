@@ -142,6 +142,9 @@ func lanes() -> Array:
 	for e in _work.log:
 		if not e["who"] in who:
 			who.append(e["who"])
+	for e in _work.stood:
+		if e["to"] - e["t"] >= 3.0 and not e["who"] in who and e["who"] != talker:
+			who.append(e["who"])
 	who.sort_custom(func(a, b): return Casting.pupils().find(a) < Casting.pupils().find(b))
 	return who + [talker]
 
@@ -171,6 +174,9 @@ func _draw_lanes(n: Control) -> void:
 				if e["what"] in ["near", "say", "paper", "seat", "job", "name"]:
 					n.draw_rect(Rect2(x0 + float(e["t"]) / span * w - 1.0, y + 12, 5, 18), DID)
 			continue
+		for e in _work.stood:
+			if e["who"] == who[i] and e["to"] - e["t"] >= 3.0:
+				n.draw_rect(Rect2(x0 + float(e["t"]) / span * w, y + 12, (float(e["to"]) - float(e["t"])) / span * w, 18), DID)
 		var up := -1.0
 		var by := -1.0
 		var still := -1.0                                 # stuck, no hand yet
@@ -262,7 +268,7 @@ func _fill() -> void:
 		var tall := _tall(t, LEFT + WIDE - x, 13 if d.has("head") else 14)
 		if d.has("face"):
 			tall = maxf(tall, 44.0)
-		var need := tall + (30.0 if d.has("head") else 0.0)          # a heading never stands alone at the bottom
+		var need := tall + (2.2 * _tall("A", WIDE, 14) + 6.0 if d.has("head") else 0.0)          # a heading never stands alone at the bottom
 		if _y + need > FLOOR:
 			break
 		_todo.pop_front()

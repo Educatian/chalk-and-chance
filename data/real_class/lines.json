@@ -1106,8 +1106,8 @@
   "v_down": {
    "from": "added",
    "where": "Ending",
-   "en": "{name} put the hand down after waiting {s} seconds.",
-   "ko": "{name}는 {s}초 기다리다가 손을 내렸어요."
+   "en": "{name} put the hand down. {s} seconds of waiting so far.",
+   "ko": "{name}가 손을 내렸어요. 지금까지 {s}초 기다렸어요."
   },
   "v_bell": {
    "from": "added",
@@ -1406,8 +1406,8 @@
   "v_peer": {
    "from": "added",
    "where": "Summary",
-   "en": "{friend} finished first, and then helped {name}.",
-   "ko": "{friend}는 먼저 끝내고 나서 {name}를 도와줬어요."
+   "en": "{friend} had finished a page, and showed {name} how it goes.",
+   "ko": "{friend}는 한 장을 끝내고 {name}에게 방법을 보여 줬어요."
   }
  }
 }

@@ -1124,6 +1124,13 @@ func _praise_specific() -> bool:
 		return true
 	return _pj != null and _pj.fits_now("praise")
 
+const STILL := {
+	"elicit": ["I don't know. I just did it.", "Um... I'm not sure how to say it.", "Can I look at it a bit more first?"],
+	"extend": ["I don't know yet.", "Um... can you say that again?", "I'm still stuck on this part."],
+	"revoice": ["I guess.", "Kind of.", "Um... maybe?"],
+	"wait": ["...um.", "...(looks at the paper again)", "...I'm still thinking."],
+}
+
 func _on_reply(resp: Dictionary) -> void:
 	if _ed != null:
 		_ed.before(resp)
@@ -1135,6 +1142,8 @@ func _on_reply(resp: Dictionary) -> void:
 		if pj["praise_kind"] == "generic":
 			resp["meter_deltas"] = Tuning.PRAISE_GENERIC_DELTAS.duplicate()
 			resp["coach_tip"] = "That praise was generic. They hadn't done anything yet to name. Praise right after they show their thinking, and say what they did."
+			if _ed != null:
+				resp["coach_tip"] = tr("That praise was general. Praise right after they show their thinking, and say what they did.")
 	var before := _meter_snapshot()
 	_hold_text = true
 	_meter_delay = TURN_CUE_AT
@@ -1179,6 +1188,11 @@ func _on_reply(resp: Dictionary) -> void:
 			resp["coach_tip"] = (tr("Good pause. Now ask about what they were working out.") if _pj.fits_now("elicit") else tr("Good pause, but they need something else first. Look at their face again.")) if tag0 == "wait" and bool(judge.get("wait_time_ok", false)) \
 				else tr("That didn't get %s any further. Look at the paper again and try another kind of move.") % display_name
 			_set_coach("Coach Vee: " + str(resp["coach_tip"]))
+		if Edition.on() and LLMClient.last_offline and not bool(resp.get("cut", false)) and not str(fit["fit"]) in ["", "advance"] and STILL.has(tag0) and (tag0 != "wait" or bool(judge.get("wait_time_ok", false))):
+			var flat: Array = STILL[tag0]          # a fixed line that sounds like a breakthrough would say the opposite
+			utter["text"] = tr(str(flat[(_turns + absi(hash(persona_id))) % flat.size()]))
+			resp["student_utterance"] = utter
+			_set_dialogue("%s: \"%s\"" % [display_name, str(utter["text"])])
 	_last_fit = fit
 	_update_contingency(targets, tag0)
 	_set_result(_result_text(tag0, targets, bool(judge.get("wait_time_ok", false)), deltas))
@@ -1449,7 +1463,7 @@ func _show_session_complete_panel(badge_id: String, reward: Dictionary, run_reco
 		"parts": parts,
 		"rewards": {"badge": badge_id if bool(reward.get("badge_new", false)) else "",
 			"caption": "First clear reward" if bool(reward.get("badge_new", false)) else "Completion",
-			"none": tr("You already have the %s badge.") % tr(badge_id.capitalize()),
+			"none": tr("You already have the %s badge.") % tr(badge_id.capitalize()) if _ed == null else tr("The lesson's badge comes with the bell."),
 			"level_up": bool(reward.get("level_up", false)),
 			"level_after": int(reward.get("level_after", GameState.teacher_level)), "items": reward.get("items_awarded", {})},
 		"moments": _pivotal_moments(),
@@ -1970,6 +1984,8 @@ func _input(event: InputEvent) -> void:
 		ResultsCard.reveal(_result_card)
 		get_viewport().set_input_as_handled()
 		return
+	if _ed != null and event is InputEventMouseButton and _ed.on_leave(event.position):
+		return                               # Leave works at the first press, whatever is still being written
 	var skipped := Juice.skip_beats(self)
 	for tw in [_dialogue_tween, _coach_tween]:
 		if tw != null and tw.is_valid() and tw.is_running():
