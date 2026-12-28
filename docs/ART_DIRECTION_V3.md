@@ -50,6 +50,7 @@ log events. With the switch off none of their nodes exist.
 | Classroom from above | `scenes/overworld/` | `tools/art/v3/paint.py`, `props.py`, `cast.py`, `seated.py` |
 | One-to-one conversation | `scenes/encounter/Encounter*.gd` | `closeup.py`, `stage.py` |
 | Lecture, group table | `scenes/encounter/ClassRow.gd`, `LessonRow.gd`, `LessonBoard.gd` | `classrow.py`, `closeup.py`, `raised.py` |
+| Real classroom mode | `scenes/realclass/` ([notes](real-classroom-mode.md)) | `realclass.py` |
 | Capstone | `scenes/encounter/CrisisStage.gd` | `capstone.py` |
 | Hands-on activities | `scenes/encounter/hands/`, `scripts/Hands.gd` | `hands.py` |
 | Hub menus as school objects | `scenes/ui/Hub.gd`, `HubUi.gd` | `school.py` |
@@ -75,7 +76,7 @@ Each script writes straight into `assets/v3/`. Rerun one with `python tools/art/
 | `assets/v3/cast`, `assets/v3/portraits` | Cut and recoloured from the sprites, portraits and walk-sheet sources already in this repository | Same terms as this repository |
 | `assets/v3/cinematic`, `assets/v3/thumbs` | Composed by script from the assets above | Same terms as this repository |
 | Fonts, music | Already in this repository; no files added or replaced | Unchanged |
-| Lesson, capstone and activity sounds (`chalk_a`, `wipe`, `rain`, `knock`, `snip` and the rest) | Synthesised by `tools/bake_sfx.py` | Same terms as this repository |
+| Lesson, capstone and activity sounds (`chalk_a`, `wipe`, `rain`, `knock`, `snip`, `whisper`, `drum` and the rest) | Synthesised by `tools/bake_sfx.py` | Same terms as this repository |
 | New sound cues (`stamp`, `open_mind`, footsteps) | Synthesised in code in `autoload/Sfx.gd`; `open_mind` is baked from that code to `assets/audio/sfx/open_mind.wav` | Same terms as this repository |
 
 No outside images, packs, fonts, or audio were added, and no generation service was used.
