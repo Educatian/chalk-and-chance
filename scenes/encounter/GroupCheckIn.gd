@@ -309,6 +309,8 @@ func _group_button_hint(tag: String, productive: bool) -> String:
 func _check_win() -> void:
 	if understanding >= 0.7 and participation >= 0.6:
 		_done = true
+		if Edition.on() and Game.lesson.get("active", false):
+			Game.lesson["tables_done"] = Game.lesson.get("tables_done", []) + _pod("persona_id")
 		for b in _buttons:
 			b.disabled = true
 		_set_dialogue("This table's got it. They talked their way past the mistake, and everyone joined in.")

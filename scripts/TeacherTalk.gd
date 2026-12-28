@@ -66,6 +66,57 @@ static func on_topic(line: String, names: Array = []) -> bool:
 			return true
 	return TOPIC_KO.any(func(w): return t.contains(w))
 
+const NUMBERS := ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"]
+const PARTS := {"half": 2, "halves": 2, "third": 3, "fourth": 4, "quarter": 4, "fifth": 5, "sixth": 6, "seventh": 7, "eighth": 8, "ninth": 9, "tenth": 10}
+const THEIRS := ["you think", "you said", "you say", "you're saying", "you are saying", "you wrote", "you told", "so you", "why you", "somebody", "someone", "some people", "what if", "imagine", "pretend", "if ", "not true", "wrong", "다고", "라고", "라면", "다면", "맞을까", "틀"]
+
+## A plain statement that compares two fractions the wrong way round. Only a sentence that says so outright:
+## questions and saying their own words back are left alone.
+static func wrong_math(line: String) -> bool:
+	if not load("res://scripts/Edition.gd").on():
+		return false
+	for part in RegEx.create_from_string("[^.!?]+[.!?]?").search_all(line.to_lower().replace("’", "'")):
+		var s := part.get_string()
+		if s.ends_with("?") or THEIRS.any(func(w): return s.contains(w)):
+			continue
+		var worth: Array = []
+		var out := ""
+		var at := 0
+		for m in RegEx.create_from_string("([0-9]+) */ *([0-9]+)|([0-9]+) *분의 *([0-9]+)|\\b(a|an|" + "|".join(NUMBERS) + ")[ -](" + "|".join(PARTS.keys()) + ")s?\\b|\\bhalf\\b").search_all(s):
+			var top := 1.0
+			var bottom := 2.0
+			if m.get_string(1) != "":
+				top = float(m.get_string(1))
+				bottom = float(m.get_string(2))
+			elif m.get_string(3) != "":
+				top = float(m.get_string(4))
+				bottom = float(m.get_string(3))
+			elif m.get_string(6) != "":
+				top = float(maxi(1, NUMBERS.find(m.get_string(5))))
+				bottom = float(PARTS[m.get_string(6)])
+			if bottom == 0.0:
+				continue
+			out += s.substr(at, m.get_start() - at) + "<%d>" % worth.size()
+			worth.append(top / bottom)
+			at = m.get_end()
+		out += s.substr(at)
+		var said := RegEx.create_from_string("<(\\d+)>(?: is|'s| are)(?: always| really| actually| much| a bit| a little)* (smaller|less|bigger|larger|greater|more) than <(\\d+)>").search(out)
+		if said != null:
+			var a: float = worth[int(said.get_string(1))]
+			var b: float = worth[int(said.get_string(3))]
+			if not (a < b if said.get_string(2) in ["smaller", "less"] else a > b):
+				return true
+		said = RegEx.create_from_string("<(\\d+)>(?: is| equals| =|=| is equal to| is the same as) ?<(\\d+)>").search(out)
+		if said != null and not is_equal_approx(worth[int(said.get_string(1))], worth[int(said.get_string(2))]):
+			return true
+		said = RegEx.create_from_string("<(\\d+)>(?:은|는|이|가)? *<(\\d+)> *보다 *(?:더 *)?(커|크|큽|큰|작)").search(out)
+		if said != null:
+			var c: float = worth[int(said.get_string(1))]
+			var d: float = worth[int(said.get_string(2))]
+			if not (c < d if said.get_string(3) == "작" else c > d):
+				return true
+	return false
+
 ## Telling someone to settle down: the lecture has no move for that.
 static func settles(line: String) -> bool:
 	var t := line.to_lower()

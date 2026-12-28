@@ -925,7 +925,7 @@ func _open_notice(title_text: String, body_text: String, next_text: String) -> v
 	HubUi.paper_page(overlay)
 	close.grab_focus()
 
-func _open_settings() -> void:
+func _open_settings(stay := "") -> void:
 	var overlay := Control.new()
 	overlay.name = "SettingsOverlay"
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -979,6 +979,8 @@ func _open_settings() -> void:
 		b.add_theme_font_size_override("font_size", UiText.fs(14))
 		HubUi.apply_button_style(b)
 		overlay.add_child(b)
+		if str(opt["key"]) == stay:
+			b.grab_focus.call_deferred()
 		_refresh_setting_button(b, opt)
 		b.size = SWITCH
 		b.pressed.connect(func():
@@ -989,6 +991,11 @@ func _open_settings() -> void:
 				Music.apply_settings()
 			if key == "large_text":
 				UiText.apply_text_scale()
+				for child in get_children():           # the page and the hall behind it take the new size at once
+					child.queue_free()
+				_build()
+				_open_settings(key)
+				return
 			if key == "audio_enabled":
 				notice.text = TTSClient.voice_status_detail()
 		)

@@ -161,7 +161,7 @@ func after(resp: Dictionary, tag: String, fit: Dictionary) -> void:
 		"sure": how["sure"], "also": how["also"], "reply": str((resp.get("student_utterance", {}) as Dictionary).get("text", "")),
 		"mood": enc._shown_emotion, "fit": str(fit.get("fit", "")), "spent": bool(fit.get("spent", false)), "cut": bool(resp.get("cut", false)),
 		"note": str(fit.get("note", "")), "wait_ok": bool(judge.get("wait_time_ok", false)), "credit": float(fit.get("credit", 0.0)), "before": _before})
-	numbers[enc._move_history.size() - 1] = turns[-1]["n"]
+	numbers[enc._move_history.size() - 1] = shown(turns[-1]["n"])
 	_for_the_room(tag, fit)
 	if turns[-1]["fit"] == "advance":
 		_bridged = false
@@ -181,12 +181,16 @@ func _for_the_room(_tag: String, fit: Dictionary) -> void:
 	if at < 0 or not Game.lesson.get("active", false):
 		return
 	var all: Dictionary = Game.lesson.get("talk_moves", {})
-	all[at] = {"student": enc.display_name, "turn": turns[-1]["n"], "fit": str(fit.get("fit", "")), "note": str(fit.get("note", ""))}
+	all[at] = {"student": enc.display_name, "turn": shown(turns[-1]["n"]), "fit": str(fit.get("fit", "")), "note": str(fit.get("note", ""))}
 	Game.lesson["talk_moves"] = all
 
 ## Every turn of this talk as the review counts them, Connect too.
 func count() -> int:
 	return _earlier + turns.size()
+
+## The number the player sees: it runs on when they come back to a talk.
+func shown(n) -> int:
+	return _earlier + int(n)
 
 func _landed_moves() -> int:
 	return turns.filter(func(t): return t["fit"] == "advance" and t["tag"] != "connect").size()
@@ -212,12 +216,12 @@ func connected(noticed: bool) -> void:
 	if noticed:
 		var look := _connect_turn("", "you found out what they care about", false, 0.0)
 		look["told"] = true          # the game describes it; the student says nothing yet
-		enc._set_result(tr("Now you know something %s cares about.") % enc.display_name)
+		enc._set_result("Now you know something %s cares about." % enc.display_name)
 		_add(look)
 		return
 	_bridged = true
 	_add(_connect_turn("advance" if grew > 0.0 or enc.connect_resolves else "", "it built trust", false, grew))
-	numbers[enc._move_history.size() - 1] = turns[-1]["n"]
+	numbers[enc._move_history.size() - 1] = shown(turns[-1]["n"])
 	_for_the_room("connect", {"fit": "advance" if grew > 0.0 or enc.connect_resolves else ""})
 
 func on_leave(at: Vector2) -> bool:

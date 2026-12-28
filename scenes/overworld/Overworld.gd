@@ -135,6 +135,42 @@ var INTERRUPTS := [
 	},
 ]
 
+## New edition: every seat is taken there, so nobody walks in late. These come instead.
+const MORE_INTERRUPTS := [
+	{
+		"text": "A phone buzzes in somebody's bag. Heads turn.",
+		"ladder": true,
+		"options": [
+			{"label": "Walk past the bag, keep talking", "dcomp": -2.0, "dnoise": -6.0, "ddis": 0, "tier": 1, "works": true,
+			 "coach": "You walked past and the phone went quiet. The lesson never stopped."},
+			{"label": "Look at the bag, then go on", "dcomp": -3.0, "dnoise": -2.0, "ddis": 0, "tier": 2, "works": true,
+			 "coach": "The look was enough. Walking past would have been quieter still."},
+			{"label": "Say quietly: \"Phones away, please\"", "dcomp": -4.0, "dnoise": 2.0, "ddis": 0, "tier": 3, "works": true,
+			 "coach": "It worked. You could have done it without a word, though."},
+			{"label": "Stop and ask whose phone it is", "dcomp": -10.0, "dnoise": 14.0, "ddis": 1, "tier": 4, "works": true,
+			 "coach": "Now everyone is talking about the phone. Keep teaching and settle it after class."},
+		],
+	},
+	{
+		"text": "The projector goes dark in the middle of your example.",
+		"options": [
+			{"label": "Draw it on the board and keep going", "dcomp": -6.0, "dnoise": 4.0, "ddis": 0,
+			 "coach": "Good. The lesson was never in the projector."},
+			{"label": "Stop and fix the projector", "dcomp": -11.0, "dnoise": 16.0, "ddis": 0,
+			 "coach": "They waited while you pushed buttons. Next time, draw it and fix it later."},
+		],
+	},
+	{
+		"text": "Rain starts hammering on the windows. Everybody looks outside.",
+		"options": [
+			{"label": "Let them look for ten seconds, then ask a question", "dcomp": -5.0, "dnoise": 3.0, "ddis": 0,
+			 "coach": "They had their look, and your question brought them back."},
+			{"label": "Talk louder over the rain", "dcomp": -10.0, "dnoise": 14.0, "ddis": 0,
+			 "coach": "You can't out-shout the rain. Give them a moment, then bring them back."},
+		],
+	},
+]
+
 const COLOR_BG := Color(0.10, 0.09, 0.12)
 const COLOR_FLOOR := Color(0.46, 0.37, 0.28)
 const COLOR_WALL := Color(0.20, 0.22, 0.30)
@@ -198,6 +234,7 @@ func _ready() -> void:
 	if Edition.on():        # talks take class time there, so the period is longer
 		cfg = cfg.duplicate()
 		cfg["period_seconds"] = Edition.period(float(cfg.get("period_seconds", PERIOD_SECONDS)))
+		INTERRUPTS = INTERRUPTS.filter(func(ev): return not str(ev["text"]).contains("walks in late")) + MORE_INTERRUPTS
 	_scenario_cfg = cfg
 	_scenario_title = str(cfg.get("title", "Lesson"))
 	_room_support = int(Scaffold.level_for(["behavior_mgmt"])["level"])
@@ -582,7 +619,7 @@ func _show_flare(info: Dictionary) -> void:
 ## New edition: everyone heard and half the period gone: from here on, waiting for the bell teaches nothing. You may end it.
 var _done_btn: Button = null
 func _offer_end() -> void:
-	var on: bool = Edition.on() and not input_locked and not _lesson_over and _npcs.size() > 0 and _engaged_count() >= _npcs.size() and _period_left > 8.0 and _period_left <= 0.5 * float(_scenario_cfg.get("period_seconds", PERIOD_SECONDS))
+	var on: bool = Edition.on() and not input_locked and not _lesson_over and _npcs.size() > 0 and _engaged_count() >= _npcs.size() and _period_left > 8.0 and _period_left <= 0.67 * float(_scenario_cfg.get("period_seconds", PERIOD_SECONDS))
 	if on and _done_btn == null:
 		_done_btn = Hands.unlogged(Button.new())
 		_done_btn.name = "EndLesson"
@@ -884,6 +921,16 @@ func _spawn_npc(tile: Vector2i, persona_id: String, display_name: String) -> voi
 	tag.add_theme_color_override("font_outline_color", Color(0, 0, 0))
 	tag.add_theme_constant_override("outline_size", 4)
 	node.add_child(tag)
+	if Edition.on() and (Game.lesson.get("voiced", {}) as Dictionary).has(persona_id):      # who has been heard already
+		tag.add_theme_color_override("font_color", Color("8ff0a0"))
+		var tick := TextureRect.new()
+		tick.name = "Heard"
+		tick.texture = Art.tex(str(ResultsCard.ICONS["right"]))
+		tick.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		tick.position = Vector2(TILE * 0.5 - UiText.fs(13) * 0.31 * (display_name.length() + 1) - 18.0, TILE - 12.0)
+		tick.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tick.z_index = 8
+		node.add_child(tick)
 
 	# Off-task bar above the head (green = attentive, red = drifting).
 	var barbg := ColorRect.new()
@@ -1238,7 +1285,7 @@ func _process(delta: float) -> void:
 				ot += rise * delta
 			ot = clampf(ot, 0.0, 100.0)
 			if ot >= 100.0:
-				ot = 65.0                                # brief cooldown after a flare-up
+				ot = 40.0 if Edition.on() else 65.0      # brief cooldown after a flare-up; long enough there to win the room back
 				if not Edition.on() or _flare_wait <= 0.0:   # one at a time: a room left alone is one problem, not ten a second
 					_flare_wait = FLARE_GAP
 					_disruptions += 1
@@ -1336,7 +1383,11 @@ func _trigger_interrupt(idx: int = -1) -> void:
 	if bool(ev.get("ladder", false)):
 		_show_ladder_card(ev)
 		return
-	_show_overlay(str(ev["text"]), ev["options"])
+	var options: Array = ev["options"]
+	if Edition.on():                         # the good answer is not always on top
+		options = options.duplicate()
+		options.shuffle()
+	_show_overlay(str(ev["text"]), options)
 
 ## One neutral chip colour for every step: colour must not hint which step is right; the
 ## outcome in the room teaches that.
@@ -1352,6 +1403,8 @@ func _show_ladder_card(ev: Dictionary) -> void:
 		_objective_toggle.hide()
 	if _leave_btn != null:
 		_leave_btn.hide()
+	if _done_btn != null:
+		_done_btn.hide()
 	_overlay = Control.new()
 	_overlay.set_meta("card", true)          # FocusKeys keeps the keys on it
 	_overlay.position = -ROOM_ORIGIN - _cam
@@ -1415,9 +1468,12 @@ func _show_ladder_card(ev: Dictionary) -> void:
 			x += 180.0
 		y += 64.0
 	var first: Button = null
+	var choices: Array = []                  # 1 to 4 choose, as on every other card
+	_overlay.set_meta("choices", choices)
 	for opt in opts:
 		var tier := int(opt.get("tier", 1))
 		var b := Button.new()
+		choices.append(b)
 		b.text = tr(str(opt.get("label", ""))).format({"a": str(_npcs[who[0]].get("display_name", "")) if not who.is_empty() else tr("you")})
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		for st2 in ["normal", "hover", "pressed", "disabled", "focus"]:
@@ -1443,6 +1499,9 @@ func _show_ladder_card(ev: Dictionary) -> void:
 		b.add_child(chip)
 		chip.position = Vector2(8, 19)
 		chip.size = Vector2(132, 24)
+		var badge := InputFeel.add_hotkey_badge(b, choices.size() - 1, UiText.fs(12), Vector2(10, 1))
+		if badge != null:
+			badge.add_theme_color_override("font_color", Color("f5cf6b"))
 		if first == null:
 			first = b
 		y += 66.0
@@ -1640,6 +1699,8 @@ func _settle_retry_focus(attention: float) -> Dictionary:
 
 func _note_run(attention: float, stars: int, level_up: bool) -> void:
 	var moves: Array = Game.lesson.get("moves", [])
+	if moves.is_empty() and Edition.on():          # tables only
+		moves = Game.lesson.get("table_moves", [])
 	GameState.record_leaderboard({
 		"scenario_id": str(Game.current_scenario_id),
 		"title": _scenario_title,
@@ -2051,6 +2112,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if tile.x < 0 or tile.y < 0 or tile.x >= COLS or tile.y >= ROWS:
 		return
 	var from: Vector2i = _player.current_tile()
+	wanted = Vector2i(-1, -1)
+	if Edition.on() and _figure_at(local).x >= 0:
+		tile = _figure_at(local)
 	if not npc_at(tile).is_empty():
 		# Walk to the nearest free side of the student, then face them and talk.
 		var best: Array = []
@@ -2061,6 +2125,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			if not p.is_empty() and (best.is_empty() or p.size() < best.size()):
 				best = p
 				face = -d
+		if Edition.on():
+			wanted = tile
+			if best.is_empty():          # every side is blocked: over the desk or past a corner will do
+				for d in [Vector2i(0, 2), Vector2i(0, -2), Vector2i(-1, 1), Vector2i(1, 1), Vector2i(-1, -1), Vector2i(1, -1)]:
+					var p := InputFeel.grid_path(from, tile + d, is_walkable)
+					if not p.is_empty() and (best.is_empty() or p.size() < best.size()):
+						best = p
+						face = Vector2i(0, -signi(d.y))
 		if not best.is_empty():
 			_player.walk_path(best, face, true)
 			get_viewport().set_input_as_handled()
@@ -2069,6 +2141,19 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not path.is_empty():
 		_player.walk_path(path)
 		get_viewport().set_input_as_handled()
+
+## The student you pointed at. A figure is taller than its tile and the desk stands in front of it, so the
+## picture decides, not the floor under it. The walk ends with this one, whoever sits nearer.
+var wanted := Vector2i(-1, -1)
+func _figure_at(at: Vector2) -> Vector2i:
+	var best := Vector2i(-1, -1)
+	var least := 9999.0
+	for t in _npcs:
+		var feet := Vector2(t) * TILE
+		if Rect2(feet + Vector2(-6, -26), Vector2(44, 64)).has_point(at) and at.distance_to(feet + Vector2(16, 6)) < least:
+			least = at.distance_to(feet + Vector2(16, 6))
+			best = t
+	return best
 
 ## Esc / Backspace asks before leaving: one stray key press should not end a lesson.
 ## While the leave prompt is open, Esc again means "stay".
@@ -2174,6 +2259,10 @@ func examine(tile: Vector2i) -> void:
 
 func start_encounter(npc: Dictionary) -> void:
 	if npc.is_empty() or _lesson_over:       # a walk cut short by the bell must not open a talk after it
+		return
+	if _format == "group_work" and Edition.on() and str(npc.get("persona_id", "")) in Game.lesson.get("tables_done", []):
+		var rest: bool = _npcs.values().any(func(o): return not str(o["persona_id"]) in Game.lesson["tables_done"])
+		Examine.show(self, _npcs.find_key(npc), tr("This table has got it. Go and see the other one." if rest else "Every table has got it. Keep them settled until the end."))
 		return
 	_save_lesson_state()   # so the period/composure/off-task continue after the encounter
 	# Group work is monitored at the POD level (a distinct mechanic), not 1:1.

@@ -560,8 +560,8 @@ func _on_type_submit() -> void:
 	if line == "":
 		return
 	var talk := load("res://scripts/TeacherTalk.gd")
-	if talk.hurts(line) or not talk.makes_sense(line, students.map(func(s): return str(s.get("name", "?")))):      # no turn is spent on it
-		_result.text = "That would hurt them. Say it another way." if talk.hurts(line) else "They didn't catch that. Say it as you would in class."
+	if talk.hurts(line) or talk.wrong_math(line) or not talk.makes_sense(line, students.map(func(s): return str(s.get("name", "?")))):      # no turn is spent on it
+		_result.text = "That would hurt them. Say it another way." if talk.hurts(line) else "Check the math in that before you say it to them." if talk.wrong_math(line) else "They didn't catch that. Say it as you would in class."
 		if Edition.on():
 			_outcome_chip.visible = false
 		Sfx.play("bump", -6.0)
@@ -686,6 +686,7 @@ func _on_move(tag: String) -> void:
 	if _row != null and bool(s["resolved"]):
 		_row.react(sel, "excited", "exclaim")
 		Sfx.play("open_mind")
+	_last_one = {"turn": _turns, "tag": tag, "targets": targets, "construct": Competency.TAG_SKILL.get(tag, ""), "reaction": _dialogue.text, "meter": "Order %d%% | Composure %d%%" % [int(order), int(composure)]}
 	_check_end()
 	if not _over:
 		_play_turn_beat(kind, _bar_deltas(before))
@@ -693,6 +694,7 @@ func _on_move(tag: String) -> void:
 	if not _over and not bool(s.get("resolved", false)):
 		_request_llm_turn(tag, wait_ms, wait_ok, targets, s, input_mode, free_text)
 	else:
+		_heard.append(_dialogue.text)
 		_move_history.append({"turn": _turns, "tag": tag, "targets": targets, "construct": Competency.TAG_SKILL.get(tag, ""),
 			"student": str(s.get("name", "")), "fit": str(s.get("last_fit", {}).get("fit", "")), "path": str(s.get("last_fit", {}).get("path_label", "")), "note": str(s.get("last_fit", {}).get("note", "")), "scaffold": int(s.get("scaffold", 3)), "reaction": str(s.get("name", "Student")) + " shifts with the room.", "meter": "Order %d%% | Composure %d%%" % [int(order), int(composure)]})
 		_log_gym_turn(tag, input_mode, free_text, wait_ms, wait_ok, targets, s, {}, "")
@@ -704,6 +706,7 @@ func _request_llm_turn(tag: String, wait_ms: int, wait_ok: bool, targets: bool, 
 		_log_gym_turn(tag, input_mode, free_text, wait_ms, wait_ok, targets, student, {}, "")
 		return
 	_dialogue_tail.append({"speaker": "Teacher", "text": _move_gloss(tag, input_mode, free_text)})
+	_heard.append(_dialogue.text)
 	_move_history.append({"turn": _turns, "tag": tag, "targets": targets, "construct": Competency.TAG_SKILL.get(tag, ""),
 		"student": str(student.get("name", "")), "fit": str(student.get("last_fit", {}).get("fit", "")), "path": str(student.get("last_fit", {}).get("path_label", "")), "note": str(student.get("last_fit", {}).get("note", "")), "scaffold": int(student.get("scaffold", 3)), "reaction": str(student.get("name", "Student")) + " considers the move.", "meter": "Order %d%% | Composure %d%%" % [int(order), int(composure)]})
 	if LLMClient.use_stub:
@@ -752,6 +755,8 @@ func _on_llm_reply(result: int, code: int, _headers: PackedStringArray, body: Pa
 	if text != "":
 		_dialogue.text = "%s: \"%s\"" % [speaker, tr(text)]
 		_last_student["said"] = _dialogue.text
+		if not _heard.is_empty():
+			_heard[-1] = _dialogue.text
 		_dialogue_tail.append({"speaker": speaker, "text": text})
 	var tip := str(resp.get("coach_tip", ""))
 	if tip != "":
@@ -865,6 +870,17 @@ func _set_move_buttons_disabled(disabled: bool) -> void:
 	for b in _item_buttons:
 		b.disabled = disabled or not GameState.can_use_item(str(b.get_meta("item_id", "")), "gym")
 
+## New edition: the moves for the Trace, with what each student really said and with the move that ended it.
+var _heard: Array = []
+var _last_one := {}
+func _told() -> Array:
+	if not Edition.on():
+		return _move_history
+	var all := _move_history.duplicate(true)
+	for i in mini(all.size(), _heard.size()):
+		all[i]["reaction"] = _heard[i]
+	return all + ([_last_one] if not _last_one.is_empty() else [])
+
 func _check_end() -> void:
 	var all_resolved := true
 	for s in students:
@@ -877,6 +893,8 @@ func _check_end() -> void:
 
 func _finish(won: bool) -> void:
 	_over = true
+	if Edition.on():
+		_outcome_chip.visible = false            # it may be about an earlier move
 	for b in _buttons:
 		b.disabled = true
 	var resolved := 0
@@ -907,8 +925,8 @@ func _finish(won: bool) -> void:
 			"score": score,
 			"detail": "%d/%d reached  Order %d%%  Composure %d%%" % [resolved, students.size(), int(order), int(composure)],
 			"level_up": bool(reward.get("level_up", false)),
-			"trace": Game.evidence_trace_from_moves(_move_history),
-			"trace_steps": Game.evidence_trace_steps_from_moves(_move_history),
+			"trace": Game.evidence_trace_from_moves(_told()),
+			"trace_steps": Game.evidence_trace_steps_from_moves(_told()),
 		})
 		Sfx.play("win")
 		_coach.text = "Coach Vee: you kept the whole room and got to every kid. That's the capstone."

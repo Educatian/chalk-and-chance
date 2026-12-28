@@ -249,7 +249,7 @@ func _sheet(head: String) -> void:
 	card.position = Vector2(80, 8)
 	card.size = Vector2(800, 524)
 	_page.add_child(card)
-	_text(_page, Lines.say(head), Rect2(LEFT, 26, WIDE, 26), 18, INK).add_theme_font_override("font", UiKit.pixel_font())
+	_text(_page, Lines.say(head), Rect2(LEFT, 22, WIDE, 32), 22, INK).add_theme_font_override("font", UiKit.pixel_font())
 	_y = 62.0
 
 func _tall(t: String, w: float, px: int) -> float:

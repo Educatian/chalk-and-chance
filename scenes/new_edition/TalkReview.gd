@@ -15,7 +15,7 @@ const NEXT := Color("1f6157")
 const LIST := Rect2(24, 62, 566, 372)
 const SIDE := Rect2(612, 62, 268, 372)
 ## How the child looked, as one plain word after what they said.
-const LOOKED := {"neutral": "calm", "curious": "curious", "thinking": "thoughtful", "engaged": "interested", "excited": "excited", "proud": "proud",
+const LOOKED := {"neutral": "calm", "curious": "curious", "thinking": "thoughtful", "engaged": "attentive", "excited": "excited", "proud": "proud",
 	"warming": "more at ease", "shy": "shy", "confused": "confused", "anxious": "worried", "frustrated": "frustrated", "withdrawn": "closed off"}
 
 var talk: Node                   # NewTalk
@@ -87,6 +87,8 @@ static func kind_of(x: Dictionary) -> String:
 
 func verdict(x: Dictionary) -> String:
 	var note := str(x["note"])
+	if note.begins_with("the same move again"):
+		note = "you had used it already, and no other move had landed since"
 	if _paused(x):
 		return tr("A good pause. They needed a question after it.")
 	match kind_of(x):
@@ -129,7 +131,7 @@ func _row(x: Dictionary) -> void:
 	h.add_child(v)
 	var w := LIST.size.x - 14 - 16 - 30 - 116 - 12
 	var move := tr(str(x["tag"]).capitalize()) if str(x["tag"]) != "" else tr("No clear move")
-	_text(v, "%d.  %s" % [int(x["n"]), move], Vector2.ZERO, w, 14, NEXT)
+	_text(v, "%d.  %s" % [talk.shown(x["n"]), move], Vector2.ZERO, w, 14, NEXT)
 	if not bool(x["sure"]):
 		_text(v, tr("The game is not sure of this name. It could also be %s.") % tr(str(x["also"]).capitalize()) if str(x["also"]) != ""
 			else tr("The game is not sure of this name. It is a guess from your words."), Vector2.ZERO, w, 12, Color("8a4b12"))
@@ -164,7 +166,7 @@ func _side(p: Control) -> void:
 	_text(v, tr("One pattern"), Vector2.ZERO, w, 12, MUTED)
 	_text(v, str(found["text"]), Vector2.ZERO, w, 14, INK)
 	if not (found["turns"] as Array).is_empty():
-		_text(v, tr("Look at turn %s" if (found["turns"] as Array).size() == 1 else "Look at turns %s") % _few(found["turns"]), Vector2.ZERO, w, 12, MUTED)
+		_text(v, tr("Look at turn %s" if (found["turns"] as Array).size() == 1 else "Look at turns %s") % _few(found["turns"].map(talk.shown)), Vector2.ZERO, w, 12, MUTED)
 	_gap(v)
 	_text(v, tr("What %s needed") % talk.enc.display_name, Vector2.ZERO, w, 12, MUTED)
 	_text(v, str(talk.enc.target_concept), Vector2.ZERO, w, 14, INK)

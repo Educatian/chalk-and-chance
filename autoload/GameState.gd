@@ -162,7 +162,7 @@ func ensure_item_defaults() -> void:
 	for id in Items.DEFAULT_INVENTORY.keys():
 		if not inventory.has(id):
 			inventory[id] = int(Items.DEFAULT_INVENTORY[id])
-	if equipped_items.is_empty():
+	if equipped_items.is_empty() and not (Edition.on() and settings.get("bag_empty", false)):      # emptied on purpose stays empty
 		for id in _default_loadout_for_profile():
 			if item_count(id) > 0 and Items.has_item(id):
 				equipped_items.append(id)
@@ -202,6 +202,7 @@ func set_teacher_profile(id: String, apply_default_loadout: bool = true) -> void
 		id = "base"
 	teacher_profile_id = id
 	if apply_default_loadout:
+		settings.erase("bag_empty")
 		equipped_items = []
 		for item_id in _default_loadout_for_profile():
 			if Items.has_item(str(item_id)) and item_count(str(item_id)) > 0:
@@ -235,6 +236,7 @@ func equip_item(id: String) -> bool:
 		return false
 	if id not in equipped_items:
 		equipped_items.append(id)
+		settings.erase("bag_empty")
 		item_history.append({"event": "item_equipped", "item_id": id, "unix": Time.get_unix_time_from_system()})
 		save_game()
 	return true
@@ -244,6 +246,8 @@ func unequip_item(id: String) -> bool:
 	if id not in equipped_items:
 		return false
 	equipped_items.erase(id)
+	if Edition.on() and equipped_items.is_empty():
+		settings["bag_empty"] = true
 	item_history.append({"event": "item_unequipped", "item_id": id, "unix": Time.get_unix_time_from_system()})
 	save_game()
 	return true

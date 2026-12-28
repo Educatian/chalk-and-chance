@@ -79,6 +79,7 @@ func _ready() -> void:
 	await _third_round()
 	_fifth_round()
 	_sixth_round()
+	_seventh_round()
 	_skill_record()
 	_damaged()
 	await _sign_in(old)
@@ -798,6 +799,39 @@ func _sixth_round() -> void:
 	var keep: Array = GameState.leaderboard_records.duplicate()
 	_ok("a run keeps the grade of its review", str(GameState.record_leaderboard({"scenario_id": "x", "title": "x", "mode": "Classroom", "score": 300, "rank": "C"})["rank"]) == "C")
 	GameState.leaderboard_records = keep
+
+## And the seventh: wrong sums are not praised, a click means the one you clicked, an emptied bag stays empty.
+func _seventh_round() -> void:
+	var T = load("res://scripts/TeacherTalk.gd")
+	for l in ["One half is smaller than one quarter.", "1/8 is bigger than 1/4", "Great, 1/8 is bigger than 1/4!", "1/2 = 1/3", "8분의 1이 4분의 1보다 커요", "A half is less than a third, because 2 is less than 3."]:
+		_ok("wrong math is not said to a student: " + l, T.wrong_math(l))
+	for l in ["One half is bigger than one quarter.", "Is 1/8 bigger than 1/4?", "So you think 1/8 is bigger than 1/4.", "2/4 is the same as 1/2", "1/4 is not smaller than 1/8", "4분의 1이 8분의 1보다 커요", "What does the 8 in 1/8 tell you?", "8분의 1이 4분의 1보다 크다고 했지", "Three fourths is more than one half."]:
+		_ok("this may be said: " + l, not T.wrong_math(l))
+	var bag: Array = GameState.equipped_items.duplicate()
+	var had: Dictionary = GameState.inventory.duplicate()
+	for id in ["quiet_signal", "lesson_map"]:
+		GameState.inventory[id] = 1
+	for id in GameState.equipped_item_ids():
+		GameState.unequip_item(id)
+	_ok("a bag you emptied stays empty", GameState.equipped_item_ids().is_empty(), GameState.equipped_item_ids())
+	GameState.load_game()
+	_ok("also after a reload", GameState.equipped_item_ids().is_empty(), GameState.equipped_item_ids())
+	GameState.settings.erase("bag_empty")
+	GameState.equipped_items = bag
+	GameState.inventory = had
+	GameState.save_game()
+	var ow = load("res://scenes/overworld/Overworld.gd").new()
+	ow._npcs = {Vector2i(5, 5): {"persona_id": "a"}, Vector2i(5, 7): {"persona_id": "b"}, Vector2i(9, 5): {"persona_id": "c"}}
+	_ok("a click on a head is a click on that student", ow._figure_at(Vector2(5 * 32 + 16, 7 * 32 - 18)) == Vector2i(5, 7), ow._figure_at(Vector2(5 * 32 + 16, 7 * 32 - 18)))
+	_ok("a click on a name too", ow._figure_at(Vector2(5 * 32 + 16, 5 * 32 + 30)) == Vector2i(5, 5))
+	_ok("and one on the floor is not", ow._figure_at(Vector2(7 * 32 + 16, 5 * 32)) == Vector2i(-1, -1))
+	ow.free()
+	var g = load("res://scenes/encounter/GymEncounter.gd").new()
+	g._move_history = [{"turn": 1, "tag": "elicit", "reaction": "Noah considers the move."}]
+	g._heard = ["Noah: \"I cut it in 4.\""]
+	g._last_one = {"turn": 2, "tag": "extend", "reaction": "Noah: \"Oh!\""}
+	_ok("the trace has their words and the last move", g._told().size() == 2 and str(g._told()[0]["reaction"]).contains("cut it") and str(g._move_history[0]["reaction"]).contains("considers"))
+	g.free()
 
 ## A tiny server on this computer: answers every request with {} after a while.
 var _srv := TCPServer.new()

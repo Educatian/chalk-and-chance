@@ -8,12 +8,12 @@ const UiText = preload("res://scripts/UiText.gd")
 
 ## Why a lecture move did nothing, in plain words. The log keeps its own wording.
 const PLAIN := {
-	"that was Present": "you had already talked twice in a row",
+	"that was Present": "it was the third Present in a row",
 	"the confusion gap": "they were already lost",
 	"comprehension was only": "too few of them had it yet",
-	"you picked before": "you didn't give them three seconds first",
+	"you picked before": "you moved on before the wait bar was full",
 	"the room was mostly": "most of them had it already",
-	"the same move again": "you had just done that",
+	"the same move again": "you had used it already, and no other move had landed since",
 }
 const NAMES := {"present": "Present", "ask": "Question", "wait": "Wait", "reexplain": "Repair", "poll": "Check"}
 
@@ -27,7 +27,7 @@ static func lecture(host: Control, won: bool, run: Dictionary, reward: Dictionar
 		asked += 1 if str(m["tag"]) in ["ask", "poll"] else 0
 	var parts := [
 		_part("Understanding", s["comprehension"], "you never checked what they understood" if asked == 0 else "you asked or checked %d times" % asked if asked > 1 else "you asked or checked once"),
-		_part("Attention", s["attention"], "you talked %d times in a row" % most if most > 2 else "you never talked for long"),
+		_part("Attention", s["attention"], "you talked %d times in a row" % most if most > 2 else "never more than two Presents in a row"),
 		_part("Progress", s["progress"], "you got to the end" if float(s["progress"]) >= 100.0 else "the lesson stopped partway"),
 	]
 	# A goal on the board that was missed is named before any praise.
@@ -56,15 +56,16 @@ static func crisis(host: Control, won: bool, run: Dictionary, reward: Dictionary
 
 static func table(host: Control, run: Dictionary, reward: Dictionary, s: Dictionary, moves: Array, buttons: Array) -> Control:
 	var landed := moves.filter(func(m): return bool(m.get("targets", false))).size()
+	var looked: bool = not moves.is_empty() and str(moves[0]["tag"]) in ["observe", "probe"]
 	var parts := [
 		_part("Understanding", float(s["understanding"]) * 100.0, "their thinking is out in the open"),
 		_part("Shared talk", float(s["participation"]) * 100.0, "everyone at the table got a turn" if float(s["participation"]) >= 0.75 else "one or two still did most of the talking"),
 		{"label": "Your moves", "frac": float(landed) / maxi(1, moves.size()), "value": "%d/%d" % [landed, moves.size()], "cause": "moves that helped the table"},
 	]
 	return _open(host, "GroupComplete", str(s["title"]) + "  ·  table review", true, run, reward, str(s["badge"]), s["score"], parts, moves, {
-		"Understanding": "Observe first. Press once the mistake is out in the open.",
+		"Understanding": "Press again later, with another move in between. The same move twice does nothing." if looked else "Observe first. Press once the mistake is out in the open.",
 		"Shared talk": "Use Redistribute earlier, so the quiet one gets a turn.",
-		"Your moves": "Watch before you talk. It costs nothing and shows you who to ask.",
+		"Your moves": "Change your move each time. The same one twice does nothing." if looked else "Watch before you talk. It costs nothing and shows you who to ask.",
 	}, "Want more? Get there with fewer moves.", buttons)
 
 static func _part(label: String, pct, cause: String) -> Dictionary:

@@ -56,10 +56,10 @@
   ],
   "redistribute": [
    ["Um... I wrote all the times down. The heavy one was slower.", "음… 제가 시간을 다 적었어요. 무거운 게 더 느렸어요."],
-   ["Can I say something? We never pushed them the same.", "저 말해도 돼요? 우리 똑같이 민 적이 없어요."],
+   ["Can I say something? The first time, we pushed the heavy one harder.", "저 말해도 돼요? 처음엔 무거운 걸 더 세게 밀었어요."],
    ["I had the stopwatch. The light one got there first.", "제가 시간을 쟀는데요. 가벼운 게 먼저 갔어요."],
-   ["We pushed harder on the second run, I think.", "두 번째에 더 세게 민 것 같아요."],
-   ["Can we do it again, but with the same push?", "똑같이 밀어서 다시 해 보면 안 돼요?"],
+   ["On the second run we pushed them both the same.", "두 번째에는 둘 다 똑같이 밀었어요."],
+   ["Can we do it one more time, to be sure?", "확실하게 한 번만 더 해 보면 안 돼요?"],
    ["I wrote it down, but nobody looked at it.", "제가 적어 놨는데 아무도 안 봤어요."]
   ],
   "again": [

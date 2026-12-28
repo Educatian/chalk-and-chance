@@ -83,7 +83,7 @@ func _ask() -> void:
 		_shown = null
 	_pick = _page()
 	var child: String = talk.enc.display_name
-	_text(_pick, tr("Turn %d again") % int(first["n"]), Vector2(24, 18), 500, 18, INK)
+	_text(_pick, tr("Turn %d again") % talk.shown(first["n"]), Vector2(24, 18), 500, 18, INK)
 	var line := str((first["before"] as Dictionary)["line"])
 	_text(_pick, tr("%s had just said: %s") % [child, line.trim_prefix(child + ": ")], Vector2(24, 54), 772, 14, INK)
 	_text(_pick, tr("The first time you chose %s. What would you do now? They have already had their thinking time.") % tr(str(first["tag"]).capitalize()), Vector2(24, 116), 772, 14, MUTED)
@@ -187,7 +187,7 @@ func difference() -> String:
 func _compare() -> void:
 	_pick.queue_free()
 	_shown = _page()
-	_text(_shown, tr("Turn %d, both tries") % int(first["n"]), Vector2(24, 18), 600, 18, INK)
+	_text(_shown, tr("Turn %d, both tries") % talk.shown(first["n"]), Vector2(24, 18), 600, 18, INK)
 	_column(24, tr("First try"), first)
 	_column(418, tr("This try"), again)
 	_text(_shown, difference(), Vector2(24, 336), 772, 14, Color("1f6157"))

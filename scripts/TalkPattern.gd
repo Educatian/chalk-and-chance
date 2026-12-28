@@ -15,7 +15,7 @@ static func find(turns: Array, child: String) -> Dictionary:
 	var spent: Array = pick.call(func(x): return bool(x.get("spent", false)))
 	if not spent.is_empty():
 		var tag := str(turns.filter(func(x): return bool(x.get("spent", false)))[0]["tag"])
-		return {"id": "repeat", "text": t.call("You used %s again right after it had worked. The second time did nothing.") % name_of.call(tag),
+		return {"id": "repeat", "text": t.call("You used %s again before any other move had landed. The second time did nothing.") % name_of.call(tag),
 			"turns": pick.call(func(x): return bool(x.get("spent", false)) and str(x["tag"]) == tag)}
 	var tell: Array = pick.call(func(x): return str(x["tag"]) == "tell")
 	if tell.size() >= 2:

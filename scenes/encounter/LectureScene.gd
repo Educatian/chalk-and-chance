@@ -659,8 +659,9 @@ func _on_type_submit() -> void:
 	var hurt := TeacherTalk.hurts(line)
 	var nice: bool = Edition.on() and TeacherTalk.praises(line)
 	var off: bool = Edition.on() and _row.board.fractions and not odd and not hurt and not nice and not TeacherTalk.on_topic(line, students.map(func(s): return s["name"]))
-	if odd or hurt or nice or off or Edition.on() and TeacherTalk.settles(line) and not line.contains("?"):      # no turn is spent on it
-		_result.text = "That's not about fractions. Ask or tell them something about the board." if off else "They didn't catch that. Say it as you would in class." if odd else "That would hurt them. Say it another way." if hurt \
+	var wrong := TeacherTalk.wrong_math(line)
+	if odd or hurt or wrong or nice or off or Edition.on() and TeacherTalk.settles(line) and not line.contains("?"):      # no turn is spent on it
+		_result.text = "That's not about fractions. Ask or tell them something about the board." if off else "They didn't catch that. Say it as you would in class." if odd else "That would hurt them. Say it another way." if hurt else "Check the math in that before you say it to them." if wrong \
 			else "Kind words. They cost no turn here. Now teach, ask, wait or check." if nice else "This lesson has no move for that. Teach, ask, wait or check."
 		_outcome_chip.visible = false
 		Sfx.play("bump", -6.0)
@@ -1138,6 +1139,8 @@ func _check_end() -> void:
 
 func _finish(won: bool) -> void:
 	_over = true
+	if Edition.on():
+		_outcome_chip.visible = false            # it may be about an earlier move
 	for b in _buttons:
 		b.disabled = true
 	Telemetry.log_event({"event": "lecture_resolve", "scenario_id": str(Game.current_scenario_id),
@@ -1234,7 +1237,7 @@ func _refresh() -> void:
 	if sel >= 0 and sel < students.size():
 		var s: Dictionary = students[sel]
 		_row.select(sel)
-		_title.text = tr("%s   Already asked: %s" if s.get("called", false) else "%s   Next question: %s") % [UiText.mission_name(str(scenario.get("title", "Lesson"))), s["name"]]
+		_title.text = tr(("%s   Next question: %s (asked before)" if Edition.on() else "%s   Already asked: %s") if s.get("called", false) else "%s   Next question: %s") % [UiText.mission_name(str(scenario.get("title", "Lesson"))), s["name"]]
 
 func _set_fill(key: String, frac: float) -> void:
 	var fill: ColorRect = _bars.get(key, null)

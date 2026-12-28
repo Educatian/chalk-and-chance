@@ -967,8 +967,8 @@ func _on_type_submit(text: String = "") -> void:
 	if line == "":
 		return
 	var talk := load("res://scripts/TeacherTalk.gd")
-	if talk.hurts(line) or not talk.makes_sense(line, [display_name]):      # no turn is spent on it
-		_result.text = "That would hurt them. Say it another way." if talk.hurts(line) else "They didn't catch that. Say it as you would in class."
+	if talk.hurts(line) or talk.wrong_math(line) or not talk.makes_sense(line, [display_name]):      # no turn is spent on it
+		_result.text = "That would hurt them. Say it another way." if talk.hurts(line) else "Check the math in that before you say it to them." if talk.wrong_math(line) else "They didn't catch that. Say it as you would in class."
 		if _ed != null and _outcome_chip != null:
 			_outcome_chip.visible = false
 		Sfx.play("bump", -6.0)
@@ -1271,7 +1271,7 @@ func _do_connect() -> void:
 		_refresh_meters()
 		_refresh_bond()
 		var hint := asset_hint if asset_hint != "" else "You ask %s what they're into outside of class." % display_name
-		var look := "You stop and actually look at %s." % display_name
+		var look := (tr("You stop and actually look at %s.") if _ed != null else "You stop and actually look at %s.") % display_name
 		var tip := str(_persona_data.get("asset_use", ""))
 		if tip != "":
 			# A cast child: what they love goes in the box, what this role needs in the coach line.
