@@ -14,6 +14,7 @@ var _last_button_scan_ms := 0
 var _last_mouse_motion_ms := 0
 var _last_mouse_pos := Vector2.INF
 var _last_flush_ms := 0
+const InputFeel = preload("res://scripts/InputFeel.gd")
 const AUTO_FLUSH_MS := 12000  ## push buffered events to the cloud at least this often
 var anon_id: String = ""      ## stable per-browser id for un-logged-in (demo) play
 var _session_start_ms := 0
@@ -131,6 +132,7 @@ func flush_sync() -> void:
 		_buffer.clear()
 
 func _input(event: InputEvent) -> void:
+	InputFeel.note_device(event)
 	if not capture_raw_input:
 		return
 	if event is InputEventKey:
@@ -411,7 +413,7 @@ func log_ui_button(button: Button) -> void:
 		return
 	log_event({
 		"event": "ui_button_pressed",
-		"text": button.text,
+		"text": str(button.get_meta("log_text", button.text)),   # a touch label logs as the same button
 		"disabled": button.disabled,
 		"path": str(button.get_path()),
 		"scene": _scene_name(),

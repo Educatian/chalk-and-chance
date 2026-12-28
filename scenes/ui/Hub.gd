@@ -10,6 +10,7 @@ const PixelUi = preload("res://scripts/PixelUi.gd")
 const HubReports = preload("res://scenes/ui/HubReports.gd")
 const HubTraceText = preload("res://scenes/ui/HubTraceText.gd")
 const Hands = preload("res://scripts/Hands.gd")
+const InputFeel = preload("res://scripts/InputFeel.gd")
 const HubUi = preload("res://scenes/ui/HubUi.gd")
 const RealLines = preload("res://scripts/realclass/Lines.gd")
 const Narrative = preload("res://scripts/Narrative.gd")
@@ -265,7 +266,7 @@ func _show_near(st: Dictionary) -> void:
 			pass
 		"":
 			var hint := Label.new()
-			hint.text = "Move: arrows or WASD. Select/talk: Z, Enter, or Space."
+			hint.text = "Tap a door to open its mission. Tap the floor to walk." if InputFeel.is_touch() else "Move: arrows or WASD. Select/talk: Z, Enter, or Space."
 			hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			hint.add_theme_font_size_override("font_size", UiText.fs(12))
 			hint.add_theme_color_override("font_color", Color("5a4636"))
@@ -406,7 +407,7 @@ func _open_schedule() -> void:
 	imp.pressed.connect(_go_import)
 	list.add_child(imp)
 	var hint := Label.new()
-	hint.text = "Move: arrows or WASD. Select/talk: Z, Enter, or Space."
+	hint.text = "Tap a door to open its mission. Tap the floor to walk." if InputFeel.is_touch() else "Move: arrows or WASD. Select/talk: Z, Enter, or Space."
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_font_size_override("font_size", UiText.fs(14))
 	hint.add_theme_color_override("font_color", Color("a8d8b0"))

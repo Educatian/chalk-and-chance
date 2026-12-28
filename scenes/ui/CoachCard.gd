@@ -15,12 +15,14 @@ const VP := Vector2(960, 540)
 
 var _root: Control
 var _sections: Array[Control] = []
+var _group_moves := 0     # table check-ins this period: they are not in the move list, so say so
 
-static func open(parent: Node, moves: Array, scenario_id: String, on_rehearse: Callable, on_continue: Callable) -> CanvasLayer:
+static func open(parent: Node, moves: Array, scenario_id: String, on_rehearse: Callable, on_continue: Callable, group_moves := 0) -> CanvasLayer:
 	var card = load("res://scenes/ui/CoachCard.gd").new()
 	card.layer = 80
 	card.name = "CoachCard"
 	parent.add_child(card)
+	card._group_moves = group_moves
 	card._build(moves, scenario_id, on_rehearse, on_continue)
 	return card
 
@@ -98,7 +100,7 @@ func _build(moves: Array, scenario_id: String, on_rehearse: Callable, on_continu
 	var title := _label("COACHING", Vector2(230, 50), Vector2(400, 24), 16, Color(0.98, 0.95, 0.86))
 	title.add_theme_font_override("font", load(PIXEL_FONT))
 	_root.add_child(title)
-	_root.add_child(_label(tr("Coach Vee") + "  ·  " + tr(str(fb.get("summary", "no moves recorded"))), Vector2(230, 80), Vector2(660, 20), 13, Color(0.62, 0.88, 0.95)))
+	_root.add_child(_label(tr("Coach Vee") + "  ·  " + tr(str(fb.get("summary", "no one-on-one talk recorded" if _group_moves > 0 else "no moves recorded"))), Vector2(230, 80), Vector2(660, 20), 13, Color(0.62, 0.88, 0.95)))
 
 	var y := 108.0
 	if not prev.is_empty():
@@ -112,7 +114,8 @@ func _build(moves: Array, scenario_id: String, on_rehearse: Callable, on_continu
 			GameState.coach_focus.erase(scenario_id)
 
 	if fb.is_empty():
-		var none := _label("You didn't make any moves this round. Next time, try one that asks a student how they're thinking.", Vector2(230, y), Vector2(660, 40), 14, Color(0.9, 0.9, 0.9))
+		var none := _label("You worked with the tables this period. You didn't sit down with one student, so there is no one-on-one talk to look back on."
+			if _group_moves > 0 else "You didn't make any moves this round. Next time, try one that asks a student how they're thinking.", Vector2(230, y), Vector2(660, 40), 14, Color(0.9, 0.9, 0.9))
 		none.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_root.add_child(none)
 		_sections.append(none)
@@ -137,18 +140,16 @@ func _build(moves: Array, scenario_id: String, on_rehearse: Callable, on_continu
 			y += 118.0
 		var ways: Array = fb.get("ways", [])
 		if not ways.is_empty():
-			var wl := _para("OTHER WAYS IN
-" + "
-".join(ways), Vector2(230, y), 660.0, 13, Color(0.62, 0.88, 0.95))
+			var wl := _para(tr("OTHER WAYS IN") + "\n" + "\n".join(ways.map(func(w): return tr(str(w)))), Vector2(230, y), 660.0, 13, Color(0.62, 0.88, 0.95))
 			_root.add_child(wl)
 			_sections.append(wl)
-			y += 22.0 + 20.0 * ways.size()
+			y += maxf(22.0 + 20.0 * ways.size(), wl.get_content_height() + 10.0)      # a long line wraps
 		var pattern := str(fb.get("pattern", ""))
 		if pattern != "":
 			var pat := _para(pattern, Vector2(230, y), 660.0, 13, Color(0.98, 0.62, 0.45))
 			_root.add_child(pat)
 			_sections.append(pat)
-			y += 44.0
+			y += maxf(44.0, pat.get_content_height() + 6.0)
 
 	# The card is as tall as what it has to say: focus and buttons follow the content
 	# (never above the portrait), then the whole card is centred on screen.
@@ -159,7 +160,7 @@ func _build(moves: Array, scenario_id: String, on_rehearse: Callable, on_continu
 	focus_box.size = Vector2(848, 40)
 	focus_box.add_theme_stylebox_override("panel", UiKit.speech())
 	_root.add_child(focus_box)
-	var ftext := tr("NEXT ROUND FOCUS:  ") + tr(str(focus.get("text", "")) if not focus.is_empty() else "Do what worked again, on purpose.")
+	var ftext := tr("NEXT ROUND FOCUS:  ") + tr(focus_line(fb))
 	var fl := _label(ftext, Vector2(70, y + 16), Vector2(820, 22), 14, Color(0.70, 1.0, 0.94))
 	_root.add_child(fl)
 	_sections.append(focus_box)
@@ -203,6 +204,15 @@ func _build(moves: Array, scenario_id: String, on_rehearse: Callable, on_continu
 		"grow_tag": str(fb.get("grow", {}).get("tag", "")), "focus_tag": str(focus.get("tag", "")),
 		"pattern": str(fb.get("pattern", "")) != ""})
 	_reveal()
+
+## The focus line. "Do what worked again" only makes sense when something did work.
+static func focus_line(fb: Dictionary) -> String:
+	var focus: Dictionary = fb.get("focus", {})
+	if not focus.is_empty():
+		return str(focus.get("text", ""))
+	if (fb.get("glow", {}) as Dictionary).is_empty():
+		return "Ask one student how they got their answer, then wait."
+	return "Do what worked again, on purpose."
 
 ## Sections slide in one after another so the feedback reads like a conversation.
 func _reveal() -> void:

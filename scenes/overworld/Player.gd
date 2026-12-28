@@ -76,6 +76,7 @@ func _build_visual() -> void:
 		var figcx := float(b.position.x) + float(b.size.x) / 2.0
 		_anim.position = Vector2(tile / 2.0 - figcx * sc, tile - feet * sc)
 		add_child(_anim)
+		_add_see_through(v3 != null)
 		_go_idle()
 		return
 	var t := Art.tex(WALK_SHEET)
@@ -95,6 +96,25 @@ func _build_visual() -> void:
 	spr.color = Color(0.25, 0.55, 0.95)
 	spr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(spr)
+
+## Standing behind a desk or a student, the teacher still shows through as a faint copy on top, so
+## the player never loses them. In the open the copy lies exactly on the figure and cannot be seen.
+func _add_see_through(crisp: bool) -> void:
+	var g := AnimatedSprite2D.new()
+	g.name = "SeeThrough"
+	g.sprite_frames = _anim.sprite_frames
+	g.centered = false
+	g.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if crisp:
+		Crisp.on(g)
+	g.modulate = Color(1, 1, 1, 0.42)
+	g.z_index = 4                     # over furniture and bodies, under names and bars
+	_anim.add_child(g)
+	var follow := func():
+		g.animation = _anim.animation
+		g.frame = _anim.frame
+	_anim.frame_changed.connect(follow)
+	_anim.animation_changed.connect(follow)
 
 func _px_per_texel() -> float:
 	return float(overworld.PX_PER_TEXEL) if overworld != null else DEFAULT_PX_PER_TEXEL
