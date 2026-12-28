@@ -74,6 +74,7 @@ func _ready() -> void:
 	await _voice()
 	await _line()
 	await _room_modes()
+	await _real_class()
 	_skill_record()
 	_damaged()
 	await _sign_in(old)
@@ -543,6 +544,37 @@ func _room_modes() -> void:
 	await get_tree().process_frame
 
 # --- what stays, and what a class sees --------------------------------------------------------------
+
+# --- the real classroom mode is a visit: the edition goes on afterwards ----------------------------
+
+const REAL_DIARY := "user://real_class_edition_test.json"
+func _real_class() -> void:
+	DirAccess.remove_absolute(REAL_DIARY)
+	GameState.save_game()
+	var usual := FileAccess.get_file_as_string(OLD)
+	var own := FileAccess.get_file_as_string(Edition.SAVE_PATH)
+	var session := Telemetry.session_id
+	var n := _events().size()
+	for lesson in ["RealClass", "WorkTime"]:
+		var s = load("res://scenes/realclass/%s.tscn" % lesson).instantiate()
+		add_child(s)
+		s.setup({"seed": 7, "log_path": REAL_DIARY, "agreed": ["door", "signal"]})
+		_ok("%s: the recorder is paused inside" % lesson, not Telemetry.capture_raw_input and not Telemetry.is_processing())
+		await get_tree().create_timer(1.0).timeout
+		s.queue_free()
+		await get_tree().process_frame
+		await get_tree().process_frame
+		_ok("%s: the recorder goes on after it" % lesson, Telemetry.is_processing())
+	_ok("the mode sends nothing", _events().size() == n, _events().slice(n))
+	_ok("it writes neither save", FileAccess.get_file_as_string(OLD) == usual and FileAccess.get_file_as_string(Edition.SAVE_PATH) == own)
+	Telemetry.log_event({"event": "test_after_real"})
+	_ok("the edition, its session and its label go on", Edition.on() and Telemetry.session_id == session and str(_events()[-1].get("edition", "")) == Edition.ID)
+	var e := await _talk("discussion_fractions")
+	await _move(e, "elicit")
+	_ok("a talk after it is still the new talk", _since(n, "talk_start").size() == 1 and str(_since(n, "talk_start")[0].get("edition", "")) == Edition.ID)
+	e.queue_free()
+	await get_tree().process_frame
+	DirAccess.remove_absolute(REAL_DIARY)
 
 func _skill_record() -> void:
 	Competency.observe_skill("noticing", "x", true)

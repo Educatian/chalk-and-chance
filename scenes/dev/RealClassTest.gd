@@ -1102,7 +1102,7 @@ func _state() -> String:
 func _check_scene() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(DIARY))
 	GameState.save_game()
-	var save := _hash("user://save_1.json")
+	var save := _hash(GameState.Edition.save_path(GameState.SAVE_PATH))
 	var own := _hash(RealClassLog.PATH)
 	var state := _state()
 	var raw: bool = Telemetry.capture_raw_input
@@ -1170,7 +1170,7 @@ func _check_scene() -> void:
 	_ok("one run in its own diary", runs.size() == 1 and runs[0]["cause"] == "hard" and not runs[0]["events"].is_empty())
 	_ok("no grade, score or badge in it", not JSON.stringify(runs).to_lower().contains("score") and not JSON.stringify(runs).to_lower().contains("badge"))
 	GameState.save_game()
-	_ok("the game save is unchanged", save != "none" and _hash("user://save_1.json") == save)
+	_ok("the game save is unchanged", save != "none" and _hash(GameState.Edition.save_path(GameState.SAVE_PATH)) == save)
 	_ok("the game state is unchanged", state == _state())
 	_ok("a run under test does not touch the player's diary", _hash(RealClassLog.PATH) == own)
 	_ok("nothing was written to the main game's events", Telemetry._f.get_position() == events)
