@@ -1,6 +1,7 @@
 extends Node
 ## Headless checks for the first page: who does what rotates, windows answer without a new kind of
-## record, Play walks in and can be skipped, and a returning player sees only what is saved.
+## record, Play walks in and can be skipped, a returning player sees only what is saved, the logo
+## never holds anything up, and every word keeps inside its plate in both languages and sizes.
 ##   godot --headless --path . --scene res://scenes/dev/TitleTest.tscn
 const SchoolFront = preload("res://scenes/ui/SchoolFront.gd")
 const TitleLines = preload("res://scripts/TitleLines.gd")
@@ -22,7 +23,6 @@ func _open() -> Control:
 	SceneRouter.change_scene(LOGIN)
 	await _wait(0.1)
 	var page: Control = SceneRouter._current
-	page._logo.skip()
 	await _wait(0.4)
 	return page
 
@@ -51,6 +51,8 @@ func _ready() -> void:
 	_words()
 	_left_off()
 	await _windows()
+	await _bird()
+	await _logo()
 	await _walk_in()
 	await _sizes()
 	print("TITLE TEST: %s" % ("PASS" if _bad == 0 else "FAIL %d" % _bad))
@@ -116,6 +118,55 @@ func _windows() -> void:
 		most = maxi(most, front.windows.filter(func(w): return w["t"] >= 0.0).size())
 	_ok("left alone, something happens but never everywhere at once (at most %d of 5)" % most, most >= 1 and most <= 3)
 
+## The bird, in each window, from the first flap to the last: never over a pupil's face.
+func _bird() -> void:
+	var page := await _open()
+	var front: Control = page._front
+	front.set_process(false)
+	var w: Dictionary = front.windows.filter(func(v): return v["scene"] == "gaze")[0]
+	var over := []
+	for at in SchoolFront.HOLES.size():
+		for left in [true, false]:
+			w["hole"] = SchoolFront.HOLES[at]
+			w["left"] = left
+			for i in 129:
+				w["t"] = i * 0.05
+				front._pose(w)
+				if not w["bird"].visible:
+					continue
+				var bird := Rect2(w["bird"].position + Vector2(1, 1), Vector2(14, 14))
+				for hole in SchoolFront.HOLES:
+					for side in [-16.0, 16.0]:
+						var face := Rect2(hole.position.x + hole.size.x * 0.5 + side - 9.0, hole.position.y, 18, hole.size.y - SchoolFront.DESK - 4.0)
+						if face.intersects(bird):
+							over.append([at, left, w["t"]])
+	_ok("the bird never crosses a face %s" % [over.slice(0, 4)], over.is_empty())
+
+func _logo() -> void:
+	SceneRouter.change_scene(LOGIN)
+	await get_tree().process_frame
+	var page: Control = SceneRouter._current
+	_ok("the logo arrives while the page is ready", not page._logo.still() and page._front.home.has_focus())
+	page._front.home.pressed.emit()
+	_ok("Play answers during the entrance", page._front.entering())
+	page._front.skip()
+	page = await _open()
+	await _wait(0.9)
+	var die: Sprite2D = page._logo._die
+	_ok("the die is at rest after about a second", page._logo.still() and die.region_rect.position.x == 0.0)
+	page._logo._next = 0.0
+	await _wait(0.3)
+	_ok("later it turns over once", not page._logo.still())
+	await _wait(0.8)
+	_ok("and lies still again for at least 8 s", page._logo.still() and page._logo._next > 7.0)
+	GameState.settings["reduced_motion"] = true
+	page = await _open()
+	var at: Vector2 = page._logo._die.position
+	page._logo._next = 0.0
+	await _wait(0.5)
+	_ok("reduced motion: the logo simply stands there", page._logo.still() and page._logo._die.position == at and not page._logo.is_processing())
+	GameState.settings["reduced_motion"] = false
+
 func _walk_in() -> void:
 	var page := await _open()
 	Telemetry._buffer.clear()
@@ -126,7 +177,7 @@ func _walk_in() -> void:
 	while not SceneRouter._current_path.ends_with("Hub.tscn") and Time.get_ticks_msec() - t < 5000:
 		await get_tree().process_frame
 	var took := Time.get_ticks_msec() - t
-	_ok("Play is recorded once, as before", _events() == ["ui_button_pressed"] and Telemetry._buffer[0]["text"] == "Play" and Telemetry._buffer[0]["scene"].ends_with("Hub.tscn"))
+	_ok("Play is recorded once, as before %s" % [_events()], _events() == ["ui_button_pressed"] and Telemetry._buffer[0]["text"] == "Play" and Telemetry._buffer[0]["scene"].ends_with("Hub.tscn"))
 	_ok("the walk takes %d ms" % took, took > 500 and took < 1500)
 	page = await _open()
 	page._front.home.pressed.emit()
@@ -165,9 +216,63 @@ func _sizes() -> void:
 					over.append(l.text)
 			_ok("%s%s: every button is 44 px on a phone %s" % [lang, " large" if big else "", small], small.is_empty())
 			_ok("%s%s: words stay inside their bubble %s" % [lang, " large" if big else "", over], over.is_empty())
-			page.find_child("RealClassroom", true, false).get_parent().get_child(2).pressed.emit()      # open the sign-in form
-			page._set_status("Enter your class code, name, and passcode.", true)
+			var name := "%s%s" % [lang, " large" if big else ""]
+			var play: Button = page._front.home
+			var form: Button = page.find_child("ClassSignIn", true, false)
+			var real: Button = page.find_child("RealClassroom", true, false)
+			_ok("%s: one left edge, Play first" % name, absf(form.position.x - real.position.x) < 1.0 and absf(play.position.x - real.position.x) <= 2.0 and play.size.x >= form.size.x and form.size.x == real.size.x)
+			_ok("%s: the menu stays on the page" % name, real.get_global_rect().end.y <= page.size.y)
+			_ok("%s: menu words stay on their plates %s" % [name, _spill(page)], _spill(page).is_empty())
+			Telemetry._buffer.clear()
+			form.pressed.emit()
+			_ok("%s: the card opens, ready to type" % name, page._class_box.visible and page._class_in.has_focus())
+			page._btn.pressed.emit()          # nothing filled in: a message, and no sign-in
 			await _wait(0.1)
-			_ok("%s%s: the sign-in message is on the board" % [lang, " large" if big else ""], page._class_box.visible and page._status.get_global_rect().end.y < page._board.get_global_rect().end.y - 6.0)
-			_ok("%s%s: the board fits the page" % [lang, " large" if big else ""], page._board.get_rect().end.y <= page.size.y)
+			var card: Rect2 = page._class_box.get_global_rect()
+			var s: Label = page._status
+			_ok("%s: the card is on the page" % name, Rect2(Vector2.ZERO, page.size).encloses(card) and s.text != "")
+			_ok("%s: the message fits above the button (%.0f tall)" % [name, s.get_minimum_size().y], s.get_minimum_size().y <= 27 * 2 and s.get_global_rect().end.y <= page._btn.get_global_rect().position.y + 6.0)
+			_ok("%s: card words stay in place %s" % [name, _spill(page._class_box)], _spill(page._class_box).is_empty())
+			var cut := []
+			small.clear()
+			for e in page._class_box.find_children("*", "LineEdit", true, false):
+				if e.get_theme_font("font").get_string_size(e.placeholder_text, HORIZONTAL_ALIGNMENT_LEFT, -1, e.get_theme_font_size("font_size")).x > e.size.x - 12.0:
+					cut.append(e.placeholder_text)
+				if e.size.y * PHONE < 44.0:
+					small.append(e.placeholder_text)
+			for b in page._class_box.find_children("*", "Button", true, false):
+				if minf(b.size.x, b.size.y) * PHONE < 44.0:
+					small.append(b.name)
+			_ok("%s: hints are whole and fields 44 px %s %s" % [name, cut, small], cut.is_empty() and small.is_empty())
+			_key(KEY_ESCAPE)
+			await get_tree().process_frame
+			await get_tree().process_frame
+			_key(KEY_ESCAPE, false)
+			_ok("%s: Esc closes the card" % name, not page._class_box.visible)
+			form.pressed.emit()
+			page.find_child("CloseCard", true, false).pressed.emit()
+			page.find_child("Sound", true, false).pressed.emit()
+			page.find_child("Sound", true, false).pressed.emit()
+			await get_tree().process_frame
+			var logged := Telemetry._buffer.filter(func(d): return d["event"] == "ui_button_pressed").map(func(d): return str(d["text"]))
+			_ok("%s: only the two sign-in buttons are in the log %s" % [name, logged], logged == ["Sign in with your class", "Sign in / Join", "Sign in with your class"])
+			_ok("%s: the card closes and Play has the keys" % name, not page._class_box.visible and play.has_focus())
 	GameState.settings["large_text"] = false
+
+## Labels that run past the button or card they belong to.
+func _spill(root: Node) -> Array:
+	var out := []
+	for l in root.find_children("*", "Label", true, false):
+		var p := l.get_parent() as Control
+		if not l.is_visible_in_tree() or p == null or not (p is Button or p.get_parent() == root):
+			continue
+		var font: Font = l.get_theme_font("font")
+		var w := 0.0
+		for line in l.text.split("\n"):
+			w = maxf(w, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x)
+		if l.autowrap_mode != TextServer.AUTOWRAP_OFF:
+			w = l.size.x
+		var room: float = p.size.x - l.position.x if p is Button else l.size.x + 1.0
+		if w > room or (p is Button and l.position.y + l.get_minimum_size().y > p.size.y + 4.0):
+			out.append(l.text)
+	return out

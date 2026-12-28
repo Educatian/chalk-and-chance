@@ -39,9 +39,8 @@
         {"en": "Can you scoot it over a little?", "ko": "이쪽으로 조금만 밀어 줄래?", "ko_status": "draft"}]}
   },
   "menu": {
-    "class": {"en": "Sign in\nwith your class", "ko": "우리 반으로\n로그인", "ko_status": "draft"},
     "real": {"en": "Real classroom", "ko": "현실 교실", "ko_status": "draft"},
-    "real_about": {"en": "A four-minute lesson where\nyou walk the room", "ko": "교실을 돌아다니는\n4분 수업", "ko_status": "draft"},
+    "real_about": {"en": "A four-minute lesson\nwhere you walk the room", "ko": "교실을 돌아다니는\n4분 수업", "ko_status": "draft"},
     "real_line": {"en": "A four-minute lesson where you walk the room", "ko": "교실을 돌아다니는 4분 수업", "ko_status": "draft"}
   },
   "left_off": {

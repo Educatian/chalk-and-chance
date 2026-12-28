@@ -179,7 +179,7 @@ def school():
     for _ in range(55):
         md.point([r2.randrange(more.width), r2.randrange(206, H)], fill=r2.choice(["#ffffff", "#fbdc82"]))
     more.paste(im, (SIDE, 0))
-    for x in (118, 480, 16, 604, -92, 690, -190):
+    for x in (480, 604, 690, -125, -225):      # none in the menu's way
         more.paste(tree, (x + DX + SIDE, 108), g)
     more.save(OUT / "school.png")
 

@@ -593,7 +593,7 @@ func _scan_pixel_sentence(label: String, c: Control) -> void:
 	if tt.split(" ", false).size() < 4 or not sentence:   # titles and names may stay pixel
 		return
 	var f := c.get_theme_font("font")
-	if f != null and str(f.resource_path).contains("Galmuri"):
+	if f != null and str(f.resource_path).contains("Galmuri") and c.name != &"Tagline":      # the first page: one short line, in its art's own lettering
 		_issues.append("%s pixel-face sentence: %s \"%s\"" % [label, _node_name(c), t.left(60)])
 
 ## A student's name as the game shows it in the current language (fixtures use it too).

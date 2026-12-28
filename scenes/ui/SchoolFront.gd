@@ -31,8 +31,7 @@ const VISITS := "user://title_visit.txt"
 static var _visit := -1
 static var same_visit := false            # switching the language is not a new visit
 
-## Where a layout puts the school and its people. "x" is the school's own left edge on screen.
-var stage := {"x": null, "pole": 306.0, "teacher": TEACHER_AT, "principal": Vector2(290, 238), "lanes": [238.0, 262.0], "side_only": false, "bubble": [474.0, 8.0]}
+const PRINCIPAL_AT := Vector2(300, 232)
 static var _found := false                # someone has clicked a window: no more hints
 var _hint: Node2D
 var _hint_t := -3.2
@@ -97,7 +96,7 @@ func build(visit := -1) -> void:
 	light = LIGHTS[n % LIGHTS.size()]
 	_yard = Node2D.new()
 	_yard.scale = Vector2(Z, Z)
-	_yard.position = Vector2(floorf((vp.x - 960.0) * 0.5) if stage["x"] == null else stage["x"], 0)
+	_yard.position = Vector2(floorf((vp.x - 960.0) * 0.5), 0)
 	add_child(_yard)
 	_pic("sky", _yard, Vector2(-320, 0)).modulate = light["sky"]
 	for i in 6:
@@ -117,8 +116,8 @@ func build(visit := -1) -> void:
 	path.color = Color("ecd8ae") * light["school"]
 	_yard.add_child(path)
 	_pic("school", _yard, Vector2(-320, 0)).modulate = light["school"]
-	_pic("pole", _yard, Vector2(stage["pole"] - 10.0, 9)).modulate = light["school"]
-	_flag = _pic("flag", _yard, Vector2(stage["pole"] - 32.0, 14), Rect2(0, 0, 32, 24))
+	_pic("pole", _yard, Vector2(296, 9)).modulate = light["school"]
+	_flag = _pic("flag", _yard, Vector2(274, 14), Rect2(0, 0, 32, 24))
 	_flag.modulate = light["school"]
 	_hands = Node2D.new()
 	_hands.position = Vector2(351, 49.5)
@@ -130,9 +129,9 @@ func build(visit := -1) -> void:
 	_people.y_sort_enabled = true
 	_people.modulate = light["school"]
 	_yard.add_child(_people)
-	_principal = Walker.new().setup("principal_reyes", [stage["principal"]])      # off everyone's way in
+	_principal = Walker.new().setup("principal_reyes", [PRINCIPAL_AT])      # off everyone's way in
 	_people.add_child(_principal)
-	_teacher = Walker.new().setup("teacher", [stage["teacher"]], 95.0)
+	_teacher = Walker.new().setup("teacher", [TEACHER_AT], 95.0)
 	_teacher.face(Vector2.UP)
 	_people.add_child(_teacher)
 	if light["id"] == "rain":
@@ -318,12 +317,12 @@ func _pose(w: Dictionary) -> void:
 		"gaze":
 			thing.visible = false
 			if t >= 0.0:
-				var come := clampf(t / 0.7, 0.0, 1.0)
-				var go := clampf((t - 5.5) / 0.7, 0.0, 1.0)
-				var sill: Vector2 = w["hole"].position + Vector2(mid - 8.0, w["hole"].size.y - 12.0)
+				var come := clampf(t / 0.8, 0.0, 1.0)
+				var go := clampf((t - 5.4) / 0.8, 0.0, 1.0)
 				bird.visible = go < 1.0
-				bird.flip_h = side < 0.0
-				bird.position = sill + Vector2(side * 26.0, 44.0) * (1.0 - come) + Vector2(-side * 30.0, 44.0) * go      # up from the garden, never across a face
+				var way := _bird_at(w, come, go, side)
+				bird.position = way[0]
+				bird.flip_h = way[1]
 				var flying := come < 1.0 or go > 0.0
 				bird.region_rect = _bit(3 + int(t * (12.0 if flying else 1.6)) % 2)
 				lead = to_partner if t > 0.4 else 0
@@ -359,6 +358,18 @@ func _pose(w: Dictionary) -> void:
 	w["lead_page"].position = Vector2(seat["lead"] - 8.0, top - 6.0)
 	w["partner_page"].position = Vector2(seat["partner"] - 8.0, top - 6.0)
 
+## The bird's way to the sill and off again, and whether it looks right. It never crosses a face: to the
+## lower windows it comes up from the garden, to the upper ones along the ledge between the floors.
+func _bird_at(w: Dictionary, come: float, go: float, side: float) -> Array:
+	var hole: Rect2 = w["hole"]
+	var sill := hole.position + Vector2(hole.size.x * 0.5 - 8.0, hole.size.y - 12.0)
+	if hole.position.y > 100.0:
+		return [sill + Vector2(side * 26.0, 44.0) * (1.0 - come) + Vector2(-side * 30.0, 44.0) * go, side < 0.0]
+	var from := -1.0 if hole.position.x < 300.0 else 1.0 if hole.position.x > 390.0 else side
+	var off := maxf(1.0 - come, go)       # out the way it came
+	var far := 490.0 if from > 0.0 else 204.0
+	return [Vector2(lerpf(sill.x, far, off), sill.y + 11.0 * clampf(off * 6.0, 0.0, 1.0)), (from < 0.0) != (go > 0.0)]
+
 func _show(w: Dictionary, part: String, frame: int, x: float, dip: float) -> void:
 	var s: Sprite2D = w[part + "_spr"]
 	var sheet: Texture2D = w[part + "_tex"]
@@ -373,6 +384,17 @@ func _show(w: Dictionary, part: String, frame: int, x: float, dip: float) -> voi
 	var up := 3.0 if frame == 4 else 0.0
 	s.region_rect = Rect2(frame * 40, 4, 40, 38.0 - y + up)
 	s.position = Vector2(roundf(x) - 20.0, y - up)
+
+## Where the middle of the school is on screen.
+func middle() -> float:
+	return _yard.position.x + DOOR.x * Z
+
+## While a card lies over the school, it is dimmed and keys pass the windows by.
+func quiet(on: bool) -> void:
+	_hush()
+	_yard.modulate = Color(0.62, 0.66, 0.74) if on else Color.WHITE
+	for w in windows:
+		w["button"].focus_mode = Control.FOCUS_NONE if on else Control.FOCUS_ALL
 
 ## A pupil at the window answers. First the one it is about, next time the neighbour.
 func _ask(w: Dictionary) -> void:
@@ -412,7 +434,7 @@ func _say(w: Dictionary, part: String, words: String) -> void:
 	var hole: Rect2 = w["hole"]
 	var lower := hole.position.y > 100.0
 	var tip_x: float = _yard.position.x + (hole.position.x + (w[part + "_spr"] as Sprite2D).position.x + 20.0) * Z
-	var at := Vector2(clampf(tip_x - need.x * 0.5, stage["bubble"][0], size.x - need.x - stage["bubble"][1]), hole.end.y * Z + 20.0 if lower else hole.position.y * Z - need.y - 12.0)
+	var at := Vector2(clampf(tip_x - need.x * 0.5, _yard.position.x + 474.0, size.x - need.x - 8.0), hole.end.y * Z + 20.0 if lower else hole.position.y * Z - need.y - 12.0)
 	_bubble.position = at
 	var tail := Polygon2D.new()
 	var tx := clampf(tip_x - at.x, 24.0, need.x - 24.0)
@@ -455,11 +477,9 @@ func _draw_clock() -> void:
 # --- the way in ------------------------------------------------------------------
 
 func _arrive() -> void:
-	var y := randf_range(stage["lanes"][0], stage["lanes"][1])
-	var from := Vector2(600.0, y) if _walk_i % 3 != 2 or stage["side_only"] else Vector2(396.0, 332.0)
-	if stage.has("from"):
-		from = Vector2(stage["from"], y)
-	var w: Node2D = Walker.new().setup(ARRIVING[_walk_i % ARRIVING.size()], [from, Vector2(372, y), Vector2(DOOR.x + 6.0, minf(208.0, y)), DOOR], randf_range(36.0, 46.0))
+	var y := randf_range(238.0, 262.0)
+	var from := Vector2(600.0, y) if _walk_i % 3 != 2 else Vector2(396.0, 332.0)
+	var w: Node2D = Walker.new().setup(ARRIVING[_walk_i % ARRIVING.size()], [from, Vector2(372, y), Vector2(DOOR.x + 6.0, 208), DOOR], randf_range(36.0, 46.0))
 	_walk_i += 1
 	w.done.connect(_through_the_door.bind(w, Callable()))
 	_people.add_child(w)
@@ -485,7 +505,7 @@ func enter(then: Callable) -> void:
 		return
 	_entering = then
 	_hush()
-	_teacher._route = [Vector2(DOOR.x, minf(232.0, _teacher.position.y)), DOOR]
+	_teacher._route = [Vector2(DOOR.x, 232), DOOR]
 	_teacher.done.connect(_through_the_door.bind(_teacher, skip))
 
 func skip() -> void:
