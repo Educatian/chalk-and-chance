@@ -9,6 +9,7 @@ const ModeReview = preload("res://scripts/ModeReview.gd")
 const GroupCheckInUi = preload("res://scenes/encounter/GroupCheckInUi.gd")
 const ReactionCue = preload("res://scenes/encounter/ReactionCue.gd")
 const InputFeel = preload("res://scripts/InputFeel.gd")
+const WholeLines = preload("res://scripts/WholeLines.gd")
 ## Group check-in: a DISTINCT mechanic from the 1:1 encounter. You sample a pod, reveal
 ## its hidden collective state (observe/probe), press the group's shared reasoning, and
 ## rebalance who participates (redistribute) - breadth + group dynamics, then move on.
@@ -385,10 +386,12 @@ func _refresh() -> void:
 func _set_dialogue(t: String) -> void:
 	if _dialogue != null:
 		_dialogue.text = t
+		WholeLines.shrink(_dialogue, 56.0)
 
 func _set_coach(t: String) -> void:
 	if _coach != null:
 		_coach.text = t
+		WholeLines.shrink(_coach, 40.0, 11)
 
 func _speak_group_line(speaker: String, text: String, emotion: String = "thinking") -> void:
 	if text.strip_edges() == "":

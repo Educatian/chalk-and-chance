@@ -19,6 +19,13 @@ for p in sorted((ROOT / "data" / "scenarios").glob("*.json")):
     d = json.loads(p.read_text(encoding="utf-8"))
     casts[d["id"]] = {pid: {k: e[k] for k in ("role", "target_label", "win_line", "misconception") if k in e}
                       for pid, e in d.get("cast", {}).items()}
+# What each child is working on: the task and the words on their paper (what the new edition shows).
+work = {}
+for sid, m in json.loads((ROOT / "data" / "new_edition" / "student_work.json").read_text(encoding="utf-8")).items():
+    work[sid] = {"task": m["task"]}
+    for lang in ("en", "ko"):
+        work[sid][lang] = {pid: {"wrote": [w for w in p.get("write", []) if isinstance(w, str)], "answer": p.get("answer", "")}
+                           for pid, p in m[lang].items()}
 # Korean overlays (the same files the game merges over the English data) and Korean rules.
 personas_ko = {}
 for p in sorted((ROOT / "data" / "i18n" / "ko" / "persona_library").glob("*.json")):
@@ -41,6 +48,7 @@ out += "export const RUBRIC = " + json.dumps(rubric) + ";\n"
 out += "export const PERSONAS = " + json.dumps(personas, ensure_ascii=False) + ";\n"
 out += "export const ROLES = " + json.dumps(roles, ensure_ascii=False) + ";\n"
 out += "export const CASTS = " + json.dumps(casts, ensure_ascii=False) + ";\n"
+out += "export const WORK = " + json.dumps(work, ensure_ascii=False) + ";\n"
 out += "export const STUDENT_PROMPT = " + tmpl(student_prompt) + ";\n"
 out += "export const COACH_PROMPT = " + tmpl(coach_prompt) + ";\n"
 out += "export const VOICE_PROFILES = " + json.dumps(voice_profiles) + ";\n"

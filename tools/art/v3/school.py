@@ -189,7 +189,14 @@ def tags():
     c.r(1, 1, 22, 16, INK); c.r(2, 2, 20, 14, O[3]); c.r(4, 4, 16, 10, hx('#c99a62')); c.r(6, 5, 6, 5, P[5]); c.r(13, 6, 5, 6, R['gold'][5]); c.r(8, 4, 2, 2, R['coral'][3]); c.r(15, 5, 2, 2, t[3])
     c.save('ui/tag_board.png'); c = new()                                 # switches
     c.r(5, 0, 14, 18, INK); c.r(6, 1, 12, 16, R['stone'][4]); c.r(8, 4, 3, 9, INK); c.r(8, 4, 3, 4, P[5]); c.r(13, 4, 3, 9, INK); c.r(13, 9, 3, 4, P[5]); c.r(8, 15, 2, 1, R['leaf'][3]); c.r(13, 15, 2, 1, R['coral'][3])
-    c.save('ui/tag_settings.png')
+    c.save('ui/tag_settings.png'); c = new()                              # the school front: back to the first page
+    c.r(11, 0, 2, 4, INK); c.r(13, 0, 4, 3, R['coral'][3])
+    for i in range(4):
+        c.r(10 - i * 2, 4 + i, 4 + i * 4, 1, INK)
+    c.r(2, 8, 20, 10, INK); c.r(3, 9, 18, 8, hx('#e9b98a')); c.r(3, 9, 18, 1, P[5]); c.r(10, 11, 4, 6, INK); c.r(11, 12, 2, 5, t[3])
+    for x in (5, 16):
+        c.r(x, 11, 3, 3, INK); c.r(x + 1, 12, 1, 1, R['sky'][3])
+    c.save('ui/tag_front.png')
 
 
 if __name__ == '__main__':
@@ -197,6 +204,6 @@ if __name__ == '__main__':
     import numpy as np                                                    # tags are used as button icons: bake them at x2
     from PIL import Image
     from paint import OUT
-    for n in ('schedule', 'skills', 'upgrade', 'profile', 'items', 'board', 'settings'):
+    for n in ('schedule', 'skills', 'upgrade', 'profile', 'items', 'board', 'settings', 'front'):
         p = os.path.join(OUT, 'ui', 'tag_%s.png' % n)
         im = Image.open(p); im.resize((im.width * 2, im.height * 2), 0).save(p, optimize=True)

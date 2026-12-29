@@ -754,9 +754,9 @@ func _where_named(line: String, who: String) -> int:
 	return m.get_start(1) if m != null else -1
 
 func _classify_lecture_text(text: String) -> String:
+	if Edition.on():
+		return load("res://scripts/ReadTalk.gd").lecture(text)
 	var t := text.to_lower()
-	if Edition.on() and (t.contains("thumb") or t.contains("everyone show") or t.contains("show me with") or t.contains("엄지") or t.contains("손가락으로")):
-		return "poll"                            # also when it ends in a question mark
 	if t.find("?") >= 0 or t.find("who can") >= 0 or t.find("what do you") >= 0 or t.find("why") >= 0 or t.find("show me") >= 0:
 		return "ask"
 	if t.find("wait") >= 0 or t.find("take a moment") >= 0 or t.find("think time") >= 0 or t.find("pause") >= 0:

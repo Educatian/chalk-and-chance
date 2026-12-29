@@ -208,10 +208,32 @@ func _build() -> void:
 	var lift := 30.0 if GameState.ui_font_delta() > 0 else 0.0
 	for n in [strip, vee, coach]:
 		n.position.y -= lift
+	_first_page_button(390.0 - lift)
 	_near_box.position = Vector2(vp.x * 0.5 - 400.0, 394.0 - lift)
 	_near_box.custom_minimum_size = Vector2(800, 0)
 	add_child(_near_box)
 	_show_near(_hall.near)
+
+## Back out to the first page. Only there can the other game, the class sign-in or the real classroom be
+## chosen. Nothing is lost by leaving. A signed-in student has nothing to choose there, so no button.
+func _first_page_button(foot: float) -> void:
+	if not Auth.configured() or Auth.signed_in():
+		return
+	var b := Button.new()
+	b.name = "FirstPage"
+	b.text = "First page"
+	b.tooltip_text = "Back to the first page. Everything you've done is kept."
+	b.icon = load("res://assets/v3/ui/tag_front.png")
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	b.add_theme_constant_override("v_separation", 0)
+	b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	b.add_theme_font_size_override("font_size", UiText.fs(12))
+	HubUi.apply_button_style(b)
+	b.pressed.connect(func(): SceneRouter.change_scene("res://scenes/ui/Login.tscn"))
+	add_child(b)
+	b.size = Vector2(88, HubUi.TAP)
+	b.position = Vector2(6, foot - b.get_combined_minimum_size().y)      # beside the advice, above the card
 
 ## One door per mission: open lessons first, then locked ones. A new badge moves its door forward.
 func _door_plan() -> Array:
