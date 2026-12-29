@@ -4,6 +4,7 @@
 import { llmTarget, llmFetch } from "./llm.js";
 import { RUBRIC, STUDENT_PROMPT, COACH_PROMPT } from "./gamedata.js";
 import { castPersona, interestsOf, interestsRule, unlistedPastime } from "./cast.js";
+import { asksAboutNow, sceneBrief } from "./scene.js";
 import { UpstreamError, newDiag, callWithUpstreamRetry, includeRejected, finishDiag, truncateAtSentence, parseFirstJson, sentenceMarks } from "./diag.js";
 import { isKorean, studentRulesKo, coachRulesKo, LEAK_PATTERNS_KO, CONTENT_LEAK_PATTERNS_KO,
   CANNED_STUDENT_KO, COACH_TIPS_KO, heuristicClassifyKo, validateCoach } from "./locale.js";
@@ -111,12 +112,20 @@ async function classifyMove(text, key, ko = false) {
   }
 }
 
+// "What happened?" is sometimes labelled connect (their life outside school). The label is scored
+// as it is; the student answers it as a question about this moment.
+const replyTag = (verdict, now) => {
+  const tag = verdict.move_tags[0] || "";
+  return now && tag === "connect" ? "elicit" : tag;
+};
+
 // --- student generation (frozen persona, anti-sycophancy) --------------------
 function studentMessages(req, persona, verdict, ko = false) {
   const ks = persona.knowledge_state || {};
   const bt = persona.behavior_tendencies || {};
   const rs = req.runtime_state || {};
-  const tag = verdict.move_tags[0] || "";
+  const now = asksAboutNow((req.teacher_move || {}).text);
+  const tag = replyTag(verdict, now);
   const tail = (req.dialogue_tail || []).slice(-6).map((d) => `${d.speaker || "?"}: ${d.text || ""}`).join("\n") || "(start of conversation)";
   const repl = {
     "[[PERSONA_JSON]]": JSON.stringify({ display_name: persona.display_name, grade_band: persona.grade_band,
@@ -144,7 +153,8 @@ function studentMessages(req, persona, verdict, ko = false) {
   };
   let sys = STUDENT_PROMPT;
   for (const [k, v] of Object.entries(repl)) sys = sys.split(k).join(v);
-  sys += interestsRule(persona, ko);
+  if (!now) sys += interestsRule(persona, ko);      // "What happened?" is no question about hobbies
+  sys += sceneBrief(req, ko);
   sys += `\n\n# SCENARIO-SPECIFIC LESSON CONTEXT\n${scenarioBrief(req)}\nUse this context to make your reply fit the current lesson. If misconception_resolved is false, stay inside your starting idea or behavior; do not reveal the final correct reasoning.`;
   if (ko) sys += "\n" + studentRulesKo(persona.display_name);
   return [{ role: "system", content: sys },
@@ -315,7 +325,7 @@ async function generateStudent(req, persona, verdict, key, ko = false, d = newDi
       continue;
     }
     const j = judgeStudentReply(out.text, persona, resolved, grade, ko, prev);
-    const made = !ko && verdict.move_tags[0] === "connect" && unlistedPastime(out.text, persona,
+    const made = !ko && !asksAboutNow((req.teacher_move || {}).text) && verdict.move_tags[0] === "connect" && unlistedPastime(out.text, persona,
       [scenarioStartingIdea(req), ...(req.dialogue_tail || []).map((x) => x.text || "")].join(" "));
     if (made && j.kind !== "hard") Object.assign(j, { kind: "hard", rule: "invented_pastime",
       hint: `"${made}" is not true of you; answer only from your set facts (${interestsOf(persona)})` });
