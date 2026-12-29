@@ -2,6 +2,7 @@ extends Node
 const NetGuard = preload("res://scripts/NetGuard.gd")
 const Edition = preload("res://scripts/Edition.gd")
 const RoleTalk = preload("res://scripts/RoleTalk.gd")
+const ReadTalk = preload("res://scripts/ReadTalk.gd")
 ## Wraps the Godot <-> LLM /turn contract (GAME_CONCEPT.md section 7.6).
 ## In M1 it runs a local STUB whose judge deltas follow the literature-tagged
 ## rubric of section 7.4. Set use_stub=false (and run tools/llm_backend) for the
@@ -194,6 +195,10 @@ func _emit_stub(payload: Dictionary) -> void:
 				deltas = {"understanding": 0.0, "trust": -0.05, "engagement": -0.02, "order": 0.0, "composure": -0.02}
 				text = "..."
 				coach = "You jumped in too soon. Hold it at least three seconds."
+		"connect":                    # only a typed line comes here; the button is handled in the talk
+			deltas = {"understanding": 0.0, "trust": 0.06, "engagement": 0.05, "order": 0.0, "composure": 0.0}
+			text = "Um... just stuff I like. You really want to know?"
+			coach = "You asked about their life. That builds trust. Connect shows you what they care about."
 		_:
 			coach = "Pick a teaching move."
 
@@ -230,28 +235,10 @@ func _emit_stub(payload: Dictionary) -> void:
 	last_offline = true
 	reply_ready.emit(resp)
 
-const SAID := [
-	["elicit", ["show me", "how you know", "how do you know", "tell me", "what do you", "can you", "could you", "which one", "보여 줘", "보여줘", "말해 줘", "말해줘", "어떻게 알"]],
-	["revoice", ["sounds", "frustrat", "i can see that", "i hear you", "you feel", "you seem", "you look", "that's hard", "that is hard", "속상", "힘들", "답답"]],
-	["praise", ["you tried", "did not give up", "didn't give up", "you kept", "you stayed", "you worked", "not give up", "you stuck with", "stuck with it", "effort", "포기하지 않", "끝까지 해"]],
-	["elicit", ["side by side", "let's lay", "let's put", "let's look", "let us look", "let's try", "work on it together", "같이 보", "같이 해"]],
-]
-
 func _classify_stub_text(text: String) -> String:
 	var t := text.to_lower()
 	if Edition.on():
-		var cues: Array = preload("res://scripts/MoveLabel.gd").hits(text).filter(func(c): return c != "connect")
-		if t.strip_edges().ends_with("?") and (cues.is_empty() or cues[0] == "praise"):      # "I like that you checked. Which is bigger?" asks
-			var last := RegEx.create_from_string("[^.!?]+\\?$").search(t.strip_edges())
-			if last != null and ["which", "what", "how", "why", "어느", "뭐", "무엇", "왜", "어떻게", "몇"].any(func(w): return last.get_string().contains(w)):
-				return "extend" if last.get_string().contains("what if") or last.get_string().contains("why") or last.get_string().contains("왜") else "elicit"
-		if not cues.is_empty():
-			return cues[0]
-		for look in SAID:                      # nobody explains anything in these
-			if look[1].any(func(w): return t.contains(w)):
-				return look[0]
-		if not t.contains("?") and not t.contains("show me") and not t.contains("so you"):       # a hint or an explanation, not a question
-			return "tell" if t.length() > 24 else "elicit"
+		return ReadTalk.move(text)
 	if t.find("walk me through") >= 0 or t.find("how did") >= 0 or t.find("how you got") >= 0 or t.find("explain your thinking") >= 0:
 		return "elicit"
 	if t.find("what if") >= 0 or t.find("why") >= 0 or t.find("push") >= 0 or t.find("another way") >= 0:
@@ -264,8 +251,6 @@ func _classify_stub_text(text: String) -> String:
 		return "redirect"
 	if t.find("wait") >= 0 or t.find("take your time") >= 0 or t.find("think") >= 0:
 		return "wait"
-	if Edition.on() and t.contains("?"):
-		return "elicit"                # a question asks; "show" or "because" in it explains nothing
 	if t.find("because") >= 0 or t.find("show") >= 0 or t.find("answer is") >= 0:
 		return "tell"
 	return "elicit"

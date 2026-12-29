@@ -73,16 +73,31 @@ static func on_topic(line: String, names: Array = []) -> bool:
 
 const NUMBERS := ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"]
 const PARTS := {"half": 2, "halves": 2, "third": 3, "fourth": 4, "quarter": 4, "fifth": 5, "sixth": 6, "seventh": 7, "eighth": 8, "ninth": 9, "tenth": 10}
-const THEIRS := ["you think", "you said", "you say", "you're saying", "you are saying", "you wrote", "you told", "so you", "why you", "somebody", "someone", "some people", "what if", "imagine", "pretend", "if ", "not true", "wrong", "다고", "라고", "라면", "다면", "맞을까", "틀"]
+const THEIRS := ["you think", "you said", "you say", "you're saying", "you are saying", "you wrote", "you told", "so you", "why you", "somebody", "someone", "some people", "what if", "imagine", "pretend", "if ", "not true", "wrong", "다고", "라고", "라면", "다면", "맞을까", "틀", "다는", "paper says", "it says", " say ", " says", "told me", "you got", "you put", "you have", "되어 있", "쓰여", "써 있"]
+## Checking that they agree, not asking: "1/8 is bigger than 1/4, right?"
+const TAG_ON := "(?:, *|- *| )(?:right|okay|ok|correct|everyone agree|you know|yes|yeah|no|huh|got it|remember|see|(?:is|are|do|does|was|did|has|have)(?:n't| not)? (?:it|they|you|we|that))\\?$|(?:지|죠|지요|잖아|잖아요|거야|거예요|그렇지|그렇죠|맞지|맞죠)\\?$"
+const ASKING := "^(?:(?:so|and|but|ok|okay|hey|well|now|wait|hm+|[a-z-]+,)[, ]+)*(?:is|are|isn't|aren't|do|does|did|don't|doesn't|can|could|would|will|should|might|has|have|was|were|when|where|who|whose|what|which|why|how|true or false|really)\\b"
+const TELLING := "\\b(?:did you know|do you see|don't you see|can you see|do you know) (?:that|how)\\b|^(?:(?:so|and|ok|okay)[, ]+)*(?:see|remember|notice)\\b"
+const FRACTION := "(?:[0-9]+ */ *[0-9]+|[0-9]+\\.[0-9]+|(?:a|an|one|two|three) [a-z]+)"
+const CLAIM_ONLY := "^(?:(?:so|and|but|ok|okay|because)[, ]+)*" + FRACTION + " (?:is|equals) (?:[a-z]+ ){0,3}(?:than |to |as )?" + FRACTION + "\\?$"
 
-## A plain statement that compares two fractions the wrong way round. Only a sentence that says so outright:
-## questions and saying their own words back are left alone.
+## A line that compares two fractions the wrong way round. Only a sentence that says so outright, also when it
+## ends in "right?" or is the bare claim with a question mark. Everything else with a question mark, and their
+## own words said back, may be said.
+static func _only_asks(s: String, more_asked: bool) -> bool:
+	if RegEx.create_from_string(TELLING).search(s) != null or RegEx.create_from_string(TAG_ON).search(s) != null and RegEx.create_from_string(ASKING).search(s) == null:
+		return false
+	return more_asked or RegEx.create_from_string(CLAIM_ONLY).search(s) == null
+
 static func wrong_math(line: String) -> bool:
 	if not load("res://scripts/Edition.gd").on():
 		return false
-	for part in RegEx.create_from_string("(?:[^.!?]|\\.(?=[0-9]))+[.!?]?").search_all(line.to_lower().replace("’", "'")):
-		var s := part.get_string()
-		if s.ends_with("?") or THEIRS.any(func(w): return s.contains(w)):
+	var parts := RegEx.create_from_string("(?:[^.!?]|\\.(?=[0-9]))+[.!?]?").search_all(line.to_lower().replace("’", "'"))
+	if RegEx.create_from_string("(?:because|왜냐하면) *(?:\\.{2,}|…)+ *\\??$").search(line.to_lower().strip_edges()) != null:      # left open for them to finish
+		return false
+	for part in parts:
+		var s := part.get_string().strip_edges()
+		if s.ends_with("?") and _only_asks(s, part != parts[-1] and line.strip_edges().ends_with("?")) or THEIRS.any(func(w): return s.contains(w)):
 			continue
 		var worth: Array = []
 		var out := ""
@@ -115,6 +130,18 @@ static func wrong_math(line: String) -> bool:
 			var a: float = worth[int(said.get_string(1))]
 			var b: float = worth[int(said.get_string(3))]
 			if not (a < b if said.get_string(2) in ["smaller", "less"] else a > b):
+				return true
+		said = RegEx.create_from_string("<(\\d+)> ?([<>]) ?<(\\d+)>").search(out)
+		if said != null:
+			var e: float = worth[int(said.get_string(1))]
+			var f: float = worth[int(said.get_string(3))]
+			if not (e < f if said.get_string(2) == "<" else e > f):
+				return true
+		said = RegEx.create_from_string("<(\\d+)> is (?:the )?(smaller|bigger|larger|greater)(?: one| fraction| piece)?,? (?:and|but|so) <(\\d+)>").search(out)
+		if said != null:
+			var g: float = worth[int(said.get_string(1))]
+			var h: float = worth[int(said.get_string(3))]
+			if not (g < h if said.get_string(2) == "smaller" else g > h):
 				return true
 		said = RegEx.create_from_string("<(\\d+)>(?: is| equals| =|=| is equal to| is the same as) ?<(\\d+)>").search(out)
 		if said != null and not is_equal_approx(worth[int(said.get_string(1))], worth[int(said.get_string(2))]):

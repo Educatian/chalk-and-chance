@@ -915,16 +915,20 @@ func _spawn_npc(tile: Vector2i, persona_id: String, display_name: String) -> voi
 	_add_talk_emote(node, head_y)
 
 	# Name card on the front of the desk, centred, drawn above every body so a student in the next row
-	# can never clip it.
+	# can never clip it, and high enough to clear their hair (RoomClearTest measures all of this).
 	var tag := Label.new()
 	tag.text = display_name
-	tag.position = Vector2(-TILE * 0.75, TILE - 11.0)
+	tag.position = Vector2(-TILE * 0.75, TILE - 18.0 - 1.5 * GameState.ui_font_delta())
 	tag.size = Vector2(TILE * 2.5, 14)
 	tag.theme_type_variation = UiText.NAME
 	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tag.z_index = 8
 	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tag.add_theme_font_size_override("font_size", UiText.fs(13))
+	var name_px := UiText.fs(13)              # desks stand two tiles apart: a long name is set a little smaller
+	while name_px > 11 and ThemeDB.get_project_theme().get_font("font", UiText.NAME).get_string_size(tr(display_name), HORIZONTAL_ALIGNMENT_LEFT, -1, name_px).x > TILE * 1.8:
+		name_px -= 1
+		tag.position.y += 1.5
+	tag.add_theme_font_size_override("font_size", name_px)
 	tag.add_theme_color_override("font_color", Color.WHITE)
 	tag.add_theme_color_override("font_outline_color", Color(0, 0, 0))
 	tag.add_theme_constant_override("outline_size", 4)
@@ -935,7 +939,7 @@ func _spawn_npc(tile: Vector2i, persona_id: String, display_name: String) -> voi
 		tick.name = "Heard"
 		tick.texture = Art.tex(str(ResultsCard.ICONS["right"]))
 		tick.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		tick.position = Vector2(TILE * 0.5 - UiText.fs(13) * 0.31 * (display_name.length() + 1) - 18.0, TILE - 12.0)
+		tick.position = Vector2(TILE - 11.0, 1.0)       # on the corner of their desk: beside the name it met the next one's
 		tick.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		tick.z_index = 8
 		node.add_child(tick)
@@ -961,12 +965,12 @@ func _spawn_npc(tile: Vector2i, persona_id: String, display_name: String) -> voi
 		"offtask": 0.0, "fill": barfill, "anim": char_spr,
 	}
 
-const DRIFT_FOOT := 18.0      # where the upright drift bar stands, from the top of the tile
+const DRIFT_FOOT := 15.0      # where the upright drift bar stands, from the top of the tile
 
 ## A bobbing "!" bubble just above an NPC's head to invite interaction.
 func _add_talk_emote(node: Node2D, head_y: float) -> void:
 	if RoomStage.available():
-		var b := RoomStage.sprite("props/bubble.png", Vector2(TILE + 1.0, head_y - 8.0))
+		var b := RoomStage.sprite("props/bubble.png", Vector2(TILE + 1.0, head_y + 2.0))
 		b.hframes = 2
 		b.z_index = 5
 		node.add_child(b)

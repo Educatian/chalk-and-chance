@@ -24,6 +24,7 @@ const LeavePrompt = preload("res://scenes/encounter/LeavePrompt.gd")
 const CompactButtonStyle = preload("res://scenes/encounter/CompactButtonStyle.gd")
 const InputFeel = preload("res://scripts/InputFeel.gd")
 const TurnBeat = preload("res://scripts/TurnBeat.gd")
+const WholeLines = preload("res://scripts/WholeLines.gd")
 const UI_SCALE := 2.0
 const WIN_U := 0.80
 const MOVES := [
@@ -51,6 +52,8 @@ var _last_targets := false
 var _last_wait_ok := false
 var _last_student: Dictionary = {}
 
+var _board := {}            # the plates and words under the scene (WholeLines)
+var _board_seen: Array = []
 var _http: HTTPRequest
 var _layer: Control
 var _row: Node2D            # the room and the four of them (CrisisStage)
@@ -174,8 +177,8 @@ func _read_json(path: String) -> Dictionary:
 func _build_ui() -> void:
 	_plate("plate", Rect2(4, 2, 472, 17))
 	_plate("plate", Rect2(4, 19, 472, 34))
-	_plate("speech", Rect2(6, 164, 468, 40))
-	_plate("plate", Rect2(6, 204, 468, 24))
+	var talk_plate := _plate("speech", Rect2(6, 164, 468, 40))
+	var strip_plate := _plate("plate", Rect2(6, 204, 468, 24))
 	_title = _label("GYM: %s" % str(scenario.get("title", "Capstone")), Vector2(10, 4), UiText.S_TITLE, Color(0.97, 0.93, 0.85))
 	_title.size = Vector2(388, 12)
 	_title.clip_text = true
@@ -240,10 +243,9 @@ func _build_ui() -> void:
 	_outcome_chip = Juice.make_outcome_chip(_layer, Vector2(12, 206), Vector2(52, 9), 5)
 	_result = _label(_opening_line(), Vector2(12, 206), UiText.S_CAPTION, Color(0.96, 0.86, 0.50))
 	_result.size = Vector2(448, 9)
-	_result.clip_text = true
+	_result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_coach = _label(_opening_coach(), Vector2(12, 215), UiText.S_CAPTION, Color(0.72, 0.92, 0.78))
 	_coach.size = Vector2(448, 12)
-	_coach.clip_text = true
 	_coach.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_outcome_chip.set_meta("shift_labels", [_result, _coach])
 
@@ -313,6 +315,7 @@ func _build_ui() -> void:
 	_build_item_row()
 	PixelUi.scale_tree(_layer, UI_SCALE)
 	UiText.keep_centered(_layer)
+	_board = {"talk": talk_plate, "bubble": dbg, "strip": strip_plate, "dialogue": _dialogue, "result": _result, "coach": _coach, "chip": _outcome_chip}
 
 func _build_item_row() -> void:
 	var x := 240.0
@@ -449,6 +452,10 @@ func _bar_at(pos: Vector2, w: float, c: Color, h: float = 6.0, on: Control = nul
 	host.add_child(fill)
 	return fill
 
+func _process(_delta: float) -> void:
+	if not _board.is_empty() and WholeLines.changed([_dialogue, _result, _coach], _board_seen):
+		WholeLines.board(_board)
+
 # --- turn logic --------------------------------------------------------------
 
 func _support_level() -> int:
@@ -572,6 +579,9 @@ func _on_type_submit() -> void:
 	_on_move(_classify_gym_text(line))
 
 func _classify_gym_text(text: String) -> String:
+	if Edition.on():
+		var read: String = load("res://scripts/ReadTalk.gd").move(text)
+		return "elicit" if read == "connect" else read        # there is no Connect here
 	var t := text.to_lower()
 	if t.find("walk me through") >= 0 or t.find("how did") >= 0 or t.find("how are you thinking") >= 0 or t.find("why do you") >= 0:
 		return "elicit"

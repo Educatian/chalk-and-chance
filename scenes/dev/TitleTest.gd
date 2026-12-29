@@ -308,12 +308,21 @@ func _two_games() -> void:
 	(page._which_box.get_node("Old") as Button).pressed.emit()
 	await _wait(1.6)
 	_ok("earlier game: its progress, no label", SceneRouter._current_path.ends_with("Hub.tscn") and not Edition.on() and GameState.badges == ["echo"] and not Telemetry.session_id.begins_with("new-1") and _events().count("ui_button_pressed") == 1 and not Telemetry._buffer[-1].has("edition"))
-	page = await _open()
+	var before := GameState.badges.duplicate()
+	(SceneRouter._current.get_node("FirstPage") as Button).pressed.emit()
+	await _wait(0.6)
+	page = SceneRouter._current
+	_ok("the hallway leads back to the first page, nothing lost", SceneRouter._current_path.ends_with("Login.tscn") and GameState.badges == before and page._which_box == null)
 	page._front.home.pressed.emit()
 	(page._which_box.get_node("New") as Button).pressed.emit()
 	await _wait(1.6)
 	_ok("and back to the new edition", Edition.on() and Telemetry.session_id.begins_with("new-1"))
 	_ok("the earlier save is byte for byte the same", FileAccess.get_file_as_string(GameState.SAVE_PATH) == old)
+	Auth.token = "t"
+	SceneRouter.change_scene("res://scenes/ui/Hub.tscn")
+	await _wait(0.2)
+	_ok("signed in with a class: no such button", not SceneRouter._current.has_node("FirstPage"))
+	Auth.token = ""
 	Auth.login_failed.emit("no")
 	Edition.leave()
 	page = await _open()

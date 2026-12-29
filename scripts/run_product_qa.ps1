@@ -22,7 +22,10 @@ $scenes = @(
   @{ Name = "Overworld ecology"; Args = @("--headless", "--path", ".", "--scene", "res://scenes/dev/OverworldTest.tscn"); Expect = "OVERWORLD OK" },
   @{ Name = "Multi-path judge + coaching"; Args = @("--headless", "--path", ".", "--scene", "res://scenes/dev/PathJudgeTest.tscn"); Expect = "PATHJUDGE PASS" },
   @{ Name = "Main game fixes"; Args = @("--headless", "--path", ".", "--scene", "res://scenes/dev/MainGameFixTest.tscn"); Expect = "MAIN GAME FIX TEST: PASS" },
-  @{ Name = "New edition"; Args = @("--headless", "--path", ".", "--scene", "res://scenes/dev/NewEditionTest.tscn"); Expect = "NEW EDITION TEST: PASS" }
+  @{ Name = "New edition"; Args = @("--headless", "--path", ".", "--scene", "res://scenes/dev/NewEditionTest.tscn"); Expect = "NEW EDITION TEST: PASS" },
+  @{ Name = "Typed lines"; Args = @("--headless", "--path", ".", "--scene", "res://scenes/dev/TypedLinesTest.tscn"); Expect = "TYPED LINES TEST: PASS" },
+  @{ Name = "Coach lines whole"; Args = @("--headless", "--path", ".", "--scene", "res://scenes/dev/CoachLineTest.tscn"); Expect = "COACH LINE TEST: PASS" },
+  @{ Name = "Classroom overlaps"; Args = @("--headless", "--path", ".", "--scene", "res://scenes/dev/RoomClearTest.tscn"); Expect = "ROOM CLEAR TEST: PASS" }
 )
 
 if (-not (Test-Path $GodotPath)) {
