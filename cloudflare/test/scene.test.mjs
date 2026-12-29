@@ -2,7 +2,7 @@
 // front of the child. Local stub; no network. Run: node --test cloudflare/test/scene.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { asksAboutNow, undecided } from "../scene.js";
+import { asksAboutLife, asksAboutNow, undecided } from "../scene.js";
 import { handleTurn } from "../turn.js";
 import { CASTS, WORK } from "../gamedata.js";
 
@@ -34,6 +34,11 @@ test("questions about this moment are told apart from questions about their life
   for (const t of NOT_NOW) assert.equal(asksAboutNow(t), false, t);
 });
 
+test("lesson questions with a life word in them keep the scene", () => {
+  for (const t of ["Would you like to explain your answer?", "Which part of the problem is your favorite?", "How did you get that answer?", "You look upset. What happened?", "어떻게 풀었어?", "어제 푼 문제 기억나?"]) assert.equal(asksAboutLife(t), false, t);
+  for (const t of ["What do you like to do at home?", "What are your hobbies?", "What happened this weekend?", "집에서는 뭐 하는 걸 좋아해?", "취미가 뭐야?"]) assert.equal(asksAboutLife(t), true, t);
+});
+
 test("What happened? never gets the hobbies, whatever the label; the label and the points stay", async () => {
   for (const locale of ["en", "ko"]) for (const label of ["elicit", "connect"]) {
     const { out, student } = await run(label, say(locale === "ko" ? "무슨 일이야?" : "You look upset. What happened?", { locale }));
@@ -47,7 +52,11 @@ test("What happened? never gets the hobbies, whatever the label; the label and t
 
 test("a question about their life still gets their own hobbies", async () => {
   for (const label of ["elicit", "connect"]) {
-    assert.match((await run(label, say("What do you like to do at home?"))).student, /LIFE OUTSIDE THE LESSON/);
+    for (const t of ["What do you like to do at home?", "What happened this weekend?"]) {
+      const { student } = await run(label, say(t));
+      assert.match(student, /LIFE OUTSIDE THE LESSON/);
+      assert.doesNotMatch(student, /WHAT IS IN FRONT OF YOU/);      // the scene took the answer over in a real call
+    }
     assert.match((await run(label, say("집에서는 뭐 하는 걸 좋아해?", { locale: "ko" }))).student, /LIFE OUTSIDE THE LESSON/);
   }
 });

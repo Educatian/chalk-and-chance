@@ -21,6 +21,14 @@ export const asksAboutNow = (text) => {
   return NOW.test(t) && !LIFE.test(t);
 };
 
+// A question about life outside school: the scene is left out, or it takes over the answer. "Would you
+// like to explain?" and anything with the lesson in it is no such question.
+const LESSON = /\d|\bwould you like|\b(?:fraction|answer|problem|question|explain|paper|piece|bar|solve|think|read|story|force|decimal)|분수|답|문제|설명|종이|조각|막대|풀었|생각/i;
+export const asksAboutLife = (text) => {
+  const t = String(text || "").replace(/’/g, "'");
+  return LIFE.test(t) && !LESSON.test(t);
+};
+
 // Neither an answer nor a try at one ("1) 1/4 ?") is on the paper. The reading task has no two sides to pick from.
 export const undecided = (sid, paper) => sid !== "reading_main_idea" && !paper.answer && !paper.wrote.some((w) => /1\/[48]|0\.4?5/.test(w));
 

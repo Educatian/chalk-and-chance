@@ -4,7 +4,7 @@
 import { llmTarget, llmFetch } from "./llm.js";
 import { RUBRIC, STUDENT_PROMPT, COACH_PROMPT } from "./gamedata.js";
 import { castPersona, interestsOf, interestsRule, unlistedPastime } from "./cast.js";
-import { asksAboutNow, sceneBrief } from "./scene.js";
+import { asksAboutLife, asksAboutNow, sceneBrief } from "./scene.js";
 import { UpstreamError, newDiag, callWithUpstreamRetry, includeRejected, finishDiag, truncateAtSentence, parseFirstJson, sentenceMarks } from "./diag.js";
 import { isKorean, studentRulesKo, coachRulesKo, LEAK_PATTERNS_KO, CONTENT_LEAK_PATTERNS_KO,
   CANNED_STUDENT_KO, COACH_TIPS_KO, heuristicClassifyKo, validateCoach } from "./locale.js";
@@ -154,7 +154,7 @@ function studentMessages(req, persona, verdict, ko = false) {
   let sys = STUDENT_PROMPT;
   for (const [k, v] of Object.entries(repl)) sys = sys.split(k).join(v);
   if (!now) sys += interestsRule(persona, ko);      // "What happened?" is no question about hobbies
-  sys += sceneBrief(req, ko);
+  if (now || !(tag === "connect" || asksAboutLife((req.teacher_move || {}).text))) sys += sceneBrief(req, ko);
   sys += `\n\n# SCENARIO-SPECIFIC LESSON CONTEXT\n${scenarioBrief(req)}\nUse this context to make your reply fit the current lesson. If misconception_resolved is false, stay inside your starting idea or behavior; do not reveal the final correct reasoning.`;
   if (ko) sys += "\n" + studentRulesKo(persona.display_name);
   return [{ role: "system", content: sys },
