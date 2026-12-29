@@ -83,3 +83,13 @@ test("an older game without roles gets the task but no paper; an imported lesson
   assert.doesNotMatch(old.student, /on your paper/);
   assert.doesNotMatch((await run("elicit", say("How did you get that?", { scenario_id: "import_1" }))).student, /WHAT IS IN FRONT OF YOU/);
 });
+
+test("a child with a number on the paper keeps it until the lesson turns it", async () => {
+  const ask = (pid, role, sid = "discussion_fractions", extra = {}) => run("elicit", say("How did you get that answer?", { scenario_id: sid, active_persona_id: pid, role_id: role, ...extra }));
+  const role = (pid, sid = "discussion_fractions") => CASTS[sid][pid].role;
+  assert.match((await ask("talia_dominator", role("talia_dominator"))).student, /You say 1\/4 is the bigger one\. Never say 1\/4 is smaller/);
+  assert.match((await ask("talia_dominator", "", undefined, { locale: "ko" })).student, /You say 1\/4 is the bigger one/);
+  assert.doesNotMatch((await ask("talia_dominator", role("talia_dominator"), undefined, { runtime_state: { misconception_resolved: true } })).student, /You say 1\/4/);
+  assert.doesNotMatch((await ask("sam_withdrawn", role("sam_withdrawn"))).student, /You say/);
+  assert.doesNotMatch((await run("elicit", say("What happened?"))).student, /You say/);
+});
