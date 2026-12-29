@@ -73,7 +73,7 @@ static func on_topic(line: String, names: Array = []) -> bool:
 
 const NUMBERS := ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"]
 const PARTS := {"half": 2, "halves": 2, "third": 3, "fourth": 4, "quarter": 4, "fifth": 5, "sixth": 6, "seventh": 7, "eighth": 8, "ninth": 9, "tenth": 10}
-const THEIRS := ["you think", "you said", "you say", "you're saying", "you are saying", "you wrote", "you told", "so you", "why you", "somebody", "someone", "some people", "what if", "imagine", "pretend", "if ", "not true", "wrong", "다고", "라고", "라면", "다면", "맞을까", "틀", "다는", "paper says", "it says", " say ", " says", "told me", "you got", "you put", "you have", "되어 있", "쓰여", "써 있"]
+const THEIRS := ["you think", "you said", "you say", "you're saying", "you are saying", "you wrote", "you told", "so you", "why you", "somebody", "someone", "some people", "what if", "imagine", "pretend", "if ", "not true", "wrong", "다고", "라고", "라면", "다면", "맞을까", "틀", "다는", "paper says", "it says", " say ", " says", "told me", "you thought", "you believe", "you mean", "you guess", "you figured", "you picked", "you chose", "생각했", "했었", "you got", "you put", "you have", "되어 있", "쓰여", "써 있"]
 ## Checking that they agree, not asking: "1/8 is bigger than 1/4, right?"
 const TAG_ON := "(?:, *|- *| )(?:right|okay|ok|correct|everyone agree|you know|yes|yeah|no|huh|got it|remember|see|(?:is|are|do|does|was|did|has|have)(?:n't| not)? (?:it|they|you|we|that))\\?$|(?:지|죠|지요|잖아|잖아요|거야|거예요|그렇지|그렇죠|맞지|맞죠)\\?$"
 const ASKING := "^(?:(?:so|and|but|ok|okay|hey|well|now|wait|hm+|[a-z-]+,)[, ]+)*(?:is|are|isn't|aren't|do|does|did|don't|doesn't|can|could|would|will|should|might|has|have|was|were|when|where|who|whose|what|which|why|how|true or false|really)\\b"
@@ -85,6 +85,8 @@ const CLAIM_ONLY := "^(?:(?:so|and|but|ok|okay|because)[, ]+)*" + FRACTION + " (
 ## ends in "right?" or is the bare claim with a question mark. Everything else with a question mark, and their
 ## own words said back, may be said.
 static func _only_asks(s: String, more_asked: bool) -> bool:
+	if RegEx.create_from_string("\\bor (?:is|are|isn't|not|maybe|the other)\\b[^,]*\\?$").search(s) != null:
+		return true
 	if RegEx.create_from_string(TELLING).search(s) != null or RegEx.create_from_string(TAG_ON).search(s) != null and RegEx.create_from_string(ASKING).search(s) == null:
 		return false
 	return more_asked or RegEx.create_from_string(CLAIM_ONLY).search(s) == null

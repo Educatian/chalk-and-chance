@@ -1,7 +1,7 @@
 extends Node
 ## What the game takes a typed line for, against scenes/dev/typed_lines.json. New edition. Lines marked
-## "held" were written with the rest but not looked at while the rules were being changed. Batches 2 and 3 were
-## written after the rules, as loose chat; on a first look the rules read about half of those (PR text), so expect
+## "held" were written with the rest but not looked at while the rules were being changed. Batches 2 to 4 were
+## written after the rules, as loose chat; a first look got about half of 2 and 3 and nine in ten of 4, so expect
 ## that of lines nobody has seen. A real question that is blocked always fails.
 ## `-- --show` prints every miss, `-- --show-held` the held ones too.
 const Edition = preload("res://scripts/Edition.gd")
