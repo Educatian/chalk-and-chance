@@ -47,6 +47,10 @@ export function sceneBrief(req, ko = false) {
   if (paper) {
     out.push(`on your paper: ${paper.wrote.length ? paper.wrote.map((w) => `"${w}"`).join(" / ") : "(no words)"}; ` +
       `your answer so far: ${paper.answer || "none"}`);
+    // A child whose paper is right was talked out of it by the rules against giving the reasoning away.
+    if (/^[\d./]+$/.test(paper.answer || "") && !(req.runtime_state || {}).misconception_resolved) {
+      out.push(`You say ${paper.answer} is the bigger one. Never say ${paper.answer} is smaller or that the other one is bigger; if you cannot explain it well, still keep this answer.`);
+    }
     if (undecided(sid, paper) && !(req.runtime_state || {}).misconception_resolved) {
       out.push("You have NOT decided. Never say or hint which one is right, bigger or smaller, and give no reason for either: say what you looked at in the task and that you got stuck there.");
     }
