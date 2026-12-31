@@ -16,7 +16,9 @@ var _last_mouse_pos := Vector2.INF
 var _last_flush_ms := 0
 const InputFeel = preload("res://scripts/InputFeel.gd")
 const Edition = preload("res://scripts/Edition.gd")
-const AUTO_FLUSH_MS := 12000  ## push buffered events to the cloud at least this often
+const AUTO_FLUSH_MS := 25000  ## push buffered events to the cloud at least this often
+const BATCH_FLUSH_SIZE := 40  ## batch anonymous/session events to avoid per-click request storms
+const MIN_AUTO_FLUSH_GAP_MS := 5000
 var anon_id: String = ""      ## stable per-browser id for un-logged-in (demo) play
 var _session_start_ms := 0
 var _last_heartbeat_ms := 0
@@ -244,7 +246,7 @@ func log_event(d: Dictionary) -> void:
 	_buffer.append(d)
 	if _buffer.size() > 256:
 		_buffer = _buffer.slice(_buffer.size() - 256)
-	if _buffer.size() >= 8:
+	if _buffer.size() >= BATCH_FLUSH_SIZE and Time.get_ticks_msec() - _last_flush_ms >= MIN_AUTO_FLUSH_GAP_MS:
 		flush()
 
 ## Keep a small, readable dialogue trace separate from raw telemetry. This is the learner's
@@ -476,7 +478,7 @@ func flush() -> void:
 		for e in payload:      # only what this upload carried: the list may have been emptied or cut meanwhile
 			if not _buffer.is_empty() and is_same(_buffer[0], e):
 				_buffer.remove_at(0)
-		if _buffer.size() >= 8:
+		if _buffer.size() >= BATCH_FLUSH_SIZE:
 			flush()
 	if Auth.signed_in():
 		Auth.post_authed("/telemetry", {"events": payload}, on_done)

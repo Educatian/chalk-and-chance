@@ -63,6 +63,8 @@ var _row: Node2D            # the class itself (ClassRow)
 var _follow: Control
 var _title: Label
 var _bars := {}            # key -> ColorRect fill
+var _bar_vals := {}        # key -> Label showing numeric %
+var _delta_labels := {}    # key -> active floating delta Label (replaced on rapid spam)
 var _dialogue: Label
 var _coach: Label
 var _result: Label
@@ -212,7 +214,7 @@ func _read_persona(pid: String) -> Dictionary:
 func _build_ui() -> void:
 	_plate("plate", Rect2(4, 2, 472, 17))
 	_plate("plate", Rect2(4, 21, 472, 25))
-	_plate("plate", Rect2(387, 19, 89, 36))        # the two buttons are taller than the bar: their own piece of it
+	_plate("plate", Rect2(383, 19, 91, 36))        # the two buttons are taller than the bar: their own piece of it
 	_plate("speech", Rect2(6, 164, 468, 42))
 	_plate("plate", Rect2(6, 207, 468, 20))
 	_title = _label(UiText.mission_name(str(scenario.get("title", "Lesson"))), Vector2(10, 4), UiText.S_TITLE, Color(0.97, 0.93, 0.85))
@@ -341,8 +343,12 @@ func _build_ui() -> void:
 	CompactButtonStyle.apply(_mic_btn, UiText.S_CAPTION)
 	_mic_btn.visible = false
 	_mic_btn.disabled = not VoiceInput.is_supported()
-	_mic_btn.tooltip_text = "Speak teacher talk" if VoiceInput.is_supported() else "Voice input is not supported in this browser."
+	_mic_btn.tooltip_text = "Speak with browser mic (separate from demo student voice)" if VoiceInput.is_supported() else "Voice input is not supported in this browser."
 	_mic_btn.pressed.connect(_start_voice_input)
+	if not VoiceInput.voice_error.is_connected(_on_voice_error):
+		VoiceInput.voice_error.connect(_on_voice_error)
+	if not VoiceInput.listening_finished.is_connected(_on_voice_finished):
+		VoiceInput.listening_finished.connect(_on_voice_finished)
 	_layer.add_child(_mic_btn)
 	_mic_btn.size = Vector2(46, 32)
 
@@ -359,13 +365,13 @@ func _build_ui() -> void:
 
 	_type_toggle = Button.new()
 	_type_toggle.text = "Type"
-	_type_toggle.position = Vector2(433, 21)
+	_type_toggle.position = Vector2(429, 21)
 	_type_toggle.size = Vector2(41, 32)
 	CompactButtonStyle.apply(_type_toggle, UiText.S_CAPTION, true)
 	_type_toggle.pressed.connect(_toggle_input_mode)
 	_layer.add_child(_type_toggle)
 	_type_toggle.size = Vector2(41, 32)
-	_layer.add_child(LeavePrompt.button(self, Rect2(390, 21, 41, 32), func(): return not _over))
+	_layer.add_child(LeavePrompt.button(self, Rect2(386, 21, 41, 32), func(): return not _over))
 
 	_build_item_row()
 	PixelUi.scale_tree(_layer, UI_SCALE)
@@ -564,12 +570,16 @@ const BAR_H := 6.0
 func _make_bar(key: String, name_txt: String, col: int, c: Color) -> void:
 	var x := 10.0 + col * 71.0
 	var l := _label(name_txt, Vector2(x, 24), UiText.S_CAPTION, Color("e6e2d2"))
-	l.size = Vector2(68, 10)
+	l.size = Vector2(44, 10)
 	l.clip_text = true
 	var px: int = l.get_theme_font_size("font_size")
-	while px > 6 and l.get_theme_default_font().get_string_size(tr(name_txt), HORIZONTAL_ALIGNMENT_LEFT, -1, px * int(UI_SCALE)).x > 64.0 * UI_SCALE:
-		px -= 1                                    # a gap before the next label, also with large text
+	while px > 5 and l.get_theme_default_font().get_string_size(tr(name_txt), HORIZONTAL_ALIGNMENT_LEFT, -1, px * int(UI_SCALE)).x > 42.0 * UI_SCALE:
+		px -= 1
 	l.add_theme_font_size_override("font_size", px)
+	var val := _label("", Vector2(x + 41.0, 24), UiText.S_MICRO, Color("fdf8ea"))
+	val.size = Vector2(24, 10)
+	val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_bar_vals[key] = val
 	var trough := Panel.new()
 	trough.add_theme_stylebox_override("panel", UiKit.trough())
 	trough.position = Vector2(x - 1, 35); trough.size = Vector2(BAR_W + 2, BAR_H + 2)
@@ -580,6 +590,25 @@ func _make_bar(key: String, name_txt: String, col: int, c: Color) -> void:
 	fill.color = c; fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_layer.add_child(fill)
 	_bars[key] = fill
+	# Draw goal tick mark on Attention / Composure bars when a minimum threshold goal exists.
+	var goal_pct := _bar_goal_pct(key)
+	if goal_pct > 0.0:
+		var tick := ColorRect.new()
+		tick.position = Vector2(x + BAR_W * clampf(goal_pct / 100.0, 0.0, 1.0) - 0.5, 34)
+		tick.size = Vector2(1.0, BAR_H + 4.0)
+		tick.color = Color(1.0, 0.98, 0.86, 0.9)
+		tick.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tick.z_index = 2
+		_layer.add_child(tick)
+
+func _bar_goal_pct(key: String) -> float:
+	var metric := "attention_min" if key == "attn" else "composure_min" if key == "composure" else ""
+	if metric == "":
+		return 0.0
+	for o in scenario.get("objectives", []):
+		if typeof(o) == TYPE_DICTIONARY and str(o.get("metric", "")) == metric:
+			return float(o.get("target", 0.0))
+	return 70.0 if key == "attn" else 60.0
 
 # --- reactions ---------------------------------------------------------------
 
@@ -645,9 +674,38 @@ func _start_voice_input() -> void:
 	if Edition.on():
 		_outcome_chip.visible = false
 	if VoiceInput.start_for_line_edit(_text_input):
-		_result.text = "Listening... go ahead."
+		_result.text = "Listening... speak now, or type instead."
+		if _mic_btn != null:
+			_mic_btn.text = "..."
 	else:
-		_result.text = "This browser can't use the mic."
+		_result.text = "Mic isn't available in this browser. Type what you'd say instead."
+
+func _on_voice_error(msg: String) -> void:
+	if _mic_btn != null:
+		_mic_btn.text = "Mic"
+	if _result != null and _type_mode:
+		var reason := msg.to_lower()
+		if reason.contains("not-allowed") or reason.contains("denied") or reason.contains("audio-capture"):
+			_result.text = "Mic permission denied or unavailable. Type what you'd say instead."
+		elif reason.contains("no-speech") or reason.contains("timeout"):
+			_result.text = "Didn't hear anything. Try again or type what you'd say."
+		else:
+			_result.text = "Mic stopped (%s). Type what you'd say instead." % msg
+
+func _on_voice_finished() -> void:
+	if _mic_btn != null:
+		_mic_btn.text = "Mic"
+	if _result != null and _type_mode and _result.text.begins_with("Listening..."):
+		if _text_input != null and _text_input.text.strip_edges() != "":
+			_result.text = "Heard you! Review the line and press Say."
+		else:
+			_result.text = "Mic stopped without hearing speech. Type what you'd say instead."
+
+func _exit_tree() -> void:
+	if VoiceInput.voice_error.is_connected(_on_voice_error):
+		VoiceInput.voice_error.disconnect(_on_voice_error)
+	if VoiceInput.listening_finished.is_connected(_on_voice_finished):
+		VoiceInput.listening_finished.disconnect(_on_voice_finished)
 
 func _on_type_submit() -> void:
 	if _over or _text_input == null:
@@ -683,11 +741,18 @@ var _asked := ""                   # what you typed, so the answer fits it
 
 ## What a student who follows says about the figure that is on the board right now.
 func _answer(who: String) -> String:
+	var asked := _asked.to_lower()
+	if _row.board.fractions and _row.board.parts == 0 and Edition.on():
+		var empty_frac := _other_fraction(asked, [])
+		if not empty_frac.is_empty():
+			return tr("%s: \"Nothing's on the board yet, but for %d/%d I'd cut a strip into %d equal parts and shade %d.\"") % [who, empty_frac[0], empty_frac[1], empty_frac[1], empty_frac[0]]
+		if asked.contains("bottom") or asked.contains("denominator") or asked.contains("분모"):
+			return tr("%s: \"Nothing's drawn yet, but the bottom number tells how many equal parts make one whole.\"") % who
+		return tr("%s: \"Put a fraction on the board first and I'll walk through it with you.\"") % who
 	if not _row.board.fractions or _row.board.parts == 0 or not Edition.on():
 		return "%s answers. They're with you." % who
 	var f: Array = _row.board.current()
 	var n := students.filter(func(s): return s.get("called", false)).size()
-	var asked := _asked.to_lower()
 	if asked.contains("bottom") or asked.contains("denominator") or asked.contains("분모") or asked.contains("아래"):
 		return tr("%s: \"The bottom number? That's how many equal parts there are: %d.\"") % [who, f[1]]
 	if ["smaller", "bigger", "larger", "greater", "less than", "more than", "작", "크", "큰", "커"].any(func(w): return asked.contains(w)):
@@ -884,10 +949,24 @@ func _on_move(tag: String) -> void:
 			consec_present = 0
 			comprehension = clampf(comprehension + 16.0, 0.0, 100.0)
 			attention = clampf(attention + 20.0, 0.0, 100.0)
-			_dialogue.text = "Whole-class check: everyone shows their answer."
-			_result.text = "Whole-class check  |  Comprehension %s  |  everyone answers" % _gain(old_comp3)
-			_coach.text = "Coach Vee: everybody answered. Now you know where the room is."
-			_react_many("thinking", "exclaim", students.size())
+			var got_count := 0
+			var unsure_count := 0
+			var poll_states: Array = []
+			for i in range(students.size()):
+				var st_key := _poll_state_for(i)
+				poll_states.append(st_key)
+				if st_key == "got":
+					got_count += 1
+					_react(i, "excited", "exclaim")
+				elif st_key == "unsure":
+					unsure_count += 1
+					_react(i, "confused", "question")
+				else:
+					_react(i, "thinking", "dots")
+			set_meta("_last_poll_states", poll_states)
+			_dialogue.text = tr("Whole-class check: %d got it, %d still working, %d unsure.") % [got_count, students.size() - got_count - unsure_count, unsure_count]
+			_result.text = "Whole-class check  |  Comprehension %s  |  %d/%d got it" % [_gain(old_comp3), got_count, students.size()]
+			_coach.text = "Coach Vee: now you can see who's with you and who needs a check-in."
 	# New edition: the same check or pause twice in a row finds out nothing new.
 	var spent := Edition.on() and tag in ["wait", "poll", "reexplain"] and not _move_history.is_empty() and str(_move_history[-1]["tag"]) == tag \
 		and (tag != "wait" or bool(_move_history[-1]["targets"])) \
@@ -902,7 +981,7 @@ func _on_move(tag: String) -> void:
 	if tag == "ask":
 		_row.ask(sel)
 	elif tag == "poll":
-		_row.show_answers(comprehension)
+		_row.show_answers(comprehension, get_meta("_last_poll_states", []))
 	if not spent:
 		_observe_lecture_competency(tag, wait_ok, gap)
 	var productive := _lecture_move_productive(tag, wait_ok, gap) and not spent
@@ -1277,6 +1356,10 @@ func _refresh() -> void:
 	_set_fill("comp", comprehension / 100.0)
 	_set_fill("attn", attention / 100.0)
 	_set_fill("composure", composure / GameState.max_composure())
+	_set_bar_pct("progress", progress, 100.0)
+	_set_bar_pct("comp", comprehension, 100.0)
+	_set_bar_pct("attn", attention, 100.0)
+	_set_bar_pct("composure", composure, GameState.max_composure())
 	_row.posture(attention)
 	if _wipe_btn != null:
 		_wipe_btn.disabled = _row.board.parts == 0 or _over
@@ -1284,6 +1367,28 @@ func _refresh() -> void:
 		var s: Dictionary = students[sel]
 		_row.select(sel)
 		_title.text = tr(("%s   Next question: %s (asked before)" if Edition.on() else "%s   Already asked: %s") if s.get("called", false) else "%s   Next question: %s") % [UiText.mission_name(str(scenario.get("title", "Lesson"))), s["name"]]
+
+func _set_bar_pct(key: String, value: float, max_val: float) -> void:
+	var lbl: Label = _bar_vals.get(key, null)
+	if lbl == null:
+		return
+	var pct := int(roundf(clampf(value / maxf(1.0, max_val), 0.0, 1.0) * 100.0))
+	lbl.text = "%d%%" % pct
+	var goal := _bar_goal_pct(key)
+	if goal > 0.0:
+		lbl.add_theme_color_override("font_color", Color("a8f0b0") if pct >= int(goal) else Color("ffd380"))
+
+func _poll_state_for(idx: int) -> String:
+	var score := comprehension / 100.0
+	if idx < students.size() and bool(students[idx].get("called", false)):
+		score += 0.14
+	var spread := fposmod(float(idx * 37 + _move_history.size() * 13), 100.0) / 100.0
+	var adjusted := score - (spread - 0.5) * 0.55
+	if adjusted >= 0.58:
+		return "got"
+	if adjusted >= 0.34:
+		return "partial"
+	return "unsure"
 
 func _set_fill(key: String, frac: float) -> void:
 	var fill: ColorRect = _bars.get(key, null)
@@ -1306,9 +1411,10 @@ func _bar_deltas(before: Array) -> Array:
 		if d == 0 or fill == null:
 			continue
 		var col := Color(0.55, 0.95, 0.60) if d > 0 else Color(1.0, 0.62, 0.52)
-		var maxv := GameState.max_composure() if keys[i] == "composure" else 100.0
-		var frac := clampf(float(now[i]) / maxf(1.0, maxv), 0.0, 1.0)
-		out.append([_signed(d), Vector2(fill.position.x + BAR_W * UI_SCALE * frac + 4.0, fill.position.y + 8.0 * UI_SCALE), col, keys[i]])
+		# Keep each floating delta anchored inside its own bar column so neighbouring bars never overlap.
+		var col_x := fill.position.x + BAR_W * UI_SCALE * 0.5 - 18.0
+		var col_y := fill.position.y + BAR_H * UI_SCALE + 2.0
+		out.append([_signed(d), Vector2(col_x, col_y), col, keys[i]])
 	return out
 
 # --- turn-resolution beat ------------------------------------------------------
@@ -1324,7 +1430,11 @@ func _play_turn_beat(kind: String, deltas: Array) -> void:
 		_row.hit("neutral" if kind == TurnBeat.WRONG and helped else kind, -1)
 		Juice.show_outcome(_outcome_chip, kind)
 		for d in deltas:
-			Juice.float_text(_layer, d[0], d[1], d[2], int(7 * UI_SCALE)))
+			var key := str(d[3])
+			var old = _delta_labels.get(key, null)
+			if old != null and is_instance_valid(old):
+				old.queue_free()
+			_delta_labels[key] = Juice.float_text(_layer, d[0], d[1], d[2], int(7 * UI_SCALE)))
 	Juice.play_beat(self, beat)
 
 ## Any press finishes a running beat first (and is not also used as a click).
@@ -1347,7 +1457,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if LeavePrompt.key(self, event, not _over and _chalk == null):
 		get_viewport().set_input_as_handled()
 		return
-	if _over or (_text_input != null and _text_input.visible):
+	var focused := get_viewport().gui_get_focus_owner()
+	if _over or _type_mode or (_text_input != null and _text_input.visible) or focused is LineEdit or focused is TextEdit or LeavePrompt.open_on(self) != null:
 		return
 	if event is InputEventKey and event.pressed and not event.echo and _chalk_btn != null:
 		if event.keycode in [KEY_9, KEY_KP_9, KEY_8, KEY_KP_8]:
