@@ -155,23 +155,26 @@ func _build() -> void:
 				box.content_margin_right = 1.0
 				b.add_theme_stylebox_override(st, box)
 			UiKit.fit_text(b, wide - 6.0, UiText.fs(11))
-			b.tooltip_text = "%s\n%s" % [GameState.teacher_profile_label(), GameState.teacher_profile_mechanic_text()]
+			b.tooltip_text = "%s\n%s\nClick to choose a profile." % [GameState.teacher_profile_label(), GameState.teacher_profile_mechanic_text()]
 			b.pressed.connect(func():
-				GameState.cycle_teacher_profile()
-				for child in get_children():
-					child.queue_free()
-				_build()
-				_show_id_card()
+				if _overlay_open():
+					return
+				_open_profile_picker()
 			)
 		else:
 			b.text = str(c[0])
 			b.tooltip_text = str(c[2])
-			b.pressed.connect(c[1])
+			var cmd_cb: Callable = c[1]
+			b.pressed.connect(func():
+				if _overlay_open():
+					return
+				cmd_cb.call()
+			)
 		add_child(b)
 		b.size = Vector2(wide, HubUi.TAP)
-		menu_end = maxf(menu_end, b.position.y + b.get_combined_minimum_size().y)
+		menu_end = maxf(menu_end, b.position.y + maxf(b.size.y, b.get_combined_minimum_size().y))
 		cx += wide + 2.0
-	_hall.hang_signs(maxf(menu_end, 80.0) + 5.0)
+	_hall.hang_signs(maxf(menu_end, 80.0) + 12.0)
 	if not GameState.equipped_item_ids().is_empty():
 		_draw_equipped_items(Vector2(16, 53))      # under your own plate, clear of the room names
 
@@ -230,7 +233,10 @@ func _first_page_button(foot: float) -> void:
 	b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	b.add_theme_font_size_override("font_size", UiText.fs(12))
 	HubUi.apply_button_style(b)
-	b.pressed.connect(func(): SceneRouter.change_scene("res://scenes/ui/Login.tscn"))
+	b.pressed.connect(func():
+		if _overlay_open():
+			return
+		SceneRouter.change_scene("res://scenes/ui/Login.tscn"))
 	add_child(b)
 	b.size = Vector2(88, HubUi.TAP)
 	b.position = Vector2(6, foot - b.get_combined_minimum_size().y)      # beside the advice, above the card
@@ -350,6 +356,12 @@ func _overlay_open() -> bool:
 			return true
 	return false
 
+func _close_all_overlays() -> void:
+	for c in get_children():
+		if c is Control and str(c.name).ends_with("Overlay"):
+			remove_child(c)
+			c.queue_free()
+
 func _process(_d: float) -> void:
 	if _hall == null or not is_instance_valid(_hall):
 		return
@@ -377,9 +389,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## Every mission on one page: the quick way for anyone who would rather pick from a list.
 func _open_schedule() -> void:
+	_close_all_overlays()
 	var vp := get_viewport_rect().size
 	var overlay := Control.new()
 	overlay.name = "ScheduleOverlay"
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(overlay)
 	HubUi.pop_in(overlay)
@@ -518,11 +532,13 @@ func _choose(id: String) -> void:
 		SceneRouter.change_scene(next_path, next_data)
 
 func _open_mission_briefing(id: String) -> void:
+	_close_all_overlays()
 	var cfg := _load(id)
 	var fd := GameState.ui_font_delta()
 	var vp := get_viewport_rect().size
 	var overlay := Control.new()
 	overlay.name = "MissionBriefingOverlay"
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(overlay)
 	HubUi.pop_in(overlay)
@@ -588,7 +604,9 @@ func _open_mission_briefing(id: String) -> void:
 
 	_add_brief_label(overlay, "CASE", str(cfg.get("story_hook", "")), Vector2(ox + 488, 90), Vector2(392, 96), Color(0.92, 0.92, 0.92))
 	_add_brief_label(overlay, "SUCCESS", _brief_objectives_text(cfg), Vector2(ox + 488, 188), Vector2(392, 98), Color(0.92, 0.92, 0.92))
-	_add_brief_label(overlay, "SCORED ON", tr(Game.scenario_edge_label(cfg)).trim_prefix("Scored: ").trim_prefix("채점: "), Vector2(ox + 488, 288), Vector2(392, 84), Color(0.92, 0.92, 0.92))
+	var scored_raw := tr(Game.scenario_edge_label(cfg)).trim_prefix("Scored: ").trim_prefix("채점: ").strip_edges()
+	var scored_txt := (scored_raw.left(1).to_upper() + scored_raw.substr(1)) if scored_raw != "" else ""
+	_add_brief_label(overlay, "SCORED ON", scored_txt, Vector2(ox + 488, 288), Vector2(392, 84), Color(0.92, 0.92, 0.92))
 	_add_brief_label(overlay, "DIFFICULTY", _scenario_adaptive_text(cfg), Vector2(ox + 80, 309), Vector2(384, 68), Color(0.92, 0.92, 0.92))
 
 	# Coach Vee's first word before you go in.
@@ -895,9 +913,11 @@ func _open_locked_mission_notice(id: String, cfg: Dictionary) -> void:
 	)
 
 func _open_notice(title_text: String, body_text: String, next_text: String) -> void:
+	_close_all_overlays()
 	var fd := GameState.ui_font_delta()
 	var overlay := Control.new()
 	overlay.name = "NoticeOverlay"
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(overlay)
 	HubUi.pop_in(overlay)
@@ -952,8 +972,10 @@ func _open_notice(title_text: String, body_text: String, next_text: String) -> v
 	close.grab_focus()
 
 func _open_settings(stay := "") -> void:
+	_close_all_overlays()
 	var overlay := Control.new()
 	overlay.name = "SettingsOverlay"
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(overlay)
 	HubUi.pop_in(overlay)
@@ -1116,8 +1138,10 @@ func _switch_face(b: Button, face: String) -> void:
 	UiKit.fit_text(b, SWITCH.x - 88.0, UiText.fs(14))
 
 func _open_upgrades() -> void:
+	_close_all_overlays()
 	var overlay := Control.new()
 	overlay.name = "UpgradeOverlay"
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(overlay)
 	HubUi.pop_in(overlay)
@@ -1180,6 +1204,111 @@ func _open_upgrades() -> void:
 	HubUi.object_page(overlay, "case", false)
 	close.grab_focus()
 
+func _open_profile_picker() -> void:
+	_close_all_overlays()
+	var overlay := Control.new()
+	overlay.name = "ProfileOverlay"
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(overlay)
+	HubUi.pop_in(overlay)
+
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.72)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.add_child(dim)
+
+	var panel := Panel.new()
+	panel.position = Vector2(120, 40)
+	panel.size = Vector2(720, 460)
+	overlay.add_child(panel)
+
+	var title := Label.new()
+	title.text = "TEACHER PROFILE"
+	title.position = Vector2(154, 62)
+	title.add_theme_font_override("font", load("res://ui/fonts/Galmuri11-Bold.ttf"))
+	title.add_theme_font_size_override("font_size", UiText.fs(18))
+	title.add_theme_color_override("font_color", Color(0.97, 0.95, 0.86))
+	overlay.add_child(title)
+
+	var sub := Label.new()
+	sub.text = "Choose how you start each lesson. Selecting a profile updates your default items."
+	sub.position = Vector2(154, 92)
+	sub.size = Vector2(652, 24)
+	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sub.add_theme_font_size_override("font_size", UiText.fs(12))
+	sub.add_theme_color_override("font_color", Color(0.76, 0.84, 0.94))
+	overlay.add_child(sub)
+
+	var y := 126.0
+	for raw_id in GameState.TEACHER_PROFILE_ORDER:
+		var pid := str(raw_id)
+		var def: Dictionary = GameState.TEACHER_PROFILE_DEFS.get(pid, {})
+		var active := pid == GameState.teacher_profile_id
+		var bonus_parts: Array = []
+		var comp := int(round(float(def.get("composure_bonus", 0.0))))
+		var wait_ms := int(def.get("wait_reduction_ms", 0))
+		var rel := int(round(float(def.get("relationship_bonus", 0.0)) * 100.0))
+		if comp > 0:
+			bonus_parts.append("+%d Composure" % comp)
+		if wait_ms > 0:
+			bonus_parts.append("-%d ms wait" % wait_ms)
+		if rel > 0:
+			bonus_parts.append("+%d%% rapport" % rel)
+		var bonus_txt := "Standard starting loadout" if bonus_parts.is_empty() else " | ".join(bonus_parts)
+
+		var row_bg := ColorRect.new()
+		row_bg.color = Color(0.24, 0.42, 0.34, 0.85) if active else Color(0.16, 0.20, 0.28, 0.72)
+		row_bg.position = Vector2(154, y)
+		row_bg.size = Vector2(652, 68)
+		overlay.add_child(row_bg)
+
+		var nm := Label.new()
+		nm.text = "%s%s" % [tr(str(def.get("name", pid))), "  (Active)" if active else ""]
+		nm.position = Vector2(168, y + 6)
+		nm.size = Vector2(460, 22)
+		nm.add_theme_font_override("font", load("res://ui/fonts/Galmuri11-Bold.ttf"))
+		nm.add_theme_font_size_override("font_size", UiText.fs(14))
+		nm.add_theme_color_override("font_color", Color("ffd34e") if active else Color(0.97, 0.95, 0.86))
+		overlay.add_child(nm)
+
+		var desc := Label.new()
+		desc.text = "%s  (%s)" % [tr(str(def.get("desc", ""))), bonus_txt]
+		desc.position = Vector2(168, y + 30)
+		desc.size = Vector2(460, 34)
+		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		desc.add_theme_font_size_override("font_size", UiText.fs(12))
+		desc.add_theme_color_override("font_color", Color(0.84, 0.90, 0.95))
+		overlay.add_child(desc)
+
+		var choose := Button.new()
+		choose.text = "Active" if active else "Select"
+		choose.disabled = active
+		choose.position = Vector2(648, y + 10)
+		choose.size = Vector2(142, 48)
+		choose.add_theme_font_size_override("font_size", UiText.fs(13))
+		HubUi.apply_button_style(choose, not active)
+		choose.pressed.connect(func():
+			GameState.set_teacher_profile(pid, true)
+			for child in get_children():
+				child.queue_free()
+			_build()
+			_show_id_card()
+		)
+		overlay.add_child(choose)
+		y += 74.0
+
+	var close := Button.new()
+	close.text = "Close"
+	close.position = Vector2(380, 428)
+	close.size = Vector2(200, HubUi.TAP)
+	close.add_theme_font_size_override("font_size", UiText.fs(13))
+	HubUi.apply_button_style(close)
+	close.pressed.connect(func(): overlay.queue_free())
+	overlay.add_child(close)
+	HubUi.paper_page(overlay)
+	close.grab_focus()
+
 ## Your staff ID swings down for a moment so you can read the profile you just switched to.
 func _show_id_card() -> void:
 	var vp := get_viewport_rect().size
@@ -1237,9 +1366,11 @@ func _choose_upgrade(id: String, overlay: Control) -> void:
 		_open_upgrades()       # stay, so the new rank is seen
 
 func _open_evidence_journal() -> void:
+	_close_all_overlays()
 	var fd := GameState.ui_font_delta()
 	var overlay := Control.new()
 	overlay.name = "EvidenceJournalOverlay"
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(overlay)
 	HubUi.pop_in(overlay)
@@ -1460,8 +1591,10 @@ func _recent_evidence_text() -> String:
 	return "\n".join(bits)
 
 func _open_leaderboard() -> void:
+	_close_all_overlays()
 	var overlay := Control.new()
 	overlay.name = "LeaderboardOverlay"
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(overlay)
 	HubUi.pop_in(overlay)
@@ -1760,8 +1893,10 @@ func _open_class_dashboard() -> void:
 	# Instructors only; the editor keeps it for content audits (never in an export).
 	if not (Auth.is_instructor() or OS.has_feature("editor")):
 		return
+	_close_all_overlays()
 	var overlay := Control.new()
 	overlay.name = "ClassDashboardOverlay"
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(overlay)
 	HubUi.pop_in(overlay)
@@ -1874,9 +2009,11 @@ func _draw_equipped_items(pos: Vector2) -> void:
 		x += 38.0
 
 func _open_items() -> void:
+	_close_all_overlays()
 	GameState.ensure_item_defaults()
 	var overlay := Control.new()
 	overlay.name = "ItemsOverlay"
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(overlay)
 	HubUi.pop_in(overlay)

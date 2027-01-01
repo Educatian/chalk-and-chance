@@ -286,8 +286,12 @@ func _build_ui() -> void:
 	CompactButtonStyle.apply(_mic_btn, UiText.S_CAPTION)
 	_mic_btn.visible = false
 	_mic_btn.disabled = not VoiceInput.is_supported()
-	_mic_btn.tooltip_text = "Speak teacher talk" if VoiceInput.is_supported() else "Voice input is not supported in this browser."
+	_mic_btn.tooltip_text = "Speak with browser mic (separate from demo student voice)" if VoiceInput.is_supported() else "Voice input is not supported in this browser."
 	_mic_btn.pressed.connect(_start_voice_input)
+	if not VoiceInput.voice_error.is_connected(_on_voice_error):
+		VoiceInput.voice_error.connect(_on_voice_error)
+	if not VoiceInput.listening_finished.is_connected(_on_voice_finished):
+		VoiceInput.listening_finished.connect(_on_voice_finished)
 	_layer.add_child(_mic_btn)
 	_mic_btn.size = Vector2(48, 32)
 
@@ -556,9 +560,38 @@ func _start_voice_input() -> void:
 	if _text_input == null:
 		return
 	if VoiceInput.start_for_line_edit(_text_input):
-		_result.text = "Listening... go ahead."
+		_result.text = "Listening... speak now, or type instead."
+		if _mic_btn != null:
+			_mic_btn.text = "..."
 	else:
-		_result.text = "This browser can't use the mic."
+		_result.text = "Mic isn't available in this browser. Type what you'd say instead."
+
+func _on_voice_error(msg: String) -> void:
+	if _mic_btn != null:
+		_mic_btn.text = "Mic"
+	if _result != null and _type_mode:
+		var reason := msg.to_lower()
+		if reason.contains("not-allowed") or reason.contains("denied") or reason.contains("audio-capture"):
+			_result.text = "Mic permission denied or unavailable. Type what you'd say instead."
+		elif reason.contains("no-speech") or reason.contains("timeout"):
+			_result.text = "Didn't hear anything. Try again or type what you'd say."
+		else:
+			_result.text = "Mic stopped (%s). Type what you'd say instead." % msg
+
+func _on_voice_finished() -> void:
+	if _mic_btn != null:
+		_mic_btn.text = "Mic"
+	if _result != null and _type_mode and _result.text.begins_with("Listening..."):
+		if _text_input != null and _text_input.text.strip_edges() != "":
+			_result.text = "Heard you! Review the line and press Say."
+		else:
+			_result.text = "Mic stopped without hearing speech. Type what you'd say instead."
+
+func _exit_tree() -> void:
+	if VoiceInput.voice_error.is_connected(_on_voice_error):
+		VoiceInput.voice_error.disconnect(_on_voice_error)
+	if VoiceInput.listening_finished.is_connected(_on_voice_finished):
+		VoiceInput.listening_finished.disconnect(_on_voice_finished)
 
 func _on_type_submit() -> void:
 	if _over or _text_input == null:
@@ -1070,7 +1103,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if LeavePrompt.key(self, event, not _over):
 		get_viewport().set_input_as_handled()
 		return
-	if _over or _type_mode:
+	var focused := get_viewport().gui_get_focus_owner()
+	if _over or _type_mode or (_text_input != null and _text_input.visible) or focused is LineEdit or focused is TextEdit or LeavePrompt.open_on(self) != null:
 		return
 	if InputFeel.press_hotkey(_buttons, event):
 		get_viewport().set_input_as_handled()

@@ -89,9 +89,15 @@ func look_at_point(at: Vector2, zoom: float, go: float, stay: float, back: float
 		return
 	if _cam_tw != null and _cam_tw.is_valid():
 		_cam_tw.kill()
+	# Keep classroom leans gentle so all 8 students and board tools stay inside the viewport and clear of HUD.
+	zoom = clampf(zoom, 1.0, 1.04)
 	var to := at.lerp(Vector2(480, 208), 0.45) - at * zoom
-	if floor_y > 0.0:
-		to.y = minf(to.y, floor_y * (1.0 - zoom))
+	# Clamp horizontally so outer students stay visible inside the 960 design width.
+	to.x = clampf(to.x, 960.0 * (1.0 - zoom), 0.0)
+	# Clamp vertically so Draw/Redraw stay clear of the top HUD bar (~96px) and desks stay above the dialogue box (~328px).
+	var max_y := 96.0 * (1.0 - zoom)
+	var min_y := (floor_y if floor_y > 0.0 else 324.0) * (1.0 - zoom)
+	to.y = clampf(to.y, min_y, max_y)
 	_cam_tw = create_tween()
 	_cam_tw.tween_method(_set_cam, _cam, Vector3(to.x, to.y, zoom), go).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	if stay >= 0.0:
@@ -111,8 +117,9 @@ func _set_cam(v: Vector3) -> void:
 				c.modulate.a = clampf((1.36 - _cam.z) / 0.1, 0.0, 1.0)
 
 func _kicked() -> Vector3:
-	var dz := _cam.z * _kick.z
-	return Vector3(_cam.x - 480.0 * dz + _kick.x, _cam.y - 208.0 * dz + _kick.y, _cam.z + dz)
+	var clamped_z := clampf(_cam.z + _cam.z * _kick.z, 1.0, 1.05)
+	var dz := clamped_z - _cam.z
+	return Vector3(_cam.x - 480.0 * dz + _kick.x, _cam.y - 208.0 * dz + _kick.y, clamped_z)
 
 ## The result the rules already gave, felt: a landed move knocks the desks and holds for a breath,
 ## a near miss taps, a miss only sways. The view alone moves; input and clocks never wait for it.

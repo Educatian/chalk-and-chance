@@ -37,7 +37,7 @@ func build(host: Control, room: Node2D) -> void:
 	_menu.set_meta("card", true)          # the keys stay on it (FocusKeys)
 	add_child(_menu)
 	var dim := ColorRect.new()
-	dim.color = Color(0.06, 0.05, 0.12, 0.6)
+	dim.color = Color(0.06, 0.05, 0.12, 0.80)
 	dim.position = Vector2(-400, 0)
 	dim.size = Vector2(1760, 1200)
 	_menu.add_child(dim)
@@ -45,7 +45,7 @@ func build(host: Control, room: Node2D) -> void:
 	var tall := 338.0 if GameState.ui_font_delta() > 0 else 262.0      # large text needs the longer card
 	var top := 432.0 - tall - 34.0
 	paper.position = Vector2(106, top - 54.0)
-	paper.size = Vector2(848, tall + 166.0)
+	paper.size = Vector2(848, 532.0 - (top - 54.0))
 	_menu.add_child(paper)
 	var h: Label = _host._label(Lines.say("open_head"), Rect2(136, top - 34.0, 750, 30), 20, Color("221a2c"), _menu)
 	h.add_theme_font_override("font", UiKit.pixel_font())

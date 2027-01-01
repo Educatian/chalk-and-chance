@@ -118,9 +118,9 @@
   <section class="panel">
     <p class="brand">CHALK &amp; CHANCE</p>
     <h1>Demo access</h1>
-    <p>The public taste demo opens the game in offline practice mode with student voice disabled, so casual visitors cannot trigger paid AI or ElevenLabs usage.</p>
+    <p>The public demo runs in offline practice mode with spoken student voices turned off for quick preview. Best played on desktop or in landscape mode on a phone.</p>
     <div class="actions">
-      <button class="btn primary" id="silent-demo" type="button">Open API-safe taste demo</button>
+      <button class="btn primary" id="silent-demo" type="button">Open practice demo</button>
       <a class="btn" href="guidebook.html">Watch guide first</a>
     </div>
     <div class="field">
@@ -142,11 +142,14 @@
   const status = document.getElementById("status");
 
   function openBuild(url) {
-    window.open(url, "_blank", "noopener");
+    const opened = window.open(url, "_blank", "noopener");
+    if (!opened) {
+      window.location.href = url;
+    }
   }
 
   document.getElementById("silent-demo").addEventListener("click", () => {
-    status.textContent = "Opening API-safe demo. AI and spoken lines will stay offline.";
+    status.textContent = "Opening offline practice demo. Rotate phones sideways for landscape.";
     openBuild(`${PLAY_URL}?public_demo=1`);
   });
 

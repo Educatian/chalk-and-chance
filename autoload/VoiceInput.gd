@@ -10,7 +10,9 @@ signal voice_error(message: String)
 var _initialized := false
 var _supported := false
 var _polling := false
+var _poll_started_ms := 0
 var _target: LineEdit = null
+const MAX_LISTEN_MS := 10000
 
 func is_supported() -> bool:
 	return _ensure_js()
@@ -24,6 +26,7 @@ func start_for_line_edit(target: LineEdit, lang: String = "en-US") -> bool:
 	_target = target
 	JavaScriptBridge.eval("window.__chalkVoiceInput.start(%s);" % JSON.stringify(lang), true)
 	_polling = true
+	_poll_started_ms = Time.get_ticks_msec()
 	set_process(true)
 	listening_started.emit()
 	return true
@@ -56,6 +59,9 @@ func _process(_delta: float) -> void:
 		_finish_polling()
 	elif status == "idle" or status == "unsupported":
 		_finish_polling()
+	elif Time.get_ticks_msec() - _poll_started_ms >= MAX_LISTEN_MS:
+		stop()
+		voice_error.emit("no_speech_timeout")
 
 func _finish_polling() -> void:
 	if _polling:

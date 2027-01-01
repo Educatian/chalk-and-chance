@@ -83,7 +83,7 @@ func present() -> void:
 	board.present()
 	Sfx.play("chalk_a" if k % 2 == 1 else "chalk_b", -2.0)
 	var at: Vector2 = BOARD_AT + board.focus() * 2.0
-	look_at_point(at, 1.42 if k % 3 != 0 else 1.3, 0.22, 0.42, 0.45)
+	look_at_point(at, 1.08 if k % 3 != 0 else 1.06, 0.22, 0.42, 0.45, 324.0)
 	if Juice.motion_ok():
 		for i in spots.size():            # heads down to copy it, from a different end each time
 			var spr: Sprite2D = spots[i]["spr"]
@@ -98,7 +98,7 @@ func ask(who: int) -> void:
 		return
 	Sfx.play("chair", -3.0)
 	var s: Dictionary = spots[who]
-	look_at_point(Vector2(float(s["x"]), float(s["foot"]) - 96.0), 1.26 if k % 2 == 1 else 1.18, 0.26, 0.95, 0.5, 324.0)
+	look_at_point(Vector2(float(s["x"]), float(s["foot"]) - 96.0), 1.07 if k % 2 == 1 else 1.05, 0.26, 0.95, 0.5, 324.0)
 	var spr: Sprite2D = s["spr"]
 	if not Juice.motion_ok():
 		spr.position.y = float(s["rest_y"]) - 16.0
@@ -132,7 +132,7 @@ func hush() -> void:
 		_tw.tween_property(_dim, "color:a", 0.0, 0.5).set_delay(1.45)
 		for j in 3:
 			_tw.tween_method(_set_hands, from + j, from + j + 1.0, 0.10).set_delay(0.42 * j)
-		look_at_point(CLOCK_AT.lerp(Vector2(480, 200), [0.35, 0.8, 0.6][k % 3]), 1.16, 0.7, 0.55, 0.6)
+		look_at_point(CLOCK_AT.lerp(Vector2(480, 200), [0.35, 0.8, 0.6][k % 3]), 1.06, 0.7, 0.55, 0.6, 324.0)
 	var n := spots.size()
 	for j in n:
 		var i := (j * 3 + k * 2) % n if n % 3 != 0 else (j + k * 2) % n
@@ -162,7 +162,7 @@ func repair() -> void:
 	Sfx.play("wipe", 0.0, 1.0 if k % 2 == 1 else 0.92)
 	_tw.tween_callback(Sfx.play.bind("chalk_b" if k % 2 == 1 else "chalk_a", -2.0)).set_delay(0.34)
 	board.redraw()
-	look_at_point(BOARD_AT + board.focus() * 2.0, 1.56, 0.2, 0.62, 0.5)
+	look_at_point(BOARD_AT + board.focus() * 2.0, 1.08, 0.2, 0.62, 0.5, 324.0)
 	if Juice.motion_ok():
 		var dust := Node2D.new()          # chalk dust where the old figure was
 		dust.position = BOARD_AT + board.focus() * 2.0
@@ -180,19 +180,18 @@ func repair() -> void:
 
 ## Check (after _begin): everyone shows an answer at once. How much is written on the cards is the class's
 ## comprehension, the same reading as the bar; no single student is marked right or wrong.
-func show_answers(comprehension: float) -> void:
+func show_answers(comprehension: float, student_states: Array = []) -> void:
 	var k := _count("check")
 	board.tally(k)
 	Sfx.play("cards", 0.0, [1.0, 1.12, 0.92][k % 3])
 	var n := _props.size()
 	for i in n:
 		var p: Node2D = _props[i]
-		if k % 2 == 0:                                  # answer cards, then a show of hands
-			_tw.tween_callback(_arm_up.bind(i)).set_delay(0.045 * [i, n - 1 - i, absi(i * 2 - n + 1) / 2][k % 3])
-			_tw.tween_callback(_arm_down.bind(i)).set_delay(1.95)
-			continue
-		p.set_meta("lines", clampi(int(ceilf(comprehension / 25.0)), 1, 4))
-		p.set_meta("tint", k % 3)
+		# Show individual answer cards on every check so the teacher can tell who followed vs who is stuck.
+		var st := str(student_states[i]) if i < student_states.size() else ("got" if (i * 3 + k) % 10 < int(roundf(comprehension / 10.0)) else "unsure")
+		p.set_meta("status", st)
+		p.set_meta("lines", 3 if st == "got" else 2 if st == "partial" else 1)
+		p.set_meta("tint", 2 if st == "got" else 0 if st == "partial" else 1)
 		p.queue_redraw()
 		var d: float = 0.045 * [i, n - 1 - i, absi(i * 2 - n + 1) / 2][k % 3]
 		if not Juice.motion_ok():
@@ -204,7 +203,7 @@ func show_answers(comprehension: float) -> void:
 		_tw.tween_property(p, "position:y", 0.0, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(d)
 		_tw.tween_property(p, "position:y", 52.0, 0.22).set_ease(Tween.EASE_IN).set_delay(1.75 + d)
 		_tw.tween_callback(p.hide).set_delay(1.98 + d)
-	look_at_point(Vector2([480, 300, 660][k % 3], 250), 1.12, 0.3, 1.0, 0.5, 324.0)
+	look_at_point(Vector2([480, 300, 660][k % 3], 250), 1.05, 0.3, 1.0, 0.5, 324.0)
 
 ## A new reaction from the scene takes the arm down first.
 func react(i: int, affect: String, emote_key: String = "") -> void:
@@ -264,13 +263,21 @@ func _draw_clock() -> void:
 func _draw_prop(p: Node2D) -> void:
 	var pid := str(spots[int(p.get_meta("i"))]["pid"])
 	var skin := Color(str(SKIN.get(pid, "e0a060")))
-	# An answer card held up in both hands, below the chin.
-	var face: Color = [Color("fdf8ea"), Color("fff1bd"), Color("d9f0f8")][int(p.get_meta("tint", 0))]
+	var status := str(p.get_meta("status", "partial"))
+	# An answer card held up in both hands, below the chin, colour-coded for quick reading.
+	var face: Color = Color("d8f3de") if status == "got" else Color("fdf8ea") if status == "partial" else Color("fde2df")
+	var ink_mark: Color = Color("23703a") if status == "got" else Color("7a5f26") if status == "partial" else Color("9e302a")
 	p.draw_rect(Rect2(-26, -62, 52, 36), INK)
 	p.draw_rect(Rect2(-24, -60, 48, 32), face)
 	p.draw_rect(Rect2(-24, -32, 48, 4), face.darkened(0.16))
-	for r in int(p.get_meta("lines", 1)):
-		p.draw_rect(Rect2(-18, -55 + r * 6, 36 - (r * 13 + int(p.get_meta("i")) * 7) % 16, 3), Color("31437a"))
+	if status == "got":
+		p.draw_polyline(PackedVector2Array([Vector2(-8, -44), Vector2(-2, -38), Vector2(10, -52)]), ink_mark, 3.0)
+	elif status == "unsure":
+		p.draw_rect(Rect2(-2, -54, 5, 11), ink_mark)
+		p.draw_rect(Rect2(-2, -40, 5, 4), ink_mark)
+	else:
+		for r in int(p.get_meta("lines", 2)):
+			p.draw_rect(Rect2(-16, -54 + r * 8, 28 - r * 6, 3), ink_mark)
 	for x in [-30, 22]:
 		p.draw_rect(Rect2(x, -48, 10, 14), INK)
 		p.draw_rect(Rect2(x + 2, -46, 6, 10), skin)

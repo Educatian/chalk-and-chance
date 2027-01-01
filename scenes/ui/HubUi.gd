@@ -53,6 +53,7 @@ const INK := Color("2a2030")
 ## A menu page that is a thing from the school: `kind` names its picture (assets/v3/ui/obj_*.png),
 ## drawn at 2 px per texel where the page's first panel was. `on_paper` turns chalk text to ink.
 static func object_page(overlay: Control, kind: String, on_paper: bool = true) -> void:
+	_lock_overlay(overlay)
 	for c in overlay.get_children():
 		if c is Panel and c.size.x > 300.0 and not c.has_meta("no_object"):
 			c.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
@@ -75,11 +76,20 @@ static func object_page(overlay: Control, kind: String, on_paper: bool = true) -
 			if not (c.has_meta("cover")):
 				c.position.x += ox
 
+static func _lock_overlay(overlay: Control) -> void:
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	if not overlay.is_inside_tree():
+		return
+	overlay.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	overlay.position = Vector2.ZERO
+	overlay.size = overlay.get_viewport_rect().size
+
 ## The dimmed hallway behind a page, all of it.
 static func _cover(dim: ColorRect) -> void:
 	if not dim.is_inside_tree():
 		return
 	dim.set_meta("cover", true)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	dim.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	dim.position = Vector2.ZERO
 	dim.size = dim.get_viewport_rect().size
@@ -134,6 +144,7 @@ static func shelf_item(b: Button, id: String) -> void:
 const TAP := 62.0
 
 static func paper_page(overlay: Control, centre: bool = true) -> void:
+	_lock_overlay(overlay)
 	var ox := floorf((overlay.get_viewport_rect().size.x - 960.0) * 0.5) if centre and overlay.is_inside_tree() else 0.0
 	for c in overlay.get_children():
 		if c is Panel and c.size.x > 120.0 and not c.has_meta("no_tape"):
@@ -141,7 +152,8 @@ static func paper_page(overlay: Control, centre: bool = true) -> void:
 			c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			_tape(overlay, c)
 		elif c is ColorRect and c.anchor_right >= 1.0:
-			c.color = Color(0.09, 0.06, 0.12, 0.66)
+			c.color = Color(0.09, 0.06, 0.12, 0.72)
+			_cover(c)
 		elif c is ColorRect and c.size.y >= 20.0:
 			var line := ColorRect.new()          # a ruled line under the row
 			line.color = Color("d8c9a6")
@@ -155,7 +167,7 @@ static func paper_page(overlay: Control, centre: bool = true) -> void:
 		_ink(c)
 	if ox > 0.0:                      # wide phones: pages are laid out on 960, then centred
 		for c in overlay.get_children():
-			if not (c is ColorRect and c.anchor_right >= 1.0):
+			if not (c is ColorRect and (c.anchor_right >= 1.0 or c.has_meta("cover"))):
 				c.position.x += ox
 
 static func _ink(n: Node) -> void:

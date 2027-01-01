@@ -216,21 +216,25 @@ func _set_target(pid: String) -> void:
 
 func _build_top() -> void:
 	var p := UiKit.panel("plate")
-	p.position = Vector2(106, 6)
-	p.size = Vector2(190, 40)
+	p.position = Vector2(110, 6)
+	p.size = Vector2(204, 40)
 	_page.add_child(p)
-	_title = _label(Lines.say("title"), Rect2(116, 10, 176, 20), 13, Color("f2eedd"))
+	_title = _label(Lines.say("title"), Rect2(120, 10, 186, 20), 13, Color("f2eedd"))
 	var t := ColorRect.new()                             # the period running out: a bar, no countdown to beat
 	t.color = Color("14201d")
-	t.position = Vector2(116, 34)
-	t.size = Vector2(170, 5)
+	t.position = Vector2(120, 34)
+	t.size = Vector2(184, 5)
 	_page.add_child(t)
 	_clock = ColorRect.new()
 	_clock.color = Color("83b0a3")
 	_clock.position = t.position
 	_clock.size = Vector2(0, 5)
 	_page.add_child(_clock)
-	_button(Lines.say("leave"), Rect2(8, 6, 92, 62), _leave).name = "Leave"
+	var leave_btn := _button(Lines.say("leave"), Rect2(8, 6, 92, 62), _leave)
+	leave_btn.name = "Leave"
+	leave_btn.autowrap_mode = TextServer.AUTOWRAP_OFF
+	leave_btn.clip_text = true
+	leave_btn.ready.connect(func(): leave_btn.size = Vector2(92, 62))
 	_hint = _label("", Rect2(472, 388, 480, 24), 14, Color("fdf8ea"))
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var bg := StyleBoxFlat.new()
@@ -378,7 +382,7 @@ func _process(dt: float) -> void:
 				_tell_hint("")
 			_helping = ""
 	var length := float(model.T["lesson"]["length"])
-	_clock.size.x = 170.0 * clampf(model.t / length, 0.0, 1.0)
+	_clock.size.x = 184.0 * clampf(model.t / length, 0.0, 1.0)
 	# The next picture goes up once most of the class has the last one.
 	if _board.is_done() and _room.copying <= 0.0 and model.phase != "watched":
 		_board.new_figure(FIGURES[_fig % FIGURES.size()][0], FIGURES[_fig % FIGURES.size()][1])
